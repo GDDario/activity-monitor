@@ -44,6 +44,8 @@ void main() {
           ),
         ),
       );
+      await tester.tap(find.text('Companions'));
+      await tester.pump();
       await tester.tap(find.widgetWithText(FilterChip, 'Ana'));
       await tester.pump();
       expect(model.state.draft.participants!.single.id, 'p');

@@ -71,7 +71,8 @@ focus status and notifications are not evidence of saved application data.
    Family. Duplicate names are allowed; identity, not name, distinguishes people.
    Deletion/merging and photo import are deferred; avatars use name initials.]
 4. **REQ-PEO-004 — Task associations:** Companion choices MUST use saved
-   identities. Existing associations MUST survive unrelated task edits.
+   identities. Existing associations MUST survive unrelated task edits. The
+   editor's Companions section is last and folded by default (REQ-FOC-010).
    [ASSUMPTION: PEO02 — extend the task editor with an optional multiple-person
    selector. Assignments belong to the task and apply to its occurrences,
    including saved history, matching existing participant semantics. They do
@@ -148,6 +149,9 @@ focus status and notifications are not evidence of saved application data.
     [ASSUMPTION: PEO07 — omit the reference's notification toggle because delivery
     belongs to #15; omit photo selection and unsupported person actions instead
     of presenting controls that cannot perform their stated action.]
+
+**REQ-PEO-015 (revised 2026-12-03):** New person MUST sit under the title; one
+summary card holds the counts and work dynamic; directory cards are compact.
 
 ## Business rules
 

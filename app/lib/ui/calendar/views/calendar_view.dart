@@ -7,6 +7,7 @@ import 'package:app/app/dependencies/task_dependencies.dart';
 import 'package:app/domain/models/calendar_data.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/local_date_range.dart';
+import 'package:app/ui/focus/views/open_focus.dart';
 import 'package:app/ui/calendar/view_models/calendar_view_model.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/core/widgets/application_shell.dart';
@@ -73,7 +74,7 @@ class CalendarView extends ConsumerWidget {
       child: Stack(
         children: [
           ListView(
-            padding: const EdgeInsets.fromLTRB(16, 24, 16, 192),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 192),
             children: [
               ScreenTitleBar(
                 title: tr('Calendar', 'Calendário'),
@@ -83,40 +84,14 @@ class CalendarView extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final create = OutlinedButton.icon(
-                    onPressed: canCreate ? createTask : null,
-                    icon: const Icon(Icons.add),
-                    label: Text(taskStrings.text('createTask')),
-                  );
-                  final mode = _CalendarModeToggle(
-                    weekMode: calendar.weekMode,
-                    monthLabel: tr('Month', 'Mês'),
-                    weekLabel: tr('Week', 'Semana'),
-                    onChanged: model.setWeekMode,
-                  );
-                  if (constraints.maxWidth < 500 &&
-                      MediaQuery.textScalerOf(context).scale(14) > 20) {
-                    return Wrap(
-                      spacing: 12,
-                      runSpacing: 8,
-                      children: [create, mode],
-                    );
-                  }
-                  return SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minWidth: constraints.maxWidth,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [create, const SizedBox(width: 12), mode],
-                      ),
-                    ),
-                  );
-                },
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: _CalendarModeToggle(
+                  weekMode: calendar.weekMode,
+                  monthLabel: tr('Month', 'Mês'),
+                  weekLabel: tr('Week', 'Semana'),
+                  onChanged: model.setWeekMode,
+                ),
               ),
               const SizedBox(height: 12),
               Card(
@@ -471,6 +446,11 @@ class CalendarView extends ConsumerWidget {
                     child: entry.taskAggregate != null
                         ? TaskCard(
                             aggregate: entry.taskAggregate!,
+                            onFocus: () => openFocus(
+                              context,
+                              ref,
+                              aggregate: entry.taskAggregate!,
+                            ),
                             onOpen: () => openTaskTracking(
                               context,
                               ref,
@@ -788,7 +768,7 @@ class _CalendarIndicator extends StatelessWidget {
       size = selected ? 10 : 8;
   const _CalendarIndicator.collaborative({bool selected = false})
     : kind = 1,
-      icon = Icons.circle,
+      icon = Icons.square_rounded,
       size = selected ? 10 : 8;
   const _CalendarIndicator.cadence({bool selected = false})
     : kind = 2,

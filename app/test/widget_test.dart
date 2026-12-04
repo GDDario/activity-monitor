@@ -15,6 +15,13 @@ import 'helpers/fake_people_repository.dart';
 import 'package:app/ui/core/theme/activity_theme.dart';
 import 'package:app/ui/core/widgets/screen_title_bar.dart';
 
+/// Today keeps a loading indicator here, so only the drawer motion is pumped.
+Future<void> openDrawer(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Open menu'));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+}
+
 void main() {
   testWidgets('shows the daily activity overview', (WidgetTester tester) async {
     await tester.pumpWidget(
@@ -53,7 +60,7 @@ void main() {
     );
 
     expect(find.byType(NavigationRail), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(BottomAppBar), findsNothing);
   });
 
   testWidgets('opens the People base screen from primary navigation', (
@@ -71,7 +78,13 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('People'));
+    await openDrawer(tester);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationDrawer),
+        matching: find.text('People'),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('People'), findsWidgets);
@@ -89,7 +102,12 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byTooltip('Open calendar'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(BottomAppBar),
+        matching: find.text('Calendar'),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Calendar'), findsWidgets);
@@ -111,10 +129,16 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('Profile'));
+    await openDrawer(tester);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationDrawer),
+        matching: find.text('Profile'),
+      ),
+    );
     await tester.pumpAndSettle();
 
-    expect(find.text('Edit profile'), findsOneWidget);
+    expect(find.byKey(const ValueKey('profile-name')), findsOneWidget);
   });
 
   testWidgets('opens Profile when the user avatar is tapped', (
@@ -131,7 +155,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Open profile for Robin Ward'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Edit profile'), findsOneWidget);
+    expect(find.byKey(const ValueKey('profile-name')), findsOneWidget);
     semantics.dispose();
   });
 
@@ -145,7 +169,13 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('Profile'));
+    await openDrawer(tester);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationDrawer),
+        matching: find.text('Profile'),
+      ),
+    );
     await tester.pumpAndSettle();
 
     final content = tester.widget<ListView>(find.byType(ListView));

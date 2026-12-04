@@ -15,15 +15,12 @@ class HomeSummary extends StatelessWidget {
     final nextText = next == null || window == null
         ? l.text('noNext')
         : '${l.text('next')}: ${TimeOfDay(hour: window.startMinute ~/ 60, minute: window.startMinute % 60).format(context)} · ${next.task.title.value}';
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: ActivityPalette.of(context).mutedInk,
+    );
     return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: ActivityPalette.of(context).outline.withValues(alpha: .5),
-        ),
-      ),
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(16),
         child: LayoutBuilder(
           builder: (context, constraints) {
             final stack =
@@ -32,37 +29,22 @@ class HomeSummary extends StatelessWidget {
             final copy = Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: ActivityPalette.of(context).surfaceMuted,
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    child: Text(
-                      l.text('rhythm').toUpperCase(),
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: ActivityPalette.of(context).primary,
-                      ),
-                    ),
+                Text(
+                  l.text('rhythm').toUpperCase(),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: ActivityPalette.of(context).primary,
+                    letterSpacing: .8,
                   ),
                 ),
-                const SizedBox(height: 8),
                 Text(
                   l.completed(progress.completed, progress.total),
-                  style: theme.textTheme.headlineMedium,
+                  style: theme.textTheme.headlineSmall,
                 ),
-                const SizedBox(height: 8),
                 Text(
                   progress.total == 0
                       ? l.text('emptyGuidance')
                       : l.remaining(progress.pending),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: ActivityPalette.of(context).mutedInk,
-                  ),
+                  style: muted,
                 ),
               ],
             );
@@ -71,7 +53,7 @@ class HomeSummary extends StatelessWidget {
               value: '${progress.percentage}%',
               child: ExcludeSemantics(
                 child: SizedBox.square(
-                  dimension: stack ? 96 : 76,
+                  dimension: stack ? 88 : 60,
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
@@ -106,24 +88,21 @@ class HomeSummary extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (stack) ...[
-                  copy,
-                  const SizedBox(height: 20),
                   ring,
+                  const SizedBox(height: 12),
+                  copy,
                 ] else
                   Row(
                     children: [
-                      Expanded(child: copy),
-                      const SizedBox(width: 20),
                       ring,
+                      const SizedBox(width: 16),
+                      Expanded(child: copy),
                     ],
                   ),
-                Divider(
-                  height: 32,
-                  color: ActivityPalette.of(context).surfaceStrong,
-                ),
+                const SizedBox(height: 12),
                 Wrap(
-                  spacing: 20,
-                  runSpacing: 12,
+                  spacing: 16,
+                  runSpacing: 8,
                   children: [
                     _Metric(
                       icon: Icons.schedule,

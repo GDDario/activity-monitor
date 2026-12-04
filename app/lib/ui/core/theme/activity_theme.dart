@@ -33,9 +33,11 @@ abstract final class ActivityTheme {
           outline: palette.outline,
         );
     final textTheme = (dark ? ThemeData.dark() : ThemeData.light()).textTheme
+        .apply(fontFamily: 'Manrope')
         .copyWith(
           displayLarge: TextStyle(
-            fontFamily: 'Georgia',
+            fontWeight: FontWeight.w400,
+            fontFamily: 'Newsreader',
             fontFamilyFallback: const ['serif'],
             fontSize: 44,
             height: 52 / 44,
@@ -43,7 +45,8 @@ abstract final class ActivityTheme {
             color: palette.ink,
           ),
           headlineLarge: TextStyle(
-            fontFamily: 'Georgia',
+            fontWeight: FontWeight.w400,
+            fontFamily: 'Newsreader',
             fontFamilyFallback: const ['serif'],
             fontSize: 32,
             height: 40 / 32,
@@ -51,7 +54,8 @@ abstract final class ActivityTheme {
             color: palette.ink,
           ),
           headlineMedium: TextStyle(
-            fontFamily: 'Georgia',
+            fontWeight: FontWeight.w400,
+            fontFamily: 'Newsreader',
             fontFamilyFallback: const ['serif'],
             fontSize: 26,
             height: 34 / 26,
@@ -59,21 +63,39 @@ abstract final class ActivityTheme {
             color: palette.ink,
           ),
           headlineSmall: TextStyle(
-            fontFamily: 'Georgia',
+            fontWeight: FontWeight.w400,
+            fontFamily: 'Newsreader',
             fontFamilyFallback: const ['serif'],
             fontSize: 20,
             height: 28 / 20,
             color: palette.ink,
           ),
-          bodyLarge: const TextStyle(fontSize: 18, height: 28 / 18),
-          bodyMedium: const TextStyle(fontSize: 15, height: 24 / 15),
-          bodySmall: const TextStyle(fontSize: 13, height: 20 / 13),
+          bodyLarge: const TextStyle(
+            fontWeight: FontWeight.w400,
+            fontFamily: 'Manrope',
+            fontSize: 18,
+            height: 28 / 18,
+          ),
+          bodyMedium: const TextStyle(
+            fontWeight: FontWeight.w400,
+            fontFamily: 'Manrope',
+            fontSize: 15,
+            height: 24 / 15,
+          ),
+          bodySmall: const TextStyle(
+            fontWeight: FontWeight.w400,
+            fontFamily: 'Manrope',
+            fontSize: 13,
+            height: 20 / 13,
+          ),
           labelLarge: const TextStyle(
+            fontFamily: 'Manrope',
             fontSize: 14,
             height: 20 / 14,
             fontWeight: FontWeight.w600,
           ),
           labelMedium: const TextStyle(
+            fontFamily: 'Manrope',
             fontSize: 12,
             height: 16 / 12,
             fontWeight: FontWeight.w600,
@@ -82,6 +104,7 @@ abstract final class ActivityTheme {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: 'Manrope',
       brightness: dark ? Brightness.dark : Brightness.light,
       extensions: [palette],
       colorScheme: colorScheme,
@@ -96,11 +119,11 @@ abstract final class ActivityTheme {
         filled: true,
         fillColor: palette.inputSurface,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: palette.outline),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: palette.outline),
         ),
       ),
@@ -110,8 +133,8 @@ abstract final class ActivityTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: BorderSide(color: palette.outline),
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: palette.border),
         ),
       ),
       chipTheme: ChipThemeData(
@@ -127,8 +150,23 @@ abstract final class ActivityTheme {
         style: FilledButton.styleFrom(
           backgroundColor: palette.primaryContainer,
           foregroundColor: palette.onContainerAction,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+          minimumSize: const Size(64, 44),
           shape: const StadiumBorder(),
+          textStyle: textTheme.labelLarge,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: palette.primary,
+          side: BorderSide(color: palette.outline),
+          minimumSize: const Size(64, 44),
+          textStyle: textTheme.labelLarge,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: palette.primary,
           textStyle: textTheme.labelLarge,
         ),
       ),

@@ -21,16 +21,27 @@ class ScreenTitleBar extends StatelessWidget {
   final TextStyle? titleStyle;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => _layout(context, constraints.maxWidth),
+  );
+
+  // Stacks on the width actually available, so the title is never squeezed
+  // between the controls.
+  Widget _layout(BuildContext context, double width) {
     final textTheme = Theme.of(context).textTheme;
     final pt = Localizations.localeOf(context).languageCode == 'pt';
     final stacked =
-        MediaQuery.sizeOf(context).width < 500 &&
-        MediaQuery.textScalerOf(context).scale(14) > 20;
+        width < 300 ||
+        width < 568 && MediaQuery.textScalerOf(context).scale(14) > 20;
     final heading = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(phrase, style: textTheme.bodySmall),
+        Text(
+          phrase,
+          style: textTheme.labelMedium?.copyWith(
+            color: ActivityPalette.of(context).mutedInk,
+          ),
+        ),
         Text(
           title,
           style: (titleStyle ?? textTheme.headlineMedium)?.copyWith(
@@ -40,27 +51,28 @@ class ScreenTitleBar extends StatelessWidget {
       ],
     );
     final controls = <Widget>[
-      ProfileAvatar(onTap: () => context.go(AppDestination.profile.path)),
-      if (!stacked) const SizedBox(width: ActivitySpace.md),
+      if (Scaffold.maybeOf(context)?.hasDrawer ?? false)
+        IconButton(
+          tooltip: pt ? 'Abrir menu' : 'Open menu',
+          onPressed: () => Scaffold.of(context).openDrawer(),
+          icon: const Icon(Icons.menu),
+        ),
+      if (!stacked) const SizedBox(width: ActivitySpace.xs),
       if (!stacked) Expanded(child: heading),
       if (stacked) const Spacer(),
-      IconButton(
-        tooltip: pt ? 'Abrir calendário' : 'Open calendar',
-        onPressed: () => context.go(AppDestination.calendar.path),
-        icon: const Icon(Icons.calendar_today_outlined),
-      ),
       IconButton(
         tooltip: pt ? 'Abrir notificações' : 'Open notifications',
         onPressed: () => showNotifications(context),
         icon: const Icon(Icons.notifications_none_outlined),
       ),
+      ProfileAvatar(onTap: () => context.go(AppDestination.profile.path)),
     ];
     return stacked
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(children: controls),
-              const SizedBox(height: ActivitySpace.md),
+              const SizedBox(height: ActivitySpace.sm),
               heading,
             ],
           )

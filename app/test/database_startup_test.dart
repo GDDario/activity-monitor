@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -31,8 +32,8 @@ void main() {
       expect(await File(path).exists(), isTrue);
       final db = sqlite3.open(path);
       addTearDown(db.close);
-      expect(db.select('PRAGMA user_version').single.values.single, 8);
-      expect(db.select('SELECT * FROM migrations').length, 8);
+      expect(db.select('PRAGMA user_version').single.values.single, 9);
+      expect(db.select('SELECT * FROM migrations').length, 9);
       expect(db.select('SELECT * FROM tasks'), isNotEmpty);
     },
   );
@@ -92,7 +93,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Open calendar'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(BottomAppBar),
+        matching: find.text('Calendar'),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Calendar data is currently unavailable.'),

@@ -212,3 +212,11 @@ documentation changed. Fresh branch checks are recorded in
 commit includes new dependency entries while retaining the original branch's
 `test_api` and `vector_math` records; the user's edits to those two records stay
 in the working tree. Build artifacts and temporary evidence are excluded.
+
+## Direct profile editing (revised PRO07)
+
+- [x] Failing tests for immediate choices, confirmed name, photo and failures
+- [x] Settings view model
+- [x] In-place Profile screen; remove the edit sheet
+- [x] Update affected tests; run format, analyze and the full suite
+- [x] Android emulator check (screen rendering only; no setting was changed there)

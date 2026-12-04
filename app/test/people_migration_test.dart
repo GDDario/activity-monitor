@@ -37,7 +37,7 @@ void main() {
         '😀' * 120,
       ]);
       migrateDatabase(db);
-      expect(db.select('PRAGMA user_version').single.values.single, 8);
+      expect(db.select('PRAGMA user_version').single.values.single, 9);
       expect(
         db
             .select(

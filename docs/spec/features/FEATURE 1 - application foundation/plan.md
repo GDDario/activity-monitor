@@ -1,5 +1,69 @@
 # SECTION 2: PLAN
 
+## Navigation revision: left drawer and reduced bottom menu
+
+This revision implements `REQ-NAV-006` through `REQ-NAV-008` and takes
+precedence over the original foundation plan below for navigation. Existing
+feature-owned screens, profile data, and notifications retain their current
+behavior; the historical foundation's preview restrictions do not redefine
+those later features.
+
+### Architecture and data impact
+
+No architectural changes. Read the constitution, architecture, conventions,
+and design reference listed below before implementation. Keep navigation in
+the shared UI widgets; no ViewModel, Use Case, Repository, Service, schema
+change, or dependency is needed for this presentation state.
+
+### Implementation
+
+- Add a Material navigation drawer to `ApplicationShell` using the existing
+  `AppDestination` definitions and localized labels. Include Today, People,
+  Calendar, and Profile, with a visible indication of the current destination.
+- Add an accessible hamburger menu button at the start of `ScreenTitleBar`.
+  Use the enclosing Scaffold to open its drawer, with English and Brazilian
+  Portuguese labels. Preserve avatar, heading, calendar, and notification
+  controls, adapting their layout where needed at narrow widths or enlarged
+  text sizes.
+- Close the drawer before navigating through the existing router. Selecting
+  the current destination closes the drawer without changing the screen;
+  standard drawer dismissal preserves the route.
+- Restrict compact bottom navigation to Today and Calendar. Map those items
+  explicitly to their destinations rather than using enum indexes. On People
+  and Profile, show neither bottom item as selected. Use a bottom-navigation
+  widget supporting an absent selection and the existing theme tokens.
+- Retain the current wide-layout breakpoint, constrained content, and rail;
+  expose the same drawer through its title-area menu button on wide windows.
+
+[ASSUMPTION: “all the other menus” means all four existing primary destinations;
+it does not introduce new screens. User clarification remains pending.]
+
+[ASSUMPTION: wide windows retain their existing navigation rail and also expose
+the togglable drawer; the bottom-navigation change applies to compact windows.
+User clarification remains pending.]
+
+### Verification
+
+Follow Red-Green-Refactor: first write and run failing widget tests for drawer
+opening, every destination, active selection, dismissal, and the reduced bottom
+menu, then implement the minimum passing behavior and refactor. Cover the
+People/Profile state with no falsely selected bottom destination, English and
+Portuguese labels, compact and wide layouts, and enlarged text. Update existing
+tests that navigate through the removed bottom entries to use the drawer or
+existing profile avatar, according to the interaction they verify.
+
+Run `dart format .`, `flutter analyze`, and `flutter test`. Render the revised
+UI and inspect a screenshot at compact size and enlarged text, comparing with
+the project's design reference. Discover a running Flutter app and reload it
+when available; use `--print-dtd` for any agent-assisted launch. No new domain
+or persistence tests are necessary. Record any unavailable visual checks.
+
+### Security and performance
+
+The drawer uses existing local route metadata and must not trigger data loading
+until the user navigates. Preserve existing setup routing and profile access
+rules. No new external input, secrets, telemetry, or remote access is introduced.
+
 ## Architecture impact
 
 Before implementation, read `docs/spec/project/constitution.md`,
@@ -75,3 +139,8 @@ or telemetry in the preview or empty Views. User-facing failure messages MUST
 not expose technical details. Keep responsive layouts bounded and avoid
 unnecessary data loading. The foundation has no authentication, authorization,
 synchronization, or remote-data boundary.
+
+## Interface revision (2026-12-03)
+
+Presentation only: theme and fonts, shared title area and drawer, then each
+screen. View models, use cases and storage are reused.

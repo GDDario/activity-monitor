@@ -16,12 +16,14 @@ class HomeAgenda extends StatelessWidget {
     required this.streaks,
     required this.onEdit,
     this.onOpen,
+    this.onFocus,
   });
   final List<DailyAgendaSection> sections;
   final TaskActionsViewModel actions;
   final Map<TaskId, int> streaks;
   final ValueChanged<TaskAggregate> onEdit;
   final ValueChanged<TaskAggregate>? onOpen;
+  final ValueChanged<TaskAggregate>? onFocus;
   @override
   Widget build(BuildContext context) {
     final l = HomeLocalizations.of(context);
@@ -69,6 +71,7 @@ class HomeAgenda extends StatelessWidget {
                 streak: streaks[aggregate.task.id],
                 onEdit: () => onEdit(aggregate),
                 onOpen: onOpen == null ? null : () => onOpen!(aggregate),
+                onFocus: onFocus == null ? null : () => onFocus!(aggregate),
                 showNotesPreview: true,
               ),
             ),

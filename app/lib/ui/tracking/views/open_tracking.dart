@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:app/app/dependencies/task_dependencies.dart';
 import 'package:app/app/dependencies/tracking_dependencies.dart';
 import 'package:app/domain/models/task.dart';
+import 'package:app/ui/focus/views/open_focus.dart';
 import 'package:app/ui/tasks/task_localizations.dart';
 import 'package:app/ui/tasks/view_models/task_actions_view_model.dart';
 import 'package:app/ui/tracking/tracking_strings.dart';
@@ -58,6 +59,14 @@ Future<void> openTaskTracking(
         builder: (dialogContext) => TaskTrackingView(
           model: model,
           onEdit: onEdit,
+          aggregate: aggregate,
+          onFocus: aggregate == null || aggregate.occurrence.completed
+              ? null
+              : () {
+                  if (context.mounted) {
+                    openFocus(context, ref, aggregate: aggregate);
+                  }
+                },
           completionAction: aggregate == null
               ? null
               : TextButton(

@@ -11,6 +11,7 @@ import 'package:app/data/services/database/migrations/migration_0005_add_people_
 import 'package:app/data/services/database/migrations/migration_0006_create_local_profile.dart';
 import 'package:app/data/services/database/migrations/migration_0007_create_notification_settings.dart';
 import 'package:app/data/services/database/migrations/migration_0008_add_task_tracking.dart';
+import 'package:app/data/services/database/migrations/migration_0009_create_focus_session.dart';
 
 export 'package:app/data/services/database/database_migration.dart';
 
@@ -33,6 +34,7 @@ void migrateDatabase(
         const Migration0006CreateLocalProfile(),
         const Migration0007CreateNotificationSettings(),
         const Migration0008AddTaskTracking(),
+        const Migration0009CreateFocusSession(),
       ];
   for (var i = 0; i < steps.length; i++) {
     if (steps[i].version != i + 1) {

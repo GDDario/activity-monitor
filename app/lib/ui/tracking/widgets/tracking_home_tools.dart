@@ -8,7 +8,6 @@ import 'package:app/app/dependencies/tracking_dependencies.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/ui/tracking/tracking_strings.dart';
 import 'package:app/ui/tracking/view_models/tracking_view_model.dart';
-import 'package:app/ui/tracking/views/open_tracking.dart';
 
 class TrackingHomeTools extends ConsumerStatefulWidget {
   const TrackingHomeTools({super.key});
@@ -59,25 +58,6 @@ class _TrackingHomeToolsState extends ConsumerState<TrackingHomeTools> {
               'Tipos de tarefa temporariamente indisponíveis.',
             ),
           ),
-        Wrap(
-          spacing: 12,
-          children: [
-            TextButton.icon(
-              onPressed: () async {
-                await openTypeManager(context, ref);
-                await model?.loadTypes();
-                if (mounted) setState(() {});
-              },
-              icon: const Icon(Icons.tune),
-              label: Text(l.text('types')),
-            ),
-            TextButton.icon(
-              onPressed: () => openFinishedTasks(context, ref),
-              icon: const Icon(Icons.flag_outlined),
-              label: Text(l.text('finished')),
-            ),
-          ],
-        ),
         for (final type in model?.types.where((t) => t.notice) ?? <TaskType>[])
           Card(
             child: ListTile(

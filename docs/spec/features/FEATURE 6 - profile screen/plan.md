@@ -304,3 +304,9 @@ unbounded synchronous image processing on the UI isolate.
 PRP01–PRP03 were approved before creating `tasks.md`. Implementation continued
 through TDD and local validation; the completed checklist records acceptance
 evidence. No commits, pushes or GitHub mutations were performed for this delivery.
+
+## Direct profile editing (revised PRO07)
+
+A `ProfileSettingsViewModel` owns in-place changes: each builds a draft from the
+saved profile, saves it through the existing repository and publishes the result
+to the profile session. The editor form remains for first-time setup only.

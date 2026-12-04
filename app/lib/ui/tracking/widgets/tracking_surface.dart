@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/tracking/tracking_strings.dart';
 
 Future<bool> confirmTrackingDiscard(BuildContext context, bool dirty) async {
@@ -36,6 +37,8 @@ class TrackingSurface extends StatelessWidget {
     required this.child,
     required this.onClose,
     this.footer,
+    this.kicker,
+    this.subtitle,
     this.busy = false,
     this.dirty = false,
   });
@@ -43,6 +46,7 @@ class TrackingSurface extends StatelessWidget {
   final Widget child;
   final VoidCallback onClose;
   final Widget? footer;
+  final String? kicker, subtitle;
   final bool busy, dirty;
   @override
   Widget build(BuildContext context) {
@@ -53,6 +57,7 @@ class TrackingSurface extends StatelessWidget {
         if (!didPop && !busy) onClose();
       },
       child: Dialog(
+        backgroundColor: ActivityPalette.of(context).canvas,
         insetPadding: EdgeInsets.symmetric(
           horizontal: wide ? 32 : 0,
           vertical: wide ? 24 : 0,
@@ -70,9 +75,28 @@ class TrackingSurface extends StatelessWidget {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          title,
-                          style: Theme.of(context).textTheme.headlineSmall,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (kicker != null)
+                              Text(
+                                kicker!,
+                                style: Theme.of(context).textTheme.labelMedium
+                                    ?.copyWith(letterSpacing: .8),
+                              ),
+                            Text(
+                              title,
+                              style: Theme.of(context).textTheme.headlineMedium
+                                  ?.copyWith(
+                                    color: ActivityPalette.of(context).primary,
+                                  ),
+                            ),
+                            if (subtitle != null)
+                              Text(
+                                subtitle!,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                          ],
                         ),
                       ),
                       IconButton(
@@ -94,7 +118,20 @@ class TrackingSurface extends StatelessWidget {
                   ),
                 ),
                 if (footer != null)
-                  Padding(padding: const EdgeInsets.all(16), child: footer!),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: ActivityPalette.of(context).surface,
+                      border: Border(
+                        top: BorderSide(
+                          color: ActivityPalette.of(context).border,
+                        ),
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                      child: SizedBox(width: double.infinity, child: footer!),
+                    ),
+                  ),
               ],
             ),
           ),

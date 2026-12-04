@@ -21,6 +21,10 @@ Let users explore their scheduled activities by date, cadence, and participant.
 11. REQ-CAL-011: Migration history MUST record each applied migration and its batch. A migration and its injected seeder MUST run once together, and a failure MUST leave neither partial changes nor a successful history entry. Existing version-1 databases MUST retain their records while adopting migration history.
 12. REQ-CAL-012: The selected-day agenda MUST show separate pending and done counts for entries matching the selected date, cadence and participant filters. Existing entries MUST be treated as pending when completion status is introduced. Counts MUST NOT be shown when storage is unavailable.
 
+REQ-CAL-013 (revised 2026-12-03): Month/Week MUST sit directly under the title.
+The floating action is the only create control. Collaborative markers MUST differ
+from solo markers by shape as well as color.
+
 ## Business rules
 - A calendar entry belongs to one local date and one cadence: daily, weekly, or one-time. Recurring means daily or weekly.
 - An entry is collaborative when it has participants; otherwise it is solo. Participant filtering matches assigned participants.

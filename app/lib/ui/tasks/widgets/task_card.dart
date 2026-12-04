@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:app/domain/models/task.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
+import 'package:app/ui/focus/focus_strings.dart';
 import 'package:app/ui/tasks/task_localizations.dart';
 import 'package:app/ui/tasks/view_models/task_actions_view_model.dart';
 import 'package:app/ui/tracking/tracking_strings.dart';
@@ -16,12 +17,14 @@ class TaskCard extends StatelessWidget {
     required this.onEdit,
     this.streak,
     this.onOpen,
+    this.onFocus,
     this.showNotesPreview = false,
   });
   final TaskAggregate aggregate;
   final TaskActionsViewModel actions;
   final VoidCallback onEdit;
   final VoidCallback? onOpen;
+  final VoidCallback? onFocus;
   final int? streak;
   final bool showNotesPreview;
 
@@ -39,6 +42,11 @@ class TaskCard extends StatelessWidget {
       listenable: actions,
       builder: (context, _) {
         final pending = actions.isPending(occurrence.id);
+        final canFocus = onFocus != null && !occurrence.completed;
+        // Narrow cards and enlarged text move Start focus under the title.
+        final compact =
+            MediaQuery.sizeOf(context).width < 360 ||
+            MediaQuery.textScalerOf(context).scale(14) > 18;
         return SwipeTaskCard(
           aggregate: aggregate,
           actions: actions,
@@ -53,7 +61,7 @@ class TaskCard extends StatelessWidget {
               side: BorderSide(color: ActivityPalette.of(context).border),
             ),
             child: Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.fromLTRB(4, 8, 8, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -82,25 +90,24 @@ class TaskCard extends StatelessWidget {
                         ),
                       ),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        child: _Content(
+                          onOpen: onOpen,
                           children: [
-                            InkWell(
-                              onTap: onOpen,
-                              child: Text(
-                                task.title.value,
-                                style: Theme.of(context).textTheme.headlineSmall
-                                    ?.copyWith(
-                                      decoration: occurrence.completed
-                                          ? TextDecoration.lineThrough
-                                          : null,
-                                      color: occurrence.completed
-                                          ? Theme.of(context)
-                                                .colorScheme
-                                                .secondary
-                                          : null,
-                                    ),
-                              ),
+                            Text(
+                              task.title.value,
+                              style: Theme.of(context).textTheme.headlineSmall
+                                  ?.copyWith(
+                                    fontSize: 18,
+                                    height: 1.3,
+                                    decoration: occurrence.completed
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                    color: occurrence.completed
+                                        ? Theme.of(context)
+                                              .colorScheme
+                                              .secondary
+                                        : null,
+                                  ),
                             ),
                             if (showNotesPreview &&
                                 task.notes.trim().isNotEmpty) ...[
@@ -166,6 +173,18 @@ class TaskCard extends StatelessWidget {
                           ],
                         ),
                       ),
+                      if (!compact && canFocus)
+                        IconButton.filledTonal(
+                          tooltip: FocusStrings.of(context).startFocus,
+                          style: IconButton.styleFrom(
+                            backgroundColor: ActivityPalette.of(context)
+                                .selectedBadge,
+                            foregroundColor: ActivityPalette.of(context)
+                                .badgeInk,
+                          ),
+                          onPressed: pending ? null : onFocus,
+                          icon: const Icon(Icons.play_arrow_rounded),
+                        ),
                       PopupMenuButton<String>(
                         tooltip: l.text('actions'),
                         enabled: !pending,
@@ -207,19 +226,14 @@ class TaskCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  Divider(
-                    height: 20,
-                    color: ActivityPalette.of(context).border,
-                  ),
-                  if (onOpen != null)
+                  const SizedBox(height: 8),
+                  if (compact && canFocus)
                     Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton.icon(
-                        onPressed: onOpen,
-                        icon: Icon(trackingIcon(task.tracking.type.icon)),
-                        label: Text(
-                          TrackingStrings.of(context).text('details'),
-                        ),
+                        onPressed: pending ? null : onFocus,
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: Text(FocusStrings.of(context).startFocus),
                       ),
                     ),
                   Wrap(
@@ -255,6 +269,35 @@ class TaskCard extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _Content extends StatelessWidget {
+  const _Content({required this.onOpen, required this.children});
+  final VoidCallback? onOpen;
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) {
+    final body = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+      child: DefaultTextStyle.merge(
+        style: Theme.of(context).textTheme.bodySmall,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: children,
+        ),
+      ),
+    );
+    if (onOpen == null) return body;
+    return Semantics(
+      button: true,
+      hint: TrackingStrings.of(context).text('details'),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onOpen,
+        child: body,
+      ),
     );
   }
 }

@@ -11,6 +11,8 @@ import 'package:app/ui/dashboard/widgets/home_agenda.dart';
 import 'package:app/ui/dashboard/widgets/home_filters.dart';
 import 'package:app/ui/dashboard/widgets/home_header.dart';
 import 'package:app/ui/dashboard/widgets/home_summary.dart';
+import 'package:app/ui/focus/views/open_focus.dart';
+import 'package:app/ui/focus/widgets/focus_banner.dart';
 import 'package:app/ui/tasks/task_localizations.dart';
 import 'package:app/ui/tasks/views/open_task_editor.dart';
 import 'package:app/ui/tasks/widgets/task_undo_banner.dart';
@@ -47,9 +49,10 @@ class DashboardView extends ConsumerWidget {
           child: Stack(
             children: [
               ListView(
-                padding: const EdgeInsets.fromLTRB(16, 24, 16, 192),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 192),
                 children: [
                   HomeHeader(now: state.now),
+                  const FocusBanner(),
                   const TrackingHomeTools(),
                   const SizedBox(height: 16),
                   HomeFilters(
@@ -86,6 +89,8 @@ class DashboardView extends ConsumerWidget {
                       sections: overview.sections,
                       actions: actions,
                       streaks: state.streaks,
+                      onFocus: (aggregate) =>
+                          openFocus(context, ref, aggregate: aggregate),
                       onOpen: (aggregate) => openTaskTracking(
                         context,
                         ref,

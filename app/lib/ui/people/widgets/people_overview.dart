@@ -9,68 +9,53 @@ class PeopleOverview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = PeopleLocalizations.of(context), t = Theme.of(context).textTheme;
-    Widget metric(String heading, String value, String label, IconData icon) =>
-        _Surface(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: Text(heading, style: t.labelLarge)),
-                  Icon(icon, color: ActivityPalette.of(context).primary),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text(
-                value,
-                style: t.headlineMedium?.copyWith(
-                  color: ActivityPalette.of(context).primary,
-                ),
-              ),
-              Text(label, style: t.bodyMedium),
-            ],
+    Widget metric(String heading, String value, String label) => Column(
+      children: [
+        Text(heading, style: t.labelMedium, textAlign: TextAlign.center),
+        Text(
+          value,
+          style: t.headlineMedium?.copyWith(
+            color: ActivityPalette.of(context).primary,
           ),
-        );
+        ),
+        Text(label, style: t.bodySmall, textAlign: TextAlign.center),
+      ],
+    );
     final cards = [
       metric(
         l.text('collaborators'),
         '${snapshot.people.length}',
         l.text('totalPeople'),
-        Icons.group_outlined,
       ),
       metric(
         l.text('active'),
         '${snapshot.activeShared}',
         l.text('activeShared'),
-        Icons.task_alt,
       ),
     ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        LayoutBuilder(
-          builder: (context, c) =>
-              c.maxWidth < 360 ||
-                  MediaQuery.textScalerOf(context).scale(14) > 20
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [cards[0], const SizedBox(height: 8), cards[1]],
-                )
-              : IntrinsicHeight(
-                  child: Row(
+    return _Surface(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(
+            builder: (context, c) =>
+                c.maxWidth < 300 ||
+                    MediaQuery.textScalerOf(context).scale(14) > 20
+                ? Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [cards[0], const SizedBox(height: 8), cards[1]],
+                  )
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(child: cards[0]),
                       const SizedBox(width: 8),
                       Expanded(child: cards[1]),
                     ],
                   ),
-                ),
-        ),
-        const SizedBox(height: 12),
-        _Surface(
-          child: Column(
+          ),
+          const Divider(height: 24),
+          Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Wrap(
@@ -136,8 +121,8 @@ class PeopleOverview extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

@@ -105,13 +105,9 @@ class _PeopleBodyState extends ConsumerState<_PeopleBody> {
           people = model.visible(labels: l.categories);
       return ListView(
         key: const PageStorageKey('people-directory'),
-        padding: const EdgeInsets.fromLTRB(16, 24, 16, 176),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 176),
         children: [
-          ScreenTitleBar(
-            title: l.text('people'),
-            phrase: l.text('directory'),
-            titleStyle: Theme.of(context).textTheme.headlineLarge,
-          ),
+          ScreenTitleBar(title: l.text('people'), phrase: l.text('directory')),
           const SizedBox(height: 16),
           Align(
             alignment: Alignment.centerRight,
@@ -154,7 +150,7 @@ class _PeopleBodyState extends ConsumerState<_PeopleBody> {
               ),
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 12),
           if (s.loading && snapshot == null)
             const Center(child: CircularProgressIndicator())
           else if (s.failure != null) ...[
@@ -295,7 +291,7 @@ class _PersonCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -303,7 +299,7 @@ class _PersonCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   CircleAvatar(
-                    radius: 24,
+                    radius: 22,
                     backgroundColor: ActivityPalette.of(context).primarySoft,
                     foregroundColor: ActivityPalette.of(context).primary,
                     child: ExcludeSemantics(
@@ -315,7 +311,7 @@ class _PersonCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(person.name, style: t.headlineMedium),
+                        Text(person.name, style: t.headlineSmall),
                         if (person.role.isNotEmpty) Text(person.role),
                       ],
                     ),
@@ -323,8 +319,7 @@ class _PersonCard extends StatelessWidget {
                   const Icon(Icons.chevron_right),
                 ],
               ),
-              const SizedBox(height: 12),
-              Divider(color: ActivityPalette.of(context).border),
+              const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
