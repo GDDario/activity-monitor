@@ -118,17 +118,21 @@ proposed choices needing review.
    languages fall back to en-US, following the foundation. Display explicit
    choices as English (United States) and Português (Brasil) in their own
    languages so users can recover from an accidental choice.
-8. **REQ-PRO-008 — Save and cancel:** Users MUST receive clear save success,
-   progress and failure feedback. A failed save MUST retain editable draft
-   values and leave the previously saved profile usable. Repeated activation
-   during saving MUST NOT create duplicate profiles or competing saves.
-   **PRO07 (approved):** name, avatar, appearance and language form one draft
-   with explicit Save. Preview the avatar in Profile; appearance and language
-   become application-wide only after a successful save. Cancel restores saved
-   values. Dismissing a dirty editor requires Discard/Keep editing, while first
-   setup remains required. Saving and committing the settings is one operation
-   from the user's perspective; a failed photo import must not partially save
-   the remaining settings.
+8. **REQ-PRO-008 — Direct editing and feedback:** Users MUST receive clear
+   save success, progress and failure feedback. A failed save MUST leave the
+   previously saved profile usable. Repeated activation during saving MUST NOT
+   create duplicate profiles or competing saves.
+   **PRO07 (revised at the user's request, 2026-12-03):** the Profile screen
+   edits settings in place, without an Edit profile button or editor sheet.
+   Choosing an appearance or language, choosing a photo, and Use initials each
+   save and apply immediately. The name is an on-screen field that saves only on
+   explicit confirmation (its save action or keyboard Done); it offers Cancel,
+   and unconfirmed text is discarded on leaving the screen. An invalid name
+   keeps the typed text with a field error and saves nothing. A failed change
+   keeps showing the saved value (a typed name is retained for retry); after a
+   conflict the latest saved profile is loaded and the user is told. A canceled
+   or rejected photo saves nothing. First-time setup remains one draft with an
+   explicit Save.
 9. **REQ-PRO-009 — Durability and conflicts:** Saved identity/preferences MUST
    survive application termination and reopening. Existing activity, companion,
    recurrence and mutation state MUST remain unchanged by profile writes.
@@ -206,9 +210,9 @@ proposed choices needing review.
    reopens, then the same name, avatar and preference choices are restored.
 4. **AC-PRO-004:** Given an invalid name, when Save is activated, then a localized
    field error appears and none of the draft settings are persisted.
-5. **AC-PRO-005:** Given a changed draft, when the user discards it or keeps
-   editing after a dismissal prompt, then saved values remain unchanged and the
-   draft follows the selected action.
+5. **AC-PRO-005:** Given typed but unconfirmed name text on Profile, when the
+   user cancels or leaves, then the saved name remains; choosing an appearance or
+   language saves that choice immediately without saving the typed name.
 6. **AC-PRO-006:** Given photo selection is available, when a valid image is
    chosen and saved, then headers use that owned image even after the source is
    removed; removing the avatar restores saved-name initials.
@@ -229,7 +233,7 @@ proposed choices needing review.
 12. **AC-PRO-012:** Given Follow device, when the device language is Portuguese,
     English or unsupported, then the resolved language is respectively pt-BR,
     en-US or en-US.
-13. **AC-PRO-013:** Given unsaved appearance/language changes or a failed save,
+13. **AC-PRO-013:** Given an unconfirmed name or a failed save,
     when another destination is viewed or storage is reopened, then only the
     previously saved preferences remain active.
 14. **AC-PRO-014:** Given unavailable storage, conflicting writes or an unreadable

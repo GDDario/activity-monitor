@@ -100,31 +100,13 @@ void main() {
     );
   });
 
-  testWidgets('places Create task alongside the view selector', (tester) async {
+  testWidgets('offers one create action and the view selector', (tester) async {
     await tester.pumpWidget(
       const ProviderScope(child: MaterialApp(home: CalendarView())),
     );
-    final create = tester.getCenter(
-      find.widgetWithText(OutlinedButton, 'Create task'),
-    );
-    final toggle = tester.getCenter(
-      find.byKey(const ValueKey('calendar-mode-toggle')),
-    );
-    expect(create.dy, toggle.dy);
-    expect(create.dx, lessThan(toggle.dx));
-  });
-
-  testWidgets('header creation button includes an add icon', (tester) async {
-    await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: CalendarView())),
-    );
-    expect(
-      find.descendant(
-        of: find.widgetWithText(OutlinedButton, 'Create task'),
-        matching: find.byIcon(Icons.add),
-      ),
-      findsOneWidget,
-    );
+    expect(find.byType(OutlinedButton), findsNothing);
+    expect(find.byType(FloatingActionButton), findsOneWidget);
+    expect(find.byKey(const ValueKey('calendar-mode-toggle')), findsOneWidget);
   });
 
   testWidgets('collaborative legend uses the secondary color', (tester) async {
@@ -135,7 +117,7 @@ void main() {
         .ancestor(of: find.text('Collaborative'), matching: find.byType(Row))
         .first;
     final bullet = tester.widget<Icon>(
-      find.descendant(of: legend, matching: find.byIcon(Icons.circle)),
+      find.descendant(of: legend, matching: find.byIcon(Icons.square_rounded)),
     );
     expect(bullet.color, ActivityColors.secondary);
     expect(bullet.size, greaterThanOrEqualTo(8));
@@ -219,7 +201,7 @@ void main() {
         matching: find.byWidgetPredicate(
           (widget) =>
               widget is Icon &&
-              widget.icon == Icons.circle &&
+              widget.icon == Icons.square_rounded &&
               widget.color == ActivityColors.secondary,
         ),
       ),
@@ -436,7 +418,7 @@ void main() {
     );
     expect(heading, findsOneWidget);
     final text = tester.widget<Text>(heading);
-    expect(text.textSpan?.style?.fontFamily, 'Georgia');
+    expect(text.textSpan?.style?.fontFamily, 'Newsreader');
     expect(text.textSpan?.style?.color, ActivityColors.primary);
     expect(
       tester.getTopLeft(heading).dx,
@@ -868,11 +850,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Mês'), findsOneWidget);
     expect(find.text('Semana'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Criar tarefa'), findsOneWidget);
-    expect(find.byTooltip('Abrir calendário'), findsOneWidget);
+    expect(find.byTooltip('Criar tarefa'), findsOneWidget);
     expect(find.byTooltip('Abrir notificações'), findsOneWidget);
-    expect(find.text('Pessoas'), findsOneWidget);
-    expect(find.text('Perfil'), findsOneWidget);
+    // REQ-NAV-006–007: People and Profile live in the drawer only.
+    expect(find.text('Hoje'), findsOneWidget);
+    expect(find.text('Pessoas'), findsNothing);
+    expect(find.byTooltip('Abrir menu'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Todas as tarefas'),
       200,

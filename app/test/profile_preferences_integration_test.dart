@@ -164,7 +164,14 @@ void main() {
       );
       Navigator.of(tester.element(find.byType(TaskEditorSheet))).pop();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Perfil'));
+      await tester.tap(find.byTooltip('Abrir menu'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationDrawer),
+          matching: find.text('Perfil'),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Calendário'));
       await tester.pumpAndSettle();

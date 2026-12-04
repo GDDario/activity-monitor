@@ -52,7 +52,7 @@ and filtered counts. Its original exclusions of task actions and recurrence
 expansion apply to FEATURE 2; this feature introduces those capabilities.
 
 Creation MUST be available as a floating action button on Today and Calendar.
-Calendar MUST also replace its Today header action with Create task. Its
+Calendar's only create control is that button. Its
 Month/Week selector MUST use Flutter’s built-in `SegmentedButton` and follow
 the rounded pill treatment in the Stitch
 calendar reference, while retaining accessible touch targets and selected
@@ -70,9 +70,9 @@ Task creation is personal and local to one device. Existing
 participant associations remain visible and survive edits. FEATURE 5 People
 extends this editor with optional local, task-wide participant assignment under
 REQ-PEO-004; invitations, synchronization and authentication remain excluded. Task
-details, focus timers, a separate archive, arbitrary custom recurrence, and
-notification delivery are outside this feature. Custom cadence is visibly
-unavailable rather than selectable without functioning behavior.
+details are owned by FEATURE 8; focus sessions are specified under Focus
+sessions below. A separate archive, arbitrary custom recurrence, and
+notification delivery are outside this feature. Custom cadence is not offered.
 
 ## Users and use cases
 
@@ -259,6 +259,21 @@ unavailable rather than selectable without functioning behavior.
     preserve existing records and display a safe unavailable state. The app
     MUST NOT silently recreate storage, replace user data with examples, or
     expose task titles/notes in diagnostic output.
+
+### Interface revision (2026-12-03)
+
+These override earlier presentation statements about cards and the editor.
+
+- **REQ-TSK-027:** Task cards MUST show the completion control, a serif title,
+  date or time, cadence, steps and streak details, badges and companions, a Start
+  focus action when pending, and the actions menu. Activating the content opens
+  task details.
+- **REQ-TSK-028:** The editor MUST show title and notes, then cards for
+  scheduling, type and progress, priority and tags, and subtasks, then the folded
+  Companions card, above a fixed footer. No Custom cadence is shown.
+- **REQ-TSK-029:** Task details MUST show a type and cadence label, serif title
+  and schedule, a focus entry when pending, step progress, tracking content in
+  cards, and a footer with Edit, completion and Record progress.
 
 ## Business rules
 
@@ -786,3 +801,63 @@ context MUST exclude titles, notes, tag names, and participant names. Reads are
 bounded by the visible interval; recurrence MUST NOT perform unbounded future
 generation or one database query per card. No numeric latency target is
 invented by this specification.
+
+## Focus sessions
+
+Requested by the user on 2026-12-03: a
+pomodoro-like screen for the task being worked on, and a folded Companions
+section at the end of the task editor.
+
+1. **REQ-FOC-001 — Entry points:** Each incomplete task card on Today and
+   Calendar, and its task details, MUST offer Start focus. Completed occurrences
+   MUST NOT.
+2. **REQ-FOC-002 — Intervals:** A session MUST count down a 25 minute focus
+   interval, a 5 minute short break, or a 15 minute long break, over cycles of
+   four focus intervals. Completing or skipping focus intervals 1–3 MUST select
+   a short break; the fourth selects a long break. Completing or skipping a
+   break MUST select the next focus interval, restarting at 1 after the long
+   break. The next interval MUST wait for the user to start it.
+3. **REQ-FOC-003 — Controls:** Users MUST be able to start, pause, resume,
+   restart the interval, skip it, choose any of the three interval kinds, and
+   end the session. Choosing a kind resets its full duration, paused.
+4. **REQ-FOC-004 — One session:** At most one focus session MUST exist. Starting
+   focus on another occurrence MUST require explicitly ending the current one.
+   A running focus countdown and a running duration timer (REQ-CFL-022) MUST NOT
+   coexist; the refused action MUST explain why and change nothing.
+5. **REQ-FOC-005 — Durability:** The session MUST survive leaving the screen and
+   restarting the app. A running countdown includes time away; if it elapsed,
+   the next interval MUST be shown, paused. Remaining time MUST never be
+   negative or exceed the interval length.
+6. **REQ-FOC-006 — Task context:** The screen MUST show the task title, the
+   interval kind, remaining time, interval position, and the occurrence's
+   subtasks, which MUST be checkable and saved. It MUST offer Record progress.
+7. **REQ-FOC-007 — In focus:** While a session exists, Today MUST show an In
+   Focus card with its task and remaining time that reopens the session.
+8. **REQ-FOC-008 — Lifecycle:** A session whose occurrence is completed or
+   deleted MUST end. Failures MUST be reported without losing the saved session.
+9. **REQ-FOC-009 — Presentation:** The screen MUST use the existing palette
+   (forest for focus, terracotta for breaks), editorial numerals, compact
+   controls with at least 48 logical pixel targets, both supported languages,
+   and MUST scroll without overflow at 320 pixels with enlarged text.
+10. **REQ-FOC-010 — Companions placement:** In create and edit, Companions MUST
+    be the last form section and folded by default. The folded header MUST name
+    the selected companions or state that the task is personal, and expose its
+    expanded state. Folding MUST NOT change the selection.
+
+Out of scope: configurable durations, alerts or notifications while the app is
+away, automatically recording focused time, and per-companion sessions.
+
+### Focus acceptance criteria
+
+- **AC-FOC-001:** Given a ready session, when starting, waiting 60 seconds and
+  pausing, then 24:00 remains and stays while paused.
+- **AC-FOC-002:** Given the fourth focus interval, when it elapses, then a long
+  break is ready; skipping it selects focus 1 of 4.
+- **AC-FOC-003:** Given a running session, when the app restarts after it
+  elapsed, then the following interval is shown paused.
+- **AC-FOC-004:** Given a session for one task, when starting focus on another,
+  then nothing changes unless the user confirms ending the first.
+- **AC-FOC-005:** Given a running duration timer, when starting focus (or the
+  reverse), then the second is refused with an explanation.
+- **AC-FOC-006:** Given a new or existing task, when the editor opens, then
+  Companions is last and folded; expanding shows the selector and keeps choices.

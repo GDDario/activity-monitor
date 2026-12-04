@@ -46,7 +46,7 @@ void main() {
               .toList(),
       };
       migrateDatabase(db);
-      expect(db.select('PRAGMA user_version').single.values.single, 8);
+      expect(db.select('PRAGMA user_version').single.values.single, 9);
       expect(db.select('SELECT * FROM local_profile'), isEmpty);
       before['tasks'] = [
         for (final row in before['tasks']!) {...row, 'tracking_setup': '{}'},

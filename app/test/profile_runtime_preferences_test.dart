@@ -32,7 +32,7 @@ Future<void> boot(
 
 void main() {
   testWidgets(
-    'editing saves explicit theme language and name then shows localized success',
+    'in-place edits save name theme and language with localized success',
     (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1;
@@ -46,25 +46,33 @@ void main() {
         await tester.pumpWidget(const SizedBox());
       });
       await boot(tester, repo, tasks);
-      await tester.tap(find.text('Profile'));
+      await tester.tap(find.byTooltip('Open menu'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Edit profile'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationDrawer),
+          matching: find.text('Profile'),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('profile-name')),
         'Renée',
       );
-      await tester.tap(find.text('Dark'));
-      await tester.tap(find.text('Português (Brasil)'));
-      expect(
-        tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
-        ThemeMode.light,
-      );
-      await tester.tap(find.text('Save profile'));
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Dark'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Português (Brasil)'));
       await tester.pumpAndSettle();
       expect(find.text('Perfil salvo'), findsOneWidget);
       expect(find.text('Renée'), findsOneWidget);
-      expect(find.text('Escura'), findsOneWidget);
+      expect(
+        tester
+            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Escura'))
+            .selected,
+        isTrue,
+      );
       expect(
         Theme.of(tester.element(find.byType(Scaffold).first)).brightness,
         Brightness.dark,
@@ -143,7 +151,7 @@ void main() {
     },
   );
   testWidgets(
-    'discarded edits leave committed identity and appearance unchanged',
+    'a canceled name leaves committed identity and appearance unchanged',
     (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1;
@@ -157,22 +165,24 @@ void main() {
         await tester.pumpWidget(const SizedBox());
       });
       await boot(tester, repo, tasks);
-      await tester.tap(find.text('Profile'));
+      await tester.tap(find.byTooltip('Open menu'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Edit profile'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationDrawer),
+          matching: find.text('Profile'),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('profile-name')),
         'Unsaved',
       );
-      await tester.tap(find.text('Dark'));
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-      expect(find.text('Discard changes?'), findsOneWidget);
-      await tester.tap(find.text('Discard'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Cancel'));
       await tester.pumpAndSettle();
       expect(repo.saves, 0);
-      expect(find.text('Robin Ward'), findsOneWidget);
+      expect(find.text('Robin Ward'), findsWidgets);
       expect(
         tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
         ThemeMode.light,

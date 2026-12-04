@@ -50,7 +50,7 @@ baseline; it MUST NOT replace real data with the export's example content.
 
 1. **REQ-HOM-001 — Entry point and identity:** Home MUST remain the existing
    Today destination and show the current local date, a short calm phrase,
-   greeting, profile entry, Calendar access and notifications access.
+   greeting, profile entry and notifications access.
    It MUST NOT invent a user name, photo, presence status or unread indicator.
    **H01 (approved):** use a time-based greeting without a name until a real local
    profile supplies one; morning is before 12:00, afternoon 12:00–17:59, evening
@@ -135,10 +135,16 @@ baseline; it MUST NOT replace real data with the export's example content.
     working navigation and task mutations MUST remain available.
     **H07 (approved):** keep the existing Today, People, Calendar and Profile
     destinations and shared navigation treatment; do not add the export's Tasks
-    or Insights destinations. Focus timers, focus-session history, invitations,
+    or Insights destinations. Focus sessions and their In Focus card are now
+    specified by Tasks REQ-FOC-001–009. Focus-session history, invitations,
     synchronization, profile editing, notification delivery and new collaboration
     workflows remain separate features. The export's decorative presence/unread
     dots and fake portraits are omitted until backed by actual features.
+
+**REQ-HOM-013 (revised 2026-12-03):** Home MUST show the In Focus card when a
+session exists, a compact rhythm card (ring, count, remaining, next and
+collaborative), text scope chips and the grouped agenda. Task types and Finished
+tasks open from the navigation drawer instead of Home.
 
 ## Business rules
 
@@ -233,4 +239,4 @@ Their identifiers are retained for traceability in the plan and future checklist
 | H04 | Next is the earliest pending start at or after the current local minute; reevaluate on time and state changes. |
 | H05 | Morning, afternoon/evening and any-time groups; pending-first ordering inside each group; Calendar unchanged. |
 | H06 | Optional two-line Home notes preview with full text through Edit; accepted shared task-card behavior. |
-| H07 | Preserve current destinations; focus timers and new collaboration/profile/notification workflows remain outside this delivery. |
+| H07 | Preserve current destinations; focus sessions follow Tasks REQ-FOC; new collaboration/profile/notification workflows remain outside this delivery. |

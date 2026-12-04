@@ -68,28 +68,17 @@ class _HomeFiltersState extends State<HomeFilters> {
   @override
   Widget build(BuildContext context) {
     final l = TaskLocalizations.of(context);
-    final choices = <(DailyTaskScope, String, IconData)>[
-      (const DailyTaskScope.all(), l.text('all'), Icons.splitscreen_outlined),
-      (const DailyTaskScope.solo(), l.text('solo'), Icons.person_outline),
-      (const DailyTaskScope.shared(), l.text('shared'), Icons.group_outlined),
+    final choices = <(DailyTaskScope, String)>[
+      (const DailyTaskScope.all(), l.text('all')),
+      (const DailyTaskScope.solo(), l.text('solo')),
+      (const DailyTaskScope.shared(), l.text('shared')),
       for (final person in companions)
-        (
-          DailyTaskScope.companion(person.id),
-          person.name,
-          Icons.person_outline,
-        ),
+        (DailyTaskScope.companion(person.id), person.name),
     ];
     final chips = <Widget>[
-      for (final (value, label, icon) in choices)
+      for (final (value, label) in choices)
         FilterChip(
           key: ValueKey(value),
-          avatar: Icon(
-            icon,
-            size: 16,
-            color: value == scope
-                ? ActivityPalette.of(context).onPrimary
-                : ActivityPalette.of(context).primary,
-          ),
           label: Text(label, key: value == scope ? _selected : null),
           selected: scope == value,
           selectedColor: ActivityPalette.of(context).primary,

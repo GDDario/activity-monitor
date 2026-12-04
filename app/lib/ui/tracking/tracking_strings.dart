@@ -14,6 +14,10 @@ class TrackingStrings {
   String field(TrackingField f, {bool builtin = false}) =>
       builtin ? text(f.label) : f.label;
   String error(String? code) => switch (code) {
+    'focusRunning' => tr(
+      'A focus countdown is running. Pause or end it before starting a timer.',
+      'Uma contagem de foco está em andamento. Pause ou encerre antes de iniciar um cronômetro.',
+    ),
     'staleRevision' => tr(
       'This changed. Reload before trying again.',
       'Os dados mudaram. Recarregue antes de tentar novamente.',

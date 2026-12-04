@@ -794,3 +794,23 @@ decisions first. P05 includes the user's explicit clarification answer.
 29. Assumption: **P04** — Switch from bottom sheet to bounded dialog at 600 logical pixels of available width; cap the dialog at 560 logical pixels and at the available safe height. Use a dedicated `TaskLocalizations` delegate with en-US and pt-BR strings and plural methods, added alongside the existing Material delegates. Use Material localizations for date/time formatting; no new localization dependency is needed. — Impact: MEDIUM
    Assumption answer: Approved — user answered yes.
 
+## Focus sessions and folded Companions (REQ-FOC)
+
+### Domain and persistence
+- [x] Failing tests for interval rules (AC-FOC-001, 002)
+- [x] `FocusSession` model
+- [x] Failing tests for storage, restart and the single-timer rule (AC-FOC-003, 005)
+- [x] Migration 0009, focus database and repository
+
+### Focus screen and entry points
+- [x] Failing tests for view model commands (AC-FOC-004, REQ-FOC-006, 008)
+- [x] Focus view model
+- [x] Focus view, In Focus card, card and detail entry points (REQ-FOC-001, 007, 009)
+
+### Task editor
+- [x] Failing test for folded, last Companions section (AC-FOC-006)
+- [x] Fold and move the companion selector
+
+### Validation
+- [x] `dart format`, `flutter analyze` (info notices only), `flutter test`
+- [x] Android emulator check

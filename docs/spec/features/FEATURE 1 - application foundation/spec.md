@@ -33,10 +33,11 @@ screens.
    primary destination.
 7. `REQ-NAV-002`: Every primary destination MUST provide a common title area
    with the user's profile image or name abbreviation, a concise screen-specific
-   phrase, calendar access, and notifications access. Notifications are a
+   phrase, and notifications access. Notifications are a
    non-functional entry point until a notifications feature is specified.
    Selecting the profile image, abbreviation, or neutral avatar MUST open Profile.
-   Calendar access MUST open Calendar. Notifications access MUST either be
+   Calendar is reached from bottom navigation or the drawer; the title area
+   carries no calendar shortcut. Notifications access MUST either be
    visibly unavailable or display a safe unavailable message.
 8. `REQ-NAV-003`: The Today destination MUST retain its existing dashboard
    presentation while base routing is introduced.
@@ -44,6 +45,39 @@ screens.
    helpful screen with a short description of its intended purpose.
 10. `REQ-NAV-005`: Primary navigation and content MUST remain accessible and
     usable on compact and wide windows without clipped essential content.
+11. `REQ-NAV-006`: A menu button in the title area MUST toggle a standard
+    navigation drawer opening from the left. The drawer MUST include every
+    current primary destination: Today, People, Calendar, and Profile.
+12. `REQ-NAV-007`: People and Profile MUST NOT appear in bottom navigation.
+    Compact windows MUST retain Today and Calendar in bottom navigation.
+13. `REQ-NAV-008`: Selecting a drawer destination MUST close the drawer,
+    display that destination, and visibly identify it as active in the drawer.
+    Dismissing the drawer without selecting a destination MUST preserve the
+    current destination. Menu controls and destination labels MUST support
+    both application languages and accessible interaction.
+
+[ASSUMPTION: “all the other menus” means all four existing primary destinations;
+it does not introduce new screens.]
+
+[ASSUMPTION: wide windows retain their existing navigation rail and also expose
+the togglable drawer; the bottom-navigation change applies to compact windows.]
+
+### Interface revision (2026-12-03)
+
+Requested by the user from the design canvas "Activity Monitor Refresh".
+
+- **REQ-UI-003:** Cards MUST use a white surface (or its dark counterpart), 16 px
+  radius and a quiet border; inputs 12 px radius; actions are pills about 44 px
+  high with at least 48 px targets, using the existing palette.
+- **REQ-UI-004:** Headings, key figures and timers MUST use Newsreader and other
+  text Manrope, bundled with their SIL Open Font License files so no network is
+  needed. Weights MUST render distinctly.
+- **REQ-UI-005:** Both languages and themes, 320 px with doubled text and wide
+  layouts MUST remain free of overflow with content reachable.
+- **REQ-NAV-009:** The menu button, a small phrase over a serif title,
+  notifications and avatar MUST share one row when width allows.
+- **REQ-NAV-010:** The drawer MUST show the saved identity, the four
+  destinations, then Task types and Finished tasks.
 
 ## Business rules
 
@@ -80,9 +114,29 @@ Given the application is open on a compact or wide window
 When the user selects Today, People, Calendar, or Profile
 Then the selected destination is displayed and primary navigation identifies it as active
 
+Given a primary destination is displayed on a compact or wide window
+When the user selects the menu button
+Then a navigation drawer opens from the left containing Today, People, Calendar, and Profile
+
+Given the left navigation drawer is open
+When the user selects any primary destination
+Then the drawer closes, the selected destination opens, and reopening the drawer identifies that destination as active
+
+Given the left navigation drawer is open
+When the user dismisses it without choosing a destination
+Then the current destination is preserved
+
+Given the application is displayed on a compact window
+When the user views bottom navigation
+Then only Today and Calendar appear, and People and Profile remain reachable from the drawer
+
+Given People or Profile is displayed on a compact window
+When the user views bottom navigation
+Then neither Today nor Calendar is incorrectly indicated as the active destination
+
 Given any primary destination is displayed
 When the user views its title area
-Then they see a profile image, abbreviation, or neutral avatar, a screen-specific phrase, calendar access, and notifications access
+Then they see a profile image, abbreviation, or neutral avatar, a screen-specific phrase, and notifications access
 
 Given a primary destination title area is displayed
 When the user selects the profile image, abbreviation, or neutral avatar
@@ -105,8 +159,8 @@ When the application starts
 Then foundation-owned text falls back to United States English
 
 Given a primary destination title area is displayed
-When the user selects Calendar or Notifications
-Then Calendar opens, or Notifications is visibly unavailable or displays a safe unavailable message, respectively
+When the user selects Notifications
+Then Notifications is visibly unavailable or displays a safe unavailable message, respectively
 
 Given an unknown location is requested
 When the router resolves it

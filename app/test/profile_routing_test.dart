@@ -62,7 +62,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Welcome to your rhythm'), findsOneWidget);
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(BottomAppBar), findsNothing);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('Welcome to your rhythm'), findsOneWidget);
@@ -73,7 +73,7 @@ void main() {
       await tester.tap(find.text('Save and continue'));
       await tester.pumpAndSettle();
       expect(find.text('Good morning, Robin Ward'), findsOneWidget);
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(BottomAppBar), findsOneWidget);
     },
   );
   testWidgets('setup returns to an initial valid Calendar deep link', (

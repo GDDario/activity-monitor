@@ -62,8 +62,17 @@ class ProfileAvatar extends ConsumerWidget {
           child: InkResponse(
             onTap: onTap,
             radius: 28,
-            child: ExcludeSemantics(
-              child: ProfileImage(name: p?.name.value ?? '', image: p?.avatar),
+            child: SizedBox.square(
+              dimension: 48,
+              child: Center(
+                child: ExcludeSemantics(
+                  child: ProfileImage(
+                    name: p?.name.value ?? '',
+                    image: p?.avatar,
+                    radius: 20,
+                  ),
+                ),
+              ),
             ),
           ),
         );

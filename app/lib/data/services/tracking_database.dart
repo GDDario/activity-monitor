@@ -378,6 +378,13 @@ Map<String, Object?> trackingOperation(Database db, Map<String, Object?> r) {
             (!timer.stoppedSeconds!.isFinite || timer.stoppedSeconds! < 0)) {
       throw const TrackingStorageConflict('validation');
     }
+    // REQ-FOC-004: a running focus countdown counts as the single timer.
+    if (timer.stoppedSeconds == null &&
+        db.select('SELECT 1 FROM focus_session WHERE ends_at_ms>?', [
+          timer.startedAt.millisecondsSinceEpoch,
+        ]).isNotEmpty) {
+      throw const TrackingStorageConflict('focusRunning');
+    }
     final next = TrackingTimer(
       taskId: timer.taskId,
       fieldId: timer.fieldId,

@@ -50,3 +50,12 @@ final profileEditorFactoryProvider =
         );
       },
     );
+final profileSettingsProvider = Provider<ProfileSettingsViewModel>((ref) {
+  final model = ProfileSettingsViewModel(
+    repository: () => ref.read(profileRepositoryProvider.future),
+    avatars: ref.read(avatarRepositoryProvider),
+    session: ref.read(profileSessionProvider),
+  );
+  ref.onDispose(model.dispose);
+  return model;
+});

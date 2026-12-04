@@ -13,60 +13,51 @@ import 'package:app/ui/calendar/views/calendar_view.dart';
 import 'package:app/ui/tasks/view_models/task_editor_view_model.dart';
 
 void main() {
-  for (final floating in [true, false]) {
-    testWidgets(
-      'Calendar ${floating ? 'floating' : 'header'} action creates on its selected date',
-      (tester) async {
-        final selected = DateTime(2024, 2, 29);
-        final model = CalendarViewModel(
-          selected,
-          () async => const CalendarData([], []),
-        );
-        await model.load();
-        addTearDown(model.dispose);
-        LocalDate? requested;
-        var id = 0;
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              calendarViewModelProvider.overrideWith((ref) => model),
-              taskEditorFactoryProvider.overrideWithValue((request) async {
-                requested = request.date;
-                return TaskEditorViewModel(
-                  draft: TaskDraft.newTask(
-                    date: request.date,
-                    newId: () => 'id-${id++}',
-                  ),
+  {
+    testWidgets('Calendar floating action creates on its selected date', (
+      tester,
+    ) async {
+      final selected = DateTime(2024, 2, 29);
+      final model = CalendarViewModel(
+        selected,
+        () async => const CalendarData([], []),
+      );
+      await model.load();
+      addTearDown(model.dispose);
+      LocalDate? requested;
+      var id = 0;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            calendarViewModelProvider.overrideWith((ref) => model),
+            taskEditorFactoryProvider.overrideWithValue((request) async {
+              requested = request.date;
+              return TaskEditorViewModel(
+                draft: TaskDraft.newTask(
+                  date: request.date,
                   newId: () => 'id-${id++}',
-                  validate: validateTaskDraft,
-                  save: (_) async => TaskError(
-                    TaskFailure(TaskFailureCode.storageUnavailable),
-                  ),
-                );
-              }),
-            ],
-            child: const MaterialApp(home: CalendarView()),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(find.byType(FloatingActionButton), findsOneWidget);
-        expect(
-          find.widgetWithText(OutlinedButton, 'Create task'),
-          findsOneWidget,
-        );
-        expect(find.widgetWithText(OutlinedButton, 'Today'), findsNothing);
-        await tester.tap(
-          floating
-              ? find.byType(FloatingActionButton)
-              : find.widgetWithText(OutlinedButton, 'Create task'),
-        );
-        await tester.pumpAndSettle();
-        expect(requested, LocalDate(2024, 2, 29));
-        expect(find.text('Task title'), findsOneWidget);
-        await tester.tap(find.text('Cancel'));
-        await tester.pumpAndSettle();
-        expect(model.calendar.selected, selected);
-      },
-    );
+                ),
+                newId: () => 'id-${id++}',
+                validate: validateTaskDraft,
+                save: (_) async =>
+                    TaskError(TaskFailure(TaskFailureCode.storageUnavailable)),
+              );
+            }),
+          ],
+          child: const MaterialApp(home: CalendarView()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(FloatingActionButton), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Create task'), findsNothing);
+      expect(find.widgetWithText(OutlinedButton, 'Today'), findsNothing);
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      expect(requested, LocalDate(2024, 2, 29));
+      expect(find.text('Task title'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(model.calendar.selected, selected);
+    });
   }
 }

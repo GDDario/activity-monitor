@@ -14,6 +14,7 @@ class TaskCompanionSelector extends StatefulWidget {
 
 class _TaskCompanionSelectorState extends State<TaskCompanionSelector> {
   String query = '';
+  bool expanded = false;
   @override
   Widget build(BuildContext context) {
     final model = widget.model,
@@ -23,73 +24,116 @@ class _TaskCompanionSelectorState extends State<TaskCompanionSelector> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 16),
-        const Divider(),
-        Text(
-          l.text('companions'),
-          style: Theme.of(context).textTheme.titleSmall,
-        ),
-        const SizedBox(height: 8),
-        Text(l.text('taskWide'), style: Theme.of(context).textTheme.bodySmall),
-        if (model.peopleLoading)
-          const LinearProgressIndicator()
-        else if (model.peopleFailure != null) ...[
-          Text(l.text('unavailable')),
-          TextButton(
-            onPressed: model.refreshPeople,
-            child: Text(l.text('reload')),
-          ),
-          if (selected.isNotEmpty)
-            Text(
-              '${l.text('selected')}: ${selected.map((p) => p.name).join(', ')}',
-            ),
-        ] else if (model.people.isEmpty)
-          Text(l.text('noPeople'))
-        else ...[
-          const SizedBox(height: 12),
-          TextField(
-            decoration: InputDecoration(
-              labelText: l.text('selectPeople'),
-              prefixIcon: const Icon(Icons.search),
-            ),
-            onChanged: (v) => setState(() => query = v),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final p in model.people.where(
-                (p) => peopleSearchKey(p.name).contains(peopleSearchKey(query)),
-              ))
-                FilterChip(
-                  key: ValueKey('companion-${p.id}'),
-                  label: Text(p.name),
-                  materialTapTargetSize: MaterialTapTargetSize.padded,
-                  labelStyle: TextStyle(
-                    color: selected.any((s) => s.id == p.id)
-                        ? ActivityPalette.of(context).onPrimary
-                        : Theme.of(context).colorScheme.primary,
+        Semantics(
+          button: true,
+          expanded: expanded,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => setState(() {
+              expanded = !expanded;
+              query = '';
+            }),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 56),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.group_outlined,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
-                  selectedColor: Theme.of(context).colorScheme.primary,
-                  checkmarkColor: ActivityPalette.of(context).onPrimary,
-                  selected: selected.any((s) => s.id == p.id),
-                  onSelected: !model.canEdit
-                      ? null
-                      : (on) {
-                          final next = selected
-                              .where((s) => s.id != p.id)
-                              .toList();
-                          if (on) next.add(TaskParticipant(p.id, p.name));
-                          model.change(
-                            model.state.draft.copyWith(participants: next),
-                          );
-                        },
-                ),
-            ],
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          l.text('companions'),
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        Text(
+                          selected.isEmpty
+                              ? l.text('justYou')
+                              : '${l.text('with')} ${selected.map((p) => p.name).join(', ')}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(expanded ? Icons.expand_less : Icons.expand_more),
+                ],
+              ),
+            ),
           ),
+        ),
+        if (!expanded)
+          const SizedBox.shrink()
+        else ...[
+          const SizedBox(height: 8),
+          Text(
+            l.text('taskWide'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          if (model.peopleLoading)
+            const LinearProgressIndicator()
+          else if (model.peopleFailure != null) ...[
+            Text(l.text('unavailable')),
+            TextButton(
+              onPressed: model.refreshPeople,
+              child: Text(l.text('reload')),
+            ),
+            if (selected.isNotEmpty)
+              Text(
+                '${l.text('selected')}: ${selected.map((p) => p.name).join(', ')}',
+              ),
+          ] else if (model.people.isEmpty)
+            Text(l.text('noPeople'))
+          else ...[
+            const SizedBox(height: 12),
+            TextField(
+              decoration: InputDecoration(
+                labelText: l.text('selectPeople'),
+                prefixIcon: const Icon(Icons.search),
+              ),
+              onChanged: (v) => setState(() => query = v),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final p in model.people.where(
+                  (p) =>
+                      peopleSearchKey(p.name).contains(peopleSearchKey(query)),
+                ))
+                  FilterChip(
+                    key: ValueKey('companion-${p.id}'),
+                    label: Text(p.name),
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
+                    labelStyle: TextStyle(
+                      color: selected.any((s) => s.id == p.id)
+                          ? ActivityPalette.of(context).onPrimary
+                          : Theme.of(context).colorScheme.primary,
+                    ),
+                    selectedColor: Theme.of(context).colorScheme.primary,
+                    checkmarkColor: ActivityPalette.of(context).onPrimary,
+                    selected: selected.any((s) => s.id == p.id),
+                    onSelected: !model.canEdit
+                        ? null
+                        : (on) {
+                            final next = selected
+                                .where((s) => s.id != p.id)
+                                .toList();
+                            if (on) next.add(TaskParticipant(p.id, p.name));
+                            model.change(
+                              model.state.draft.copyWith(participants: next),
+                            );
+                          },
+                  ),
+              ],
+            ),
+          ],
         ],
-        const SizedBox(height: 16),
       ],
     );
   }

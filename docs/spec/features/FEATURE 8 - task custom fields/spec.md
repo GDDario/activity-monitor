@@ -189,6 +189,8 @@ in this specification, rather than only basic fields in the task editor.)
     initially. Starting another timer requires stopping or discarding the
     current one explicitly. Stopping populates a draft session; saving the log
     is explicit. Clock changes must not yield negative saved durations.)
+    A running focus countdown counts toward this single-timer rule (Tasks
+    REQ-FOC-004); a paused one does not.
 
 ### Targets and task lifecycle
 
@@ -229,6 +231,9 @@ in this specification, rather than only basic fields in the task editor.)
     invitations, authentication, or synchronized metrics. [ASSUMPTION CF18:
     Logs measure activity for the local task, with no per-participant attribution
     or permissions until a separate collaboration feature defines them.]
+
+Interface revision (2026-12-03): Task types and Finished tasks open from the
+navigation drawer; task detail layout follows Tasks REQ-TSK-029.
 
 ## Business rules
 

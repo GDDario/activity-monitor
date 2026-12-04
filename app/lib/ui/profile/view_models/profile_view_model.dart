@@ -218,3 +218,93 @@ class ProfileEditorViewModel extends ChangeNotifier {
     super.dispose();
   }
 }
+
+/// Applies in-place changes to the saved profile (revised PRO07).
+class ProfileSettingsViewModel extends ChangeNotifier {
+  ProfileSettingsViewModel({
+    required this.repository,
+    required this.avatars,
+    required this.session,
+  });
+  final Future<ProfileRepository> Function() repository;
+  final AvatarRepository avatars;
+  final ProfileSessionViewModel session;
+
+  bool _busy = false, _disposed = false;
+  ProfileFailure? _failure;
+  AvatarFailure? _avatarFailure;
+  bool get busy => _busy;
+  ProfileFailure? get failure => _failure;
+  AvatarFailure? get avatarFailure => _avatarFailure;
+
+  Future<bool> rename(String name) => _run(() => _save(name: name));
+  Future<bool> setAppearance(ProfileAppearance value) =>
+      _run(() => _save(appearance: value));
+  Future<bool> setLanguage(ProfileLanguage value) =>
+      _run(() => _save(language: value));
+  Future<bool> removeAvatar() => _run(() => _save(avatar: null));
+
+  Future<bool> chooseAvatar() => _run(() async {
+    final selection = await avatars.choose();
+    _avatarFailure = selection.failure;
+    final image = selection.image;
+    return image != null && await _save(avatar: image);
+  });
+
+  // One change at a time, so repeated activation cannot compete (REQ-PRO-008).
+  Future<bool> _run(Future<bool> Function() work) async {
+    if (_busy || _disposed) return false;
+    _busy = true;
+    _failure = null;
+    _avatarFailure = null;
+    notifyListeners();
+    var saved = false;
+    try {
+      saved = await work();
+    } catch (_) {
+      _failure = ProfileFailure.storageUnavailable;
+    }
+    _busy = false;
+    if (!_disposed) notifyListeners();
+    return saved;
+  }
+
+  Future<bool> _save({
+    String? name,
+    ProfileAppearance? appearance,
+    ProfileLanguage? language,
+    Object? avatar = _unchangedAvatar,
+  }) async {
+    final profile = session.state.profile;
+    if (profile == null || _disposed) return false;
+    var draft = ProfileDraft.fromProfile(profile)
+        .copyWith(name: name, appearance: appearance, language: language);
+    if (!identical(avatar, _unchangedAvatar)) {
+      draft = draft.copyWith(avatar: avatar);
+    }
+    if (draft.errors.isNotEmpty) {
+      _failure = ProfileFailure.validation;
+      return false;
+    }
+    final result = await (await repository()).save(draft);
+    if (_disposed) return false;
+    final value = result.value;
+    if (value != null) {
+      session.accept(value);
+      return true;
+    }
+    _failure = result.failure;
+    if (result.failure == ProfileFailure.staleRevision) {
+      await session.load(force: true);
+    }
+    return false;
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}
+
+const _unchangedAvatar = Object();

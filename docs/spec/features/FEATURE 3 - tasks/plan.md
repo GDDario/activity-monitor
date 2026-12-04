@@ -777,3 +777,13 @@ Assumption answer: Approved — the user explicitly accepted all spec assumption
 | P04 | Sheet/dialog breakpoint and width, feature localization delegate with existing formatting support. | Approved — user answered yes. |
 | P05 | Application-scoped Undo ownership and injected monotonic active-duration timer. | Approved — keep Undo available across screens for its remaining elapsed time. |
 
+## Focus sessions and folded Companions (REQ-FOC)
+
+- Domain: immutable `FocusSession` with all interval rules, driven by an
+  injected clock.
+- Data: migration 0009 adds a singleton `focus_session` table; the focus and
+  tracking timer writes each check the other inside their transaction.
+- UI: one app-level `FocusViewModel`; a full-screen focus view; entry points on
+  task cards, task details and an In Focus card on Today. Subtask toggles reuse
+  the existing validated task save.
+- Editor: the companion selector becomes a folded section after subtasks.

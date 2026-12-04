@@ -97,3 +97,54 @@ reference. Confirm all specification criteria and quality gates before completio
 
 6. Assumption: A profile name is optional during setup. — Impact: MEDIUM
    Assumption answer: No. A profile name is required for setup and app usage.
+
+## Task 5: Add left drawer and reduce compact bottom navigation
+
+**What to build:** Implement REQ-NAV-006–008 using the approved navigation revision in plan.md. Read constitution, architecture, conventions, and design reference before code changes. Keep routing in the shared UI and retain the wide rail.
+**Files likely affected:** `application_shell.dart`, `screen_title_bar.dart`, navigation and profile widget tests.
+**Acceptance criteria:** All four destinations are available in the drawer; compact bottom navigation contains only Today and Calendar; People/Profile select neither bottom item; drawer dismisses on selection and preserves routes on dismissal; both locales and enlarged layouts work.
+**Dependencies:** Approved spec and plan.
+
+- [x] Write drawer, selection, dismissal, reduced bottom navigation, localization, and responsive tests; verify failure before production edits. All four cases failed on the missing menu button (`.scratches/navigation-red.log`).
+- [x] Implement drawer, menu button, explicit bottom destination mapping, and absent bottom selection; verify focused tests pass.
+- [x] Update existing navigation interactions and verify profile routing and preferences tests.
+- [x] Refactor and pass `dart format .`, `flutter analyze`, and `flutter test`.
+- [ ] Inspect rendered navigation at compact size and enlarged text against the design reference; record limitations.
+
+**Implementation and validation status:** The shared drawer, localized title-area
+menu button, reduced bottom menu, and existing test interaction updates are
+implemented. The new widget scenarios cover all four drawer destinations,
+selection, dismissal, bottom navigation, both locales, wide layouts, and 2× text.
+`dart format .` passes (244 files, zero further changes); `git diff --check`
+passes. Direct Dart analysis reports only existing-style Material API
+deprecation notices with the installed SDK, with no errors or warnings.
+Green widget tests, the full suite, and rendered visual verification remain
+blocked: the sandbox denies the local server socket Flutter's test runner needs
+(`127.0.0.1`, OS error 1). The installed SDK is also read-only to this session;
+a scratch SDK copy allowed the test runner to reach the socket restriction.
+`flutter analyze` was attempted but could not complete in this environment;
+direct Dart analysis was used instead. No Android device is currently listed,
+and no running Flutter app was available for reload. Compare against the
+inspected Today Stitch image/HTML and the design reference once runtime access
+is available. Validation logs are under `.scratches/navigation-*.log`.
+
+**Review checkpoint:** Verify drawer entries, active selection, dismissal, both locales, wide rail, and compact bottom navigation before completion.
+
+7. Assumption: The drawer includes all four existing destinations; no new screens are introduced. — Impact: MEDIUM
+   Assumption answer: Pending; proceeding with the proposed scope following plan approval.
+
+8. Assumption: Wide windows keep the rail alongside the togglable drawer. — Impact: LOW
+   Assumption answer: Pending; proceeding with the proposed layout following plan approval.
+
+2026-12-03: bottom-bar and drawer overflows at enlarged text fixed and outdated
+tests updated; the full suite passes. Compact rendering checked on the Android
+emulator; enlarged text is covered by widget tests only.
+
+## Interface revision (2026-12-03)
+
+- [x] Theme, bundled fonts, title area and drawer (REQ-UI-003–005, REQ-NAV-009–010)
+- [x] Today, task cards, editor and details (REQ-HOM-013, REQ-TSK-027–029)
+- [x] Calendar and People (REQ-CAL-013, REQ-PEO-015)
+- [x] `dart format`, `flutter analyze` (info notices only), `flutter test`
+- [x] Android emulator check at default text size; dark theme and enlarged text
+  are covered by widget tests only

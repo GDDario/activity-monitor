@@ -2,9 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:app/domain/models/task.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/tracking_metrics.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
+import 'package:app/ui/focus/focus_strings.dart';
+import 'package:app/ui/tasks/task_localizations.dart';
 import 'package:app/ui/tracking/tracking_strings.dart';
 import 'package:app/ui/tracking/view_models/log_editor_model.dart';
 import 'package:app/ui/tracking/view_models/tracking_view_model.dart';
@@ -18,10 +21,14 @@ class TaskTrackingView extends StatefulWidget {
     required this.model,
     this.onEdit,
     this.completionAction,
+    this.onFocus,
+    this.aggregate,
   });
   final TrackingViewModel model;
   final VoidCallback? onEdit;
   final Widget? completionAction;
+  final VoidCallback? onFocus;
+  final TaskAggregate? aggregate;
   @override
   State<TaskTrackingView> createState() => _TaskTrackingViewState();
 }
@@ -71,6 +78,8 @@ class _TaskTrackingViewState extends State<TaskTrackingView> {
       final timer = d?.timer;
       return TrackingSurface(
         title: d?.title ?? l.text('details'),
+        kicker: d == null ? null : _kicker(context, l, d.setup.type),
+        subtitle: _schedule(context),
         busy: model.busy,
         onClose: () => Navigator.pop(context),
         footer: Wrap(
@@ -109,6 +118,8 @@ class _TaskTrackingViewState extends State<TaskTrackingView> {
                 child: Text(l.text('reload')),
               ),
             ],
+            if (widget.onFocus != null) _focusCard(context),
+            ..._steps(context),
             if (d != null) ...[
               Row(
                 children: [
@@ -376,6 +387,105 @@ class _TaskTrackingViewState extends State<TaskTrackingView> {
       );
     },
   );
+  String _kicker(BuildContext context, TrackingStrings l, TaskType type) {
+    final cadence = widget.aggregate?.task.schedule.cadence;
+    return [
+      l.type(type),
+      if (cadence != null) TaskLocalizations.of(context).text(cadence.name),
+    ].join(' · ').toUpperCase();
+  }
+
+  String? _schedule(BuildContext context) {
+    final occurrence = widget.aggregate?.occurrence;
+    if (occurrence == null) return null;
+    final date = occurrence.effectiveDate;
+    final window = occurrence.timeWindow;
+    String time(int minute) =>
+        TimeOfDay(hour: minute ~/ 60, minute: minute % 60).format(context);
+    return [
+      MaterialLocalizations.of(context)
+          .formatMediumDate(DateTime(date.year, date.month, date.day)),
+      if (window != null)
+        '${time(window.startMinute)} – ${time(window.endMinute)}',
+    ].join(' · ');
+  }
+
+  Widget _focusCard(BuildContext context) {
+    final palette = ActivityPalette.of(context), theme = Theme.of(context);
+    final focus = FocusStrings.of(context);
+    final ink = palette.onContainerAction;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Material(
+        color: palette.dark ? palette.primaryContainer : palette.primary,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 8,
+          ),
+          leading: CircleAvatar(
+            backgroundColor: palette.dark
+                ? palette.surface
+                : palette.primarySoft,
+            child: Icon(Icons.play_arrow_rounded, color: palette.primary),
+          ),
+          title: Text(
+            focus.startFocus,
+            style: theme.textTheme.headlineSmall?.copyWith(color: ink),
+          ),
+          subtitle: Text(
+            focus.rhythm,
+            style: theme.textTheme.bodySmall?.copyWith(color: ink),
+          ),
+          onTap: () {
+            Navigator.pop(context);
+            widget.onFocus!();
+          },
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _steps(BuildContext context) {
+    final aggregate = widget.aggregate;
+    if (aggregate == null || aggregate.subtaskTotal == 0) return const [];
+    final subtasks = aggregate.task.subtasks.where((s) => s.active).toList()
+      ..sort((a, b) => a.position.compareTo(b.position));
+    final states = aggregate.occurrence.subtaskStates;
+    return [
+      _section(
+        context,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              TaskLocalizations.of(context)
+                  .subtasks(aggregate.subtaskCompleted, aggregate.subtaskTotal),
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+            const SizedBox(height: 8),
+            LinearProgressIndicator(
+              value: aggregate.subtaskCompleted / aggregate.subtaskTotal,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            const SizedBox(height: 8),
+            for (final subtask in subtasks)
+              Text(
+                subtask.title.value,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  decoration: states[subtask.id] == true
+                      ? TextDecoration.lineThrough
+                      : null,
+                ),
+              ),
+          ],
+        ),
+      ),
+    ];
+  }
+
   Widget _metric(BuildContext context, TrackingStrings l, TrackingMetric m) {
     final mode = summaries[m.id] ?? m.summary;
     final value = model.summaryFor(m, mode);

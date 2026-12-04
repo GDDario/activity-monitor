@@ -1,5 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import 'package:app/app/dependencies/profile_dependencies.dart';
+import 'package:app/ui/profile/widgets/profile_avatar.dart';
+import 'package:app/ui/tracking/tracking_strings.dart';
+import 'package:app/ui/tracking/views/open_tracking.dart';
 
 import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/core/theme/activity_dimensions.dart';
@@ -27,7 +33,7 @@ enum AppDestination {
   }
 }
 
-class ApplicationShell extends StatelessWidget {
+class ApplicationShell extends ConsumerWidget {
   const ApplicationShell({
     super.key,
     required this.destination,
@@ -42,11 +48,17 @@ class ApplicationShell extends StatelessWidget {
   final Widget? floatingActionButton;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isWide = constraints.maxWidth >= _wideLayoutBreakpoint;
         return Scaffold(
+          // The tools use the shell's context, which outlives the drawer.
+          drawer: _NavigationDrawer(
+            destination: destination,
+            onTaskTypes: () => openTypeManager(context, ref),
+            onFinishedTasks: () => openFinishedTasks(context, ref),
+          ),
           floatingActionButton: floatingActionButton,
           body: SafeArea(
             child: Row(
@@ -79,16 +91,161 @@ class _BottomNavigation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return NavigationBar(
+    final palette = ActivityPalette.of(context);
+    return BottomAppBar(
+      color: palette.surface,
+      elevation: 0,
+      height: 60 + MediaQuery.textScalerOf(context).scale(20),
+      padding: const EdgeInsets.symmetric(horizontal: ActivitySpace.md),
+      child: Row(
+        children: [
+          for (final item in [AppDestination.today, AppDestination.calendar])
+            Expanded(
+              child: Semantics(
+                selected: destination == item,
+                child: TextButton(
+                  onPressed: () => context.go(item.path),
+                  style: TextButton.styleFrom(
+                    textStyle: Theme.of(context).textTheme.labelMedium,
+                    foregroundColor: destination == item
+                        ? palette.primary
+                        : palette.mutedInk,
+                    padding: const EdgeInsets.symmetric(
+                      vertical: ActivitySpace.xs,
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: ActivitySpace.lg,
+                          vertical: ActivitySpace.xs,
+                        ),
+                        decoration: BoxDecoration(
+                          color: destination == item
+                              ? palette.selectedBadge
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                        child: Icon(item.icon),
+                      ),
+                      Text(
+                        item.localizedLabel(context),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NavigationDrawer extends StatelessWidget {
+  const _NavigationDrawer({
+    required this.destination,
+    required this.onTaskTypes,
+    required this.onFinishedTasks,
+  });
+
+  final AppDestination destination;
+  final VoidCallback onTaskTypes, onFinishedTasks;
+
+  @override
+  Widget build(BuildContext context) {
+    return NavigationDrawer(
       selectedIndex: destination.index,
-      onDestinationSelected: (index) => _navigateTo(context, index),
-      destinations: [
-        for (final destination in AppDestination.values)
-          NavigationDestination(
-            icon: Icon(destination.icon),
-            label: destination.localizedLabel(context),
+      onDestinationSelected: (index) {
+        Scaffold.of(context).closeDrawer();
+        if (AppDestination.values[index] != destination) {
+          _navigateTo(context, index);
+        }
+      },
+      children: [
+        const _DrawerIdentity(),
+        for (final item in AppDestination.values)
+          NavigationDrawerDestination(
+            icon: Icon(item.icon),
+            // The destination row does not constrain its label itself.
+            label: Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(item.localizedLabel(context)),
+              ),
+            ),
+          ),
+        const Divider(indent: 28, endIndent: 28, height: 24),
+        for (final (label, icon, open) in [
+          (TrackingStrings.of(context).text('types'), Icons.tune, onTaskTypes),
+          (
+            TrackingStrings.of(context).text('finished'),
+            Icons.flag_outlined,
+            onFinishedTasks,
+          ),
+        ])
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: ListTile(
+              shape: const StadiumBorder(),
+              leading: Icon(icon),
+              title: Text(label, style: Theme.of(context).textTheme.labelLarge),
+              onTap: () {
+                Scaffold.of(context).closeDrawer();
+                open();
+              },
+            ),
           ),
       ],
+    );
+  }
+}
+
+class _DrawerIdentity extends ConsumerWidget {
+  const _DrawerIdentity();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(profileSessionProvider);
+    return ListenableBuilder(
+      listenable: session,
+      builder: (context, _) {
+        final profile = session.state.profile;
+        final theme = Theme.of(context);
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(28, 24, 20, 16),
+          child: Row(
+            children: [
+              ExcludeSemantics(
+                child: ProfileImage(
+                  name: profile?.name.value ?? '',
+                  image: profile?.avatar,
+                  radius: 24,
+                ),
+              ),
+              const SizedBox(width: ActivitySpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (profile != null)
+                      Text(
+                        profile.name.value,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          color: ActivityPalette.of(context).primary,
+                        ),
+                      ),
+                    Text('Activity Monitor', style: theme.textTheme.bodySmall),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
