@@ -1,9 +1,9 @@
 # SECTION 2: PLAN
 
-From the [approved spec](spec.md) (re-approved 2026-12-04). First approved
-on 2026-12-04; **revised 2026-12-04 for the re-approved spec (single timer,
-focus from any task, totals row) and pending re-approval.** Assumption answers
-are recorded in [tasks.md](tasks.md).
+From the [approved spec](spec.md). Approved by the user on 2026-12-04 and
+re-approved on 2026-12-04 after revision for the single timer, focus from any
+task, and the totals row. Assumption answers are recorded in
+[tasks.md](tasks.md).
 
 ## Required context
 
