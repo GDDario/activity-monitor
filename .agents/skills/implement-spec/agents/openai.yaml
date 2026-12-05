@@ -1,0 +1,5 @@
+interface:
+  display_name: "Implement Spec"
+  short_description: "Implement a feature's tasks test-first with fresh subagents"
+policy:
+  allow_implicit_invocation: false
