@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:app/data/services/database/migrations.dart';
-import 'package:app/data/services/database/migrations/migration_0004_create_task_tables.dart';
 import 'package:app/data/services/task_database.dart';
 import 'package:app/data/repositories/local_task_repository.dart';
 import 'package:app/domain/models/task.dart';
@@ -15,8 +14,6 @@ import 'package:app/domain/value_objects/tag_id.dart';
 import 'package:app/domain/value_objects/subtask_id.dart';
 import 'package:app/domain/value_objects/time_window.dart';
 import 'package:app/domain/value_objects/reminder_preference.dart';
-
-import '../helpers/task_migration_fixture.dart';
 
 void main() {
   late Directory directory;
@@ -33,14 +30,7 @@ void main() {
     )..createSync(recursive: true);
     path = '${directory.path}/tasks.sqlite';
     final db = sqlite3.open(path);
-    migrateDatabase(
-      db,
-      migrations: [
-        ...historicalTaskMigrations(),
-        const Migration0004CreateTaskTables(),
-      ],
-    );
-    db.execute('DELETE FROM tasks');
+    migrateDatabase(db);
     db.close();
     repo = reopen();
   });

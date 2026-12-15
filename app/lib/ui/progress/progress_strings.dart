@@ -1,0 +1,454 @@
+import 'package:flutter/material.dart';
+
+import 'package:app/domain/models/goal.dart';
+import 'package:app/domain/use_cases/goal_progress.dart';
+import 'package:app/domain/value_objects/local_date.dart';
+
+class ProgressStrings {
+  const ProgressStrings(this.pt, this.material);
+  final bool pt;
+
+  /// Formats numbers and dates for the locale.
+  final MaterialLocalizations material;
+  static ProgressStrings of(BuildContext context) => ProgressStrings(
+    Localizations.localeOf(context).languageCode == 'pt',
+    MaterialLocalizations.of(context),
+  );
+  String tr(String en, String br) => pt ? br : en;
+
+  String get phrase =>
+      tr('Your rhythm over time', 'Seu ritmo ao longo do tempo');
+  String get newGoal => tr('New goal', 'Nova meta');
+  String get firstGoalTitle =>
+      tr('Set your first goal', 'Crie sua primeira meta');
+  String get firstGoalBody => tr(
+    'Choose something you want to give time or attention to, and follow its rhythm here.',
+    'Escolha algo a que queira dedicar tempo ou atenção e acompanhe o ritmo aqui.',
+  );
+  String get noCurrentTitle => tr('No current goals', 'Nenhuma meta atual');
+  String get noCurrentBody => tr(
+    'Create a goal whenever you are ready for the next one.',
+    'Crie uma meta quando quiser começar a próxima.',
+  );
+  String get unavailable => tr(
+    'Goals are unavailable right now.',
+    'As metas não estão disponíveis agora.',
+  );
+  String get retry => tr('Try again', 'Tentar novamente');
+  String get loading => tr('Loading goals', 'Carregando metas');
+  String showArchived(int count) => tr(
+    'Show archived goals (${number(count)})',
+    'Mostrar metas arquivadas (${number(count)})',
+  );
+  String get hideArchived =>
+      tr('Hide archived goals', 'Ocultar metas arquivadas');
+  String get archived => tr('Archived', 'Arquivada');
+  String get paused => tr('Paused', 'Pausada');
+  String get noTasks => tr('No linked tasks', 'Nenhuma tarefa vinculada');
+  String get noTarget =>
+      tr('No target for this period', 'Sem alvo neste período');
+  String get overlap => tr(
+    'Some goals overlap. Shared activity counts only once.',
+    'Algumas metas se sobrepõem. A atividade compartilhada conta uma única vez.',
+  );
+  String starts(LocalDate date) =>
+      tr('Starts ${day(date)}', 'Começa em ${day(date)}');
+
+  String cadence(GoalCadence cadence) => switch (cadence) {
+    GoalCadence.week => tr('Weekly', 'Semanal'),
+    GoalCadence.month => tr('Monthly', 'Mensal'),
+    GoalCadence.quarter => tr('Quarterly', 'Trimestral'),
+    GoalCadence.year => tr('Yearly', 'Anual'),
+    GoalCadence.fixed => tr('Fixed dates', 'Datas definidas'),
+  };
+
+  String result(GoalResult result) => switch (result) {
+    GoalResult.inProgress => tr('In progress', 'Em andamento'),
+    GoalResult.met => tr('Met', 'Alcançada'),
+    GoalResult.exceeded => tr('Exceeded', 'Superada'),
+    GoalResult.notMet => tr('Needs attention', 'Pede atenção'),
+    GoalResult.onBreak => tr('Break', 'Intervalo'),
+  };
+
+  String total(GoalMeasureKind measure, String? unit) {
+    final counted = switch (measure) {
+      GoalMeasureKind.time => tr('Time', 'Tempo'),
+      GoalMeasureKind.sessions => tr('Sessions', 'Sessões'),
+      GoalMeasureKind.activeDays => tr('Active days', 'Dias ativos'),
+      GoalMeasureKind.occurrences => tr(
+        'Completed occurrences',
+        'Ocorrências concluídas',
+      ),
+      GoalMeasureKind.metric =>
+        unit == null || unit.isEmpty
+            ? tr('Numeric values', 'Valores numéricos')
+            : unit,
+    };
+    return 'Total · $counted';
+  }
+
+  /// [actual], out of [target] when there is one. Time is given in seconds and
+  /// shown in minutes.
+  String amount(
+    GoalMeasureKind measure,
+    String? unit,
+    double actual,
+    double? target,
+  ) {
+    String value(double v) =>
+        number(measure == GoalMeasureKind.time ? v / 60 : v);
+    final counted = target == null
+        ? value(actual)
+        : '${value(actual)} ${tr('of', 'de')} ${value(target)}';
+    final one = (target ?? actual) == 1;
+    final noun = switch (measure) {
+      GoalMeasureKind.time => 'min',
+      GoalMeasureKind.sessions =>
+        one ? tr('session', 'sessão') : tr('sessions', 'sessões'),
+      GoalMeasureKind.activeDays =>
+        one ? tr('active day', 'dia ativo') : tr('active days', 'dias ativos'),
+      GoalMeasureKind.occurrences =>
+        one ? tr('occurrence', 'ocorrência') : tr('occurrences', 'ocorrências'),
+      GoalMeasureKind.metric => unit ?? '',
+    };
+    return noun.isEmpty ? counted : '$counted $noun';
+  }
+
+  /// Rounds down, so that a target is never shown as reached before it is,
+  /// except above 100 %, which stays visibly above.
+  String percent(double percent) =>
+      '${number(percent > 100 ? percent.ceil() : percent.floor())}%';
+
+  /// Up to two decimals, rounded down; the margin absorbs binary fractions.
+  String number(num value) {
+    final hundredths = (value * 100 + 1e-6).floor();
+    final whole = material.formatDecimal(hundredths ~/ 100);
+    final rest = hundredths % 100;
+    if (rest == 0) return whole;
+    final digits = rest % 10 == 0
+        ? '${rest ~/ 10}'
+        : rest.toString().padLeft(2, '0');
+    return '$whole${pt ? ',' : '.'}$digits';
+  }
+
+  // Today card.
+  String get thisWeek => tr('This week', 'Esta semana');
+  String weekSummary(int met, int total, int inProgress) =>
+      '${number(met)} ${tr('of', 'de')} ${number(total)} '
+      '${tr('met', total == 1 ? 'alcançada' : 'alcançadas')} · '
+      '${number(inProgress)} ${tr('in progress', 'em andamento')}';
+
+  // Editor.
+  String get editGoal => tr('Edit goal', 'Editar meta');
+  String get save => tr('Save', 'Salvar');
+  String get close => tr('Close', 'Fechar');
+  String get reload => tr('Reload', 'Recarregar');
+  String get titleLabel => tr('Title', 'Título');
+  String get descriptionLabel => tr('Description', 'Descrição');
+  String get optional => tr('Optional', 'Opcional');
+  String get measureLabel => tr('What to measure', 'O que medir');
+  String get measureFixed => tr(
+    'The measure of a saved goal stays the same.',
+    'A medida de uma meta salva não muda.',
+  );
+  String get unitLabel => tr('Unit', 'Unidade');
+  String get noUnit => tr('No unit', 'Sem unidade');
+  String get cadenceLabel => tr('Repeats', 'Repetição');
+  String startDate(LocalDate date) =>
+      tr('Start date: ${day(date)}', 'Data de início: ${day(date)}');
+  String endDate(LocalDate date) =>
+      tr('End date: ${day(date)}', 'Data final: ${day(date)}');
+  String get addEndDate => tr('Add end date', 'Adicionar data final');
+  String get removeEndDate => tr('Remove end date', 'Remover data final');
+  String get targetHeading => tr('Target', 'Alvo');
+  String get hours => tr('Hours', 'Horas');
+  String get minutes => tr('Minutes', 'Minutos');
+  String get targetAmount => tr('Amount', 'Quantidade');
+  String get revisionNote => tr(
+    'A changed target applies from the current period. Closed periods keep theirs.',
+    'Um novo alvo vale a partir do período atual. Períodos encerrados mantêm o anterior.',
+  );
+  String get targetHistory => tr('Target history', 'Histórico de alvos');
+  String revision(LocalDate from, String amount) =>
+      tr('From ${day(from)}: $amount', 'A partir de ${day(from)}: $amount');
+  String get tasks => tr('Tasks', 'Tarefas');
+  String get noTasksToLink => tr(
+    'Create a task first, then link it here.',
+    'Crie uma tarefa primeiro e depois vincule-a aqui.',
+  );
+  String get chooseUnitFirst =>
+      tr('Choose a unit first.', 'Escolha uma unidade primeiro.');
+  String get needsDuration => tr(
+    'Needs a task type with Duration.',
+    'Precisa de um tipo de tarefa com Duração.',
+  );
+  String get noMetric => tr(
+    'Has no numeric value to add up.',
+    'Não tem valor numérico para somar.',
+  );
+  String unitMismatch(List<String> units) {
+    final listed = units.map((u) => u.isEmpty ? noUnit : u).join(', ');
+    return tr(
+      'Its values use another unit: $listed.',
+      'Os valores usam outra unidade: $listed.',
+    );
+  }
+
+  String get retainedDuration => tr(
+    'No longer records Duration. Past time still counts.',
+    'Não registra mais Duração. O tempo anterior continua contando.',
+  );
+  String get retainedMetric => tr(
+    'The chosen value is no longer recorded. Past values still count.',
+    'O valor escolhido não é mais registrado. Os anteriores continuam contando.',
+  );
+  String get metricLabel => tr('Value to add up', 'Valor a somar');
+  String get retiredMetric => tr('No longer recorded', 'Não é mais registrado');
+  String get breaks => tr('Breaks', 'Intervalos');
+  String get breaksHelp => tr(
+    'Days that do not count against this goal.',
+    'Dias que não contam contra esta meta.',
+  );
+  String get addBreak => tr('Add break', 'Adicionar intervalo');
+  String get removeBreak => tr('Remove break', 'Remover intervalo');
+  String breakFrom(LocalDate date) =>
+      tr('From: ${day(date)}', 'De: ${day(date)}');
+  String breakUntil(LocalDate date) =>
+      tr('Until: ${day(date)}', 'Até: ${day(date)}');
+  String pause(LocalDate from, LocalDate? until) => until == null
+      ? tr('Paused since ${day(from)}', 'Pausada desde ${day(from)}')
+      : tr(
+          'Paused from ${day(from)} to ${day(until)}',
+          'Pausada de ${day(from)} a ${day(until)}',
+        );
+  String get archivedReadOnly => tr(
+    'Archived goals are read-only.',
+    'Metas arquivadas são somente para leitura.',
+  );
+  String get goalGone => tr(
+    'This goal is no longer available.',
+    'Esta meta não está mais disponível.',
+  );
+
+  /// Why saving failed.
+  String saveFailure(String code) => switch (code) {
+    'conflict' => tr(
+      'This goal changed elsewhere. Reload to see the latest version; your unsaved changes will be replaced.',
+      'Esta meta mudou em outro lugar. Recarregue para ver a versão atual; suas alterações não salvas serão substituídas.',
+    ),
+    'taskNotFound' => tr(
+      'A linked task is no longer available. Reload to continue.',
+      'Uma tarefa vinculada não está mais disponível. Recarregue para continuar.',
+    ),
+    'notFound' => goalGone,
+    'archived' => archivedReadOnly,
+    'validation' => tr(
+      'Could not save these entries. Review them and try again.',
+      'Não foi possível salvar. Revise os campos e tente novamente.',
+    ),
+    _ => tr(
+      'Could not save. Your entries are kept; try again.',
+      'Não foi possível salvar. Seus dados foram mantidos; tente novamente.',
+    ),
+  };
+
+  /// Why the entry of [field] cannot be saved.
+  String fieldError(String field, String code) => switch ((field, code)) {
+    ('title', _) => tr(
+      'Enter a title of up to 200 characters.',
+      'Informe um título com até 200 caracteres.',
+    ),
+    ('description', _) => tr(
+      'Keep the description within 10,000 characters.',
+      'A descrição pode ter até 10.000 caracteres.',
+    ),
+    ('unit', _) => tr('Choose a unit.', 'Escolha uma unidade.'),
+    ('endDate', _) => tr(
+      'The end date must be after the start date.',
+      'A data final deve ser posterior à data de início.',
+    ),
+    ('tasks', 'required') => tr(
+      'Link at least one task.',
+      'Vincule pelo menos uma tarefa.',
+    ),
+    ('tasks', 'notFound') => saveFailure('taskNotFound'),
+    ('tasks', _) => tr(
+      'A selected task cannot provide this measure. Unselect it.',
+      'Uma tarefa selecionada não fornece esta medida. Desmarque-a.',
+    ),
+    ('target', 'required') => tr('Enter a target.', 'Informe um alvo.'),
+    ('target', 'notWhole') => tr(
+      'Enter a whole number.',
+      'Informe um número inteiro.',
+    ),
+    ('target', 'closed') => tr(
+      'This goal has ended, so its target stays. Extend the end date to change it.',
+      'Esta meta terminou, então o alvo permanece. Estenda a data final para mudá-lo.',
+    ),
+    ('target', _) => tr(
+      'Enter a target above zero; hours and minutes in whole numbers.',
+      'Informe um alvo maior que zero; horas e minutos em números inteiros.',
+    ),
+    (_, 'endBeforeStart') => tr(
+      'The break must end on or after its first day.',
+      'O intervalo deve terminar no primeiro dia ou depois.',
+    ),
+    _ => saveFailure('validation'),
+  };
+
+  String measure(GoalMeasureKind measure) => switch (measure) {
+    GoalMeasureKind.time => tr('Tracked time', 'Tempo registrado'),
+    GoalMeasureKind.sessions => tr('Sessions', 'Sessões'),
+    GoalMeasureKind.activeDays => tr('Active days', 'Dias ativos'),
+    GoalMeasureKind.occurrences => tr(
+      'Completed occurrences',
+      'Ocorrências concluídas',
+    ),
+    GoalMeasureKind.metric => tr(
+      'Total of a number',
+      'Total de um valor numérico',
+    ),
+  };
+
+  // Task details.
+  String get contributesTo => tr('Contributes to', 'Contribui para');
+  String get feedsNoGoal => tr(
+    'This task does not feed a goal yet.',
+    'Esta tarefa ainda não alimenta nenhuma meta.',
+  );
+  String thisPeriod(String amount) =>
+      tr('This period: $amount', 'Neste período: $amount');
+  String get linkGoal => tr('Link a goal', 'Vincular uma meta');
+  String get link => tr('Link', 'Vincular');
+  String linkTo(String title) => tr('Link to $title', 'Vincular a $title');
+  String unlinkFrom(String title) =>
+      tr('Unlink from $title', 'Desvincular de $title');
+  String get noGoalsToLink => tr(
+    'There is no other current goal. Create goals in Progress.',
+    'Não há outra meta atual. Crie metas em Progresso.',
+  );
+
+  /// Why a link was not changed.
+  String linkFailure(String code) => switch (code) {
+    'incompatible' => tr(
+      'This task can no longer provide that measure.',
+      'Esta tarefa não fornece mais essa medida.',
+    ),
+    'conflict' => tr(
+      'This goal changed elsewhere. The latest version is shown; try again.',
+      'Esta meta mudou em outro lugar. A versão atual é exibida; tente novamente.',
+    ),
+    'notFound' => tr(
+      'This goal or task changed and is no longer available here.',
+      'Esta meta ou tarefa mudou e não está mais disponível aqui.',
+    ),
+    'archived' => archivedReadOnly,
+    _ => tr(
+      'Could not save the link. Try again.',
+      'Não foi possível salvar o vínculo. Tente novamente.',
+    ),
+  };
+
+  // Goal details.
+  String get detailsTitle => tr('Goal details', 'Detalhes da meta');
+  String get currentPeriod => tr('Current period', 'Período atual');
+  String get noCurrentPeriod => tr(
+    'The first period has not begun yet.',
+    'O primeiro período ainda não começou.',
+  );
+  String get noTargetSet => tr('No target set', 'Nenhum alvo definido');
+  String remaining(String amount) =>
+      tr('Remaining: $amount', 'Restante: $amount');
+  String pacePerDay(String amount) =>
+      tr('To reach it: $amount a day', 'Para alcançar: $amount por dia');
+  String pacePerWeek(String amount) =>
+      tr('About $amount a week', 'Cerca de $amount por semana');
+  String expectedProgress(String amount) =>
+      tr('Expected by now: $amount', 'Esperado até agora: $amount');
+  String variance(double value, String amount) => value == 0
+      ? tr('On the expected pace', 'No ritmo esperado')
+      : value > 0
+      ? tr(
+          '$amount ahead of the expected pace',
+          '$amount à frente do ritmo esperado',
+        )
+      : tr(
+          '$amount to reach the expected pace',
+          '$amount para alcançar o ritmo esperado',
+        );
+  String get history => tr('History', 'Histórico');
+  String get noHistory =>
+      tr('No closed periods yet.', 'Nenhum período encerrado ainda.');
+  String get showEarlier =>
+      tr('Show earlier periods', 'Mostrar períodos anteriores');
+  String get showRecent =>
+      tr('Show recent periods only', 'Mostrar só os recentes');
+  String period(LocalDate start, LocalDate? end) => end == null
+      ? tr('From ${day(start)}', 'A partir de ${day(start)}')
+      : '${day(start)} – ${day(end)}';
+  String get consistency => tr('Consistency', 'Constância');
+  String consistencyOf(int met, int eligible, GoalCadence cadence) {
+    final noun = switch (cadence) {
+      GoalCadence.week => tr('weeks', 'semanas'),
+      GoalCadence.month => tr('months', 'meses'),
+      GoalCadence.quarter => tr('quarters', 'trimestres'),
+      GoalCadence.year => tr('years', 'anos'),
+      GoalCadence.fixed => tr('periods', 'períodos'),
+    };
+    return tr(
+      '${number(met)} of ${number(eligible)} $noun',
+      '${number(met)} de ${number(eligible)} $noun',
+    );
+  }
+
+  String get noBreaks => tr('No breaks.', 'Nenhum intervalo.');
+  String breakRange(LocalDate from, LocalDate? until) => until == null
+      ? tr('Since ${day(from)}', 'Desde ${day(from)}')
+      : '${day(from)} – ${day(until)}';
+  String get pausedBreak => tr('Pause', 'Pausa');
+  String get manualBreak => tr('Break', 'Intervalo');
+  String get linkedTasks => tr('Linked tasks', 'Tarefas vinculadas');
+  String get unknownTask => tr('Task unavailable', 'Tarefa indisponível');
+  String openTask(String title) => tr('Open $title', 'Abrir $title');
+  String notice(GoalNoticeKind kind) => switch (kind) {
+    GoalNoticeKind.taskNoLongerRecordsTime => tr(
+      'No longer records time. Earlier time still counts.',
+      'Não registra mais tempo. O tempo anterior continua contando.',
+    ),
+    GoalNoticeKind.metricNoLongerRecorded => tr(
+      'No longer records this value. Earlier values still count.',
+      'Não registra mais este valor. Os valores anteriores continuam contando.',
+    ),
+  };
+  String get actions => tr('Actions', 'Ações');
+  String get pauseGoal => tr('Pause', 'Pausar');
+  String get resumeGoal => tr('Resume', 'Retomar');
+  String get archiveGoal => tr('Archive', 'Arquivar');
+  String get restoreGoal => tr('Restore', 'Restaurar');
+  String get deleteGoal => tr('Delete', 'Excluir');
+  String get cancel => tr('Cancel', 'Cancelar');
+  String deleteTitle(String title) =>
+      tr('Delete "$title"?', 'Excluir "$title"?');
+  String get deleteBody => tr(
+    'The goal, its targets and breaks are removed. Recorded activity and tasks are not changed.',
+    'A meta, seus alvos e intervalos são removidos. Atividades registradas e tarefas não mudam.',
+  );
+  String get working => tr('Saving', 'Salvando');
+
+  /// Why an action was not applied.
+  String actionFailure(String code) => switch (code) {
+    'conflict' => tr(
+      'This goal changed elsewhere. The latest version is shown; try again.',
+      'Esta meta mudou em outro lugar. A versão atual é exibida; tente novamente.',
+    ),
+    'notFound' => goalGone,
+    'archived' => archivedReadOnly,
+    _ => tr(
+      'Could not save the change. Try again.',
+      'Não foi possível salvar a alteração. Tente novamente.',
+    ),
+  };
+
+  String day(LocalDate date) =>
+      material.formatShortDate(DateTime(date.year, date.month, date.day));
+}

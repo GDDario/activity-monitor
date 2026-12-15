@@ -1,0 +1,503 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:app/app/dependencies/goal_dependencies.dart';
+import 'package:app/domain/models/goal.dart';
+import 'package:app/domain/use_cases/goal_task_compatibility.dart';
+import 'package:app/domain/value_objects/goal_id.dart';
+import 'package:app/domain/value_objects/local_date.dart';
+import 'package:app/ui/core/theme/activity_dimensions.dart';
+import 'package:app/ui/core/theme/activity_palette.dart';
+import 'package:app/ui/progress/progress_strings.dart';
+import 'package:app/ui/progress/view_models/goal_editor_view_model.dart';
+import 'package:app/ui/progress/widgets/goal_select.dart';
+import 'package:app/ui/tracking/tracking_strings.dart';
+import 'package:app/ui/tracking/widgets/tracking_surface.dart';
+
+/// Opens the editor of a new goal, or of the goal [goalId], and completes when
+/// it is closed.
+Future<void> openGoalEditor(
+  BuildContext context,
+  WidgetRef ref, {
+  GoalId? goalId,
+}) async {
+  final GoalEditorViewModel model;
+  try {
+    model = (await ref.read(goalEditorFactoryProvider.future))(goalId);
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(ProgressStrings.of(context).unavailable)),
+      );
+    }
+    return;
+  }
+  try {
+    if (!context.mounted) return;
+    unawaited(model.load());
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => GoalEditorSheet(model: model),
+    );
+  } finally {
+    model.dispose();
+  }
+}
+
+/// The goal editor. It closes itself after saving.
+class GoalEditorSheet extends StatefulWidget {
+  const GoalEditorSheet({super.key, required this.model});
+  final GoalEditorViewModel model;
+
+  @override
+  State<GoalEditorSheet> createState() => _GoalEditorSheetState();
+}
+
+class _GoalEditorSheetState extends State<GoalEditorSheet> {
+  /// Marks the first problem of the latest build, to bring it into view.
+  final _problem = GlobalKey();
+  GoalEditorViewModel get model => widget.model;
+
+  Future<void> _close() async {
+    if (await confirmTrackingDiscard(context, model.dirty) && mounted) {
+      Navigator.pop(context);
+    }
+  }
+
+  Future<void> _save() async {
+    if (await model.save()) {
+      if (mounted) Navigator.pop(context);
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_problem.currentContext case final target?) {
+        Scrollable.ensureVisible(target, alignment: .5);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: model,
+    builder: (context, _) {
+      final strings = ProgressStrings.of(context);
+      return TrackingSurface(
+        title: model.creating ? strings.newGoal : strings.editGoal,
+        busy: model.saving,
+        dirty: model.dirty,
+        onClose: _close,
+        footer: !model.canEdit
+            ? null
+            : FilledButton(
+                onPressed: model.saving ? null : _save,
+                child: model.saving
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(strings.save),
+              ),
+        child: _content(strings),
+      );
+    },
+  );
+
+  Widget _content(ProgressStrings strings) {
+    if (model.loading) {
+      return Center(
+        child: CircularProgressIndicator(semanticsLabel: strings.loading),
+      );
+    }
+    if (model.loadFailure case final code?) {
+      return _Notice(
+        code == 'notFound' ? strings.goalGone : strings.unavailable,
+        action: code == 'notFound' ? null : strings.retry,
+        onAction: model.load,
+      );
+    }
+    if (!model.canEdit) return _Notice(strings.archivedReadOnly);
+    return _Form(key: ValueKey(model.filled), model: model, problem: _problem);
+  }
+}
+
+class _Form extends StatelessWidget {
+  const _Form({super.key, required this.model, required this.problem});
+  final GoalEditorViewModel model;
+  final GlobalKey problem;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = ProgressStrings.of(context);
+    final theme = Theme.of(context);
+    final draft = model.draft;
+    final errors = model.showErrors ? model.errors : const <String, String>{};
+    var marked = false;
+    Key? mark() {
+      if (marked) return null;
+      marked = true;
+      return problem;
+    }
+
+    String? message(String field) => switch (errors[field]) {
+      final code? => strings.fieldError(field, code),
+      null => null,
+    };
+    List<Widget> problemOf(String field) => [
+      if (message(field) case final text?) _Error(text, key: mark()),
+    ];
+    final failure = model.failure;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: ActivitySpace.md,
+      children: [
+        if (failure != null)
+          _Notice(
+            strings.saveFailure(failure),
+            key: mark(),
+            action: failure == 'storageUnavailable' || failure == 'validation'
+                ? null
+                : strings.reload,
+            onAction: model.reload,
+          ),
+        TextFormField(
+          initialValue: draft.title,
+          onChanged: model.setTitle,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(labelText: strings.titleLabel),
+        ),
+        ...problemOf('title'),
+        TextFormField(
+          initialValue: draft.description,
+          onChanged: model.setDescription,
+          minLines: 2,
+          maxLines: 6,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(
+            labelText: strings.descriptionLabel,
+            helperText: strings.optional,
+          ),
+        ),
+        ...problemOf('description'),
+        _Heading(strings.measureLabel),
+        GoalSelect<GoalMeasureKind>(
+          key: const ValueKey('measure'),
+          label: strings.measureLabel,
+          value: draft.measure,
+          options: {
+            for (final m in GoalMeasureKind.values) m: strings.measure(m),
+          },
+          onChanged: model.creating ? model.setMeasure : null,
+        ),
+        if (!model.creating) Text(strings.measureFixed),
+        if (draft.measure == GoalMeasureKind.metric) ...[
+          GoalSelect<String>(
+            key: const ValueKey('unit'),
+            label: strings.unitLabel,
+            value: draft.unit,
+            options: {
+              for (final u in model.units) u: u.isEmpty ? strings.noUnit : u,
+            },
+            onChanged: model.creating ? model.setUnit : null,
+          ),
+          ...problemOf('unit'),
+        ],
+        _Heading(strings.cadenceLabel),
+        GoalSelect<GoalCadence>(
+          key: const ValueKey('cadence'),
+          label: strings.cadenceLabel,
+          value: draft.cadence,
+          options: {for (final c in GoalCadence.values) c: strings.cadence(c)},
+          onChanged: model.setCadence,
+        ),
+        _DateButton(
+          label: strings.startDate(draft.startDate),
+          date: draft.startDate,
+          onPicked: model.setStartDate,
+        ),
+        if (draft.cadence == GoalCadence.fixed) ...[
+          if (draft.endDate case final end?)
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _DateButton(
+                  label: strings.endDate(end),
+                  date: end,
+                  onPicked: model.setEndDate,
+                ),
+                IconButton(
+                  tooltip: strings.removeEndDate,
+                  icon: const Icon(Icons.close),
+                  onPressed: () => model.setEndDate(null),
+                ),
+              ],
+            )
+          else
+            _DateButton(
+              label: strings.addEndDate,
+              date: draft.startDate.addDays(1),
+              icon: Icons.add,
+              onPicked: model.setEndDate,
+            ),
+          ...problemOf('endDate'),
+        ],
+        _Heading(strings.targetHeading),
+        if (draft.measure == GoalMeasureKind.time) ...[
+          _NumberField(
+            label: strings.hours,
+            value: draft.hours,
+            onChanged: model.setHours,
+          ),
+          _NumberField(
+            label: strings.minutes,
+            value: draft.minutes,
+            onChanged: model.setMinutes,
+          ),
+        ] else
+          _NumberField(
+            key: ValueKey(draft.measure),
+            label: strings.targetAmount,
+            value: draft.amount,
+            decimal: draft.measure == GoalMeasureKind.metric,
+            suffix: draft.unit,
+            onChanged: model.setAmount,
+          ),
+        ...problemOf('target'),
+        if (model.original case final goal?) ...[
+          Text(strings.revisionNote),
+          Text(strings.targetHistory, style: theme.textTheme.titleSmall),
+          for (final target in goal.targets)
+            Text(
+              strings.revision(
+                target.effectiveFrom,
+                strings.amount(
+                  goal.measure.kind,
+                  goal.measure.unit,
+                  target.target,
+                  null,
+                ),
+              ),
+            ),
+        ],
+        _Heading(strings.tasks),
+        ...problemOf('tasks'),
+        if (!model.hasTasks) Text(strings.noTasksToLink),
+        for (final option in model.options)
+          _TaskChoice(model: model, option: option),
+        _Heading(strings.breaks),
+        Text(strings.breaksHelp),
+        for (final pause in model.original?.breaks ?? const <GoalBreak>[])
+          if (pause.kind == GoalBreakKind.pause)
+            Text(strings.pause(pause.from, pause.until)),
+        for (final span in draft.breaks) ...[
+          Wrap(
+            key: ValueKey('break-${span.id}'),
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: ActivitySpace.sm,
+            children: [
+              _DateButton(
+                label: strings.breakFrom(span.from),
+                date: span.from,
+                onPicked: (date) => model.editBreak(span.id, from: date),
+              ),
+              _DateButton(
+                label: strings.breakUntil(span.until!),
+                date: span.until!,
+                onPicked: (date) => model.editBreak(span.id, until: date),
+              ),
+              IconButton(
+                tooltip: strings.removeBreak,
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => model.removeBreak(span.id),
+              ),
+            ],
+          ),
+          ...problemOf('breaks.${span.id}'),
+        ],
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: model.addBreak,
+            icon: const Icon(Icons.add),
+            label: Text(strings.addBreak),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One task of the picker, with the reason it cannot be chosen.
+class _TaskChoice extends StatelessWidget {
+  const _TaskChoice({required this.model, required this.option});
+  final GoalEditorViewModel model;
+  final GoalTaskOption option;
+
+  String? _note(ProgressStrings strings) {
+    final refusal = option.refusal;
+    if (option.retained && (refusal != null || option.metricRetired)) {
+      return model.draft.measure == GoalMeasureKind.time
+          ? strings.retainedDuration
+          : strings.retainedMetric;
+    }
+    return switch (refusal) {
+      GoalTaskRefusal.needsDuration => strings.needsDuration,
+      GoalTaskRefusal.noMetric => strings.noMetric,
+      GoalTaskRefusal.unitMismatch => strings.unitMismatch(option.otherUnits),
+      null => option.needsUnit ? strings.chooseUnitFirst : null,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = ProgressStrings.of(context);
+    final tracking = TrackingStrings.of(context);
+    final note = _note(strings);
+    final metrics = {
+      for (final m in option.metrics)
+        m.id: m.builtin ? tracking.text(m.label) : m.label,
+      if (option.metricRetired) option.metricId!: strings.retiredMetric,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CheckboxListTile(
+          key: ValueKey('task-${option.id.value}'),
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          value: option.selected,
+          // A selected task can always be unselected.
+          onChanged: option.enabled || option.selected
+              ? (value) => model.toggleTask(option.id, value!)
+              : null,
+          title: Text(option.title),
+          subtitle: note == null ? null : Text(note),
+        ),
+        if (option.selected && metrics.length > 1)
+          GoalSelect<String>(
+            key: ValueKey('metric-${option.id.value}'),
+            label: strings.metricLabel,
+            value: option.metricId,
+            options: metrics,
+            onChanged: (id) => model.chooseMetric(option.id, id),
+          )
+        else if (option.selected && metrics.length == 1)
+          Text('${strings.metricLabel}: ${metrics.values.single}'),
+      ],
+    );
+  }
+}
+
+class _NumberField extends StatelessWidget {
+  const _NumberField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.decimal = false,
+    this.suffix,
+  });
+  final String label, value;
+  final ValueChanged<String> onChanged;
+  final bool decimal;
+  final String? suffix;
+
+  @override
+  Widget build(BuildContext context) => TextFormField(
+    initialValue: value,
+    onChanged: onChanged,
+    keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+    decoration: InputDecoration(
+      labelText: label,
+      suffixText: suffix?.isEmpty ?? true ? null : suffix,
+    ),
+  );
+}
+
+class _DateButton extends StatelessWidget {
+  const _DateButton({
+    required this.label,
+    required this.date,
+    required this.onPicked,
+    this.icon = Icons.calendar_month_outlined,
+  });
+  final String label;
+  final LocalDate date;
+  final ValueChanged<LocalDate> onPicked;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    widthFactor: 1,
+    child: TextButton.icon(
+      icon: Icon(icon),
+      label: Text(label),
+      onPressed: () async {
+        final picked = await showDatePicker(
+          context: context,
+          initialDate: DateTime(date.year, date.month, date.day),
+          firstDate: DateTime(1900),
+          lastDate: DateTime(2200, 12, 31),
+        );
+        if (picked != null) {
+          onPicked(LocalDate(picked.year, picked.month, picked.day));
+        }
+      },
+    ),
+  );
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.headlineSmall
+          ?.copyWith(color: ActivityPalette.of(context).primary),
+    ),
+  );
+}
+
+class _Error extends StatelessWidget {
+  const _Error(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Text(
+      text,
+      style: TextStyle(color: Theme.of(context).colorScheme.error),
+    ),
+  );
+}
+
+/// A message about the whole editor, with what can be done about it.
+class _Notice extends StatelessWidget {
+  const _Notice(this.text, {super.key, this.action, this.onAction});
+  final String text;
+  final String? action;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Semantics(liveRegion: true, child: Text(text)),
+      if (action case final action?)
+        TextButton.icon(
+          onPressed: onAction,
+          icon: const Icon(Icons.refresh),
+          label: Text(action),
+        ),
+    ],
+  );
+}

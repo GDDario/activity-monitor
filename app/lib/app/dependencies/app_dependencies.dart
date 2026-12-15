@@ -23,6 +23,9 @@ import 'package:app/ui/calendar/views/calendar_view.dart';
 import 'package:app/ui/calendar/view_models/calendar_view_model.dart';
 import 'package:app/ui/people/views/people_view.dart';
 import 'package:app/ui/profile/views/profile_view.dart';
+import 'package:app/ui/progress/views/goal_detail_view.dart';
+import 'package:app/ui/progress/views/goal_editor_sheet.dart';
+import 'package:app/ui/progress/views/progress_view.dart';
 
 export 'database_dependencies.dart';
 
@@ -39,6 +42,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/calendar',
         builder: (context, state) => const CalendarView(),
+      ),
+      GoRoute(
+        path: '/progress',
+        builder: (context, state) => Consumer(
+          builder: (context, ref, _) => ProgressView(
+            onCreateGoal: () => openGoalEditor(context, ref),
+            onOpenGoal: (id) => openGoalDetails(context, ref, id),
+          ),
+        ),
       ),
       GoRoute(
         path: '/profile',

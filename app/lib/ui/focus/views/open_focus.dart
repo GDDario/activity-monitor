@@ -8,16 +8,21 @@ import 'package:app/ui/focus/focus_strings.dart';
 import 'package:app/ui/focus/views/focus_view.dart';
 import 'package:app/ui/tracking/views/open_tracking.dart';
 
-/// Opens the focus screen, starting a session for [aggregate] when given.
+/// Opens the focus screen, starting a session for the occurrence of
+/// [aggregate], or for [task] alone (REQ-GOL-049), when given.
 Future<void> openFocus(
   BuildContext context,
   WidgetRef ref, {
   TaskAggregate? aggregate,
+  ({String id, String title})? task,
 }) async {
   final model = ref.read(focusViewModelProvider);
-  if (aggregate == null) {
+  Future<bool> begin({bool replace = false}) => aggregate != null
+      ? model.begin(aggregate, replace: replace)
+      : model.beginTask(task!.id, task.title, replace: replace);
+  if (aggregate == null && task == null) {
     await model.load();
-  } else if (!await model.begin(aggregate)) {
+  } else if (!await begin()) {
     if (!context.mounted) return;
     if (model.failure == null) {
       final l = FocusStrings.of(context);
@@ -39,7 +44,7 @@ Future<void> openFocus(
         ),
       );
       if (replace != true) return;
-      await model.begin(aggregate, replace: true);
+      await begin(replace: true);
     }
     if (model.failure case final code?) {
       if (context.mounted) {
@@ -57,9 +62,11 @@ Future<void> openFocus(
       builder: (route) => Consumer(
         builder: (route, ref, _) => FocusView(
           model: model,
-          onRecord: () {
-            final id = model.session?.taskId;
-            if (id != null) openTaskTracking(route, ref, id);
+          onRecord: () async {
+            final session = model.session;
+            if (session == null) return;
+            await openFocusLog(route, ref, session.taskId, session.logId);
+            await model.refreshLog();
           },
         ),
       ),

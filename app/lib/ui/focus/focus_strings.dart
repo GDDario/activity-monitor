@@ -22,6 +22,10 @@ class FocusStrings {
   String get steps => tr('Steps', 'Etapas');
   String get record => tr('Record progress', 'Registrar progresso');
   String get end => tr('End session', 'Encerrar sessão');
+  String get notCounted => tr(
+    'Focus time on this task will not count toward goals: its task type has no Duration field.',
+    'O tempo de foco desta tarefa não contará para as metas: o tipo da tarefa não tem campo de duração.',
+  );
   String get close => tr('Close', 'Fechar');
   String get ended => tr('This session has ended.', 'Esta sessão terminou.');
   String get replaceTitle =>
@@ -68,10 +72,6 @@ class FocusStrings {
   }
 
   String failure(String code) => switch (code) {
-    'timerRunning' => tr(
-      'A duration timer is running. Stop or discard it before focusing.',
-      'Há um cronômetro em andamento. Pare ou descarte antes de focar.',
-    ),
     'staleRevision' => tr(
       'This task changed. Try again.',
       'A tarefa mudou. Tente novamente.',

@@ -24,6 +24,24 @@ class TrackingFormModel extends ChangeNotifier {
   void set(String id, Object? value) {
     if (busy || _disposed) return;
     _values = trackingValues({..._values, id: value});
+    changed();
+  }
+
+  final Map<String, int> _fills = {};
+
+  /// How often [fill] replaced a value, so that inputs can show the new one.
+  int fillsOf(String id) => _fills[id] ?? 0;
+
+  /// Replaces a value that was not typed into its input; call [changed] after.
+  @protected
+  void fill(String id, Object? value) {
+    _values = trackingValues({..._values, id: value});
+    _fills[id] = fillsOf(id) + 1;
+  }
+
+  /// Marks the draft as edited, which outdates the result of the last save.
+  @protected
+  void changed() {
     dirty = true;
     serverErrors = {};
     failure = null;

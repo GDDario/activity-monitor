@@ -3,6 +3,11 @@ import 'dart:async';
 import 'package:app/data/services/tracking_codec.dart';
 import 'package:app/data/services/tracking_database.dart';
 import 'package:app/domain/models/task_tracking.dart';
+import 'package:app/domain/use_cases/allocate_log_time.dart';
+import 'package:app/domain/use_cases/tracking_metrics.dart';
+import 'package:app/domain/value_objects/local_date.dart';
+import 'package:app/domain/value_objects/local_date_range.dart';
+import 'package:app/domain/value_objects/time_segment.dart';
 
 class TrackingFailure implements Exception {
   const TrackingFailure(this.code, [this.fields = const {}]);
@@ -17,16 +22,36 @@ class TrackingDetail {
     required this.revision,
     required this.setup,
     required this.logs,
-    this.timer,
   });
   final String id, title;
   final int revision;
   final TrackingSetup setup;
   final List<ActivityLog> logs;
-  final TrackingTimer? timer;
 }
 
-class TrackingRepository {
+/// A task and its current setup.
+typedef TrackedTask = ({String id, String title, TrackingSetup setup});
+
+/// What recording focus time needs from tracking storage (REQ-GOL-011).
+abstract interface class FocusLogStore {
+  /// See [TrackingRepository.appendFocusSegment].
+  Future<void> appendFocusSegment({
+    required String taskId,
+    required String logId,
+    required TimeSegment segment,
+  });
+
+  /// Whether log [logId] of task [taskId] is stored.
+  Future<bool> logExists(String taskId, String logId);
+
+  /// Whether the type of task [taskId] has a Duration field to hold focus time,
+  /// so that its focus time counts toward goals (REQ-GOL-014).
+  Future<bool> recordsFocusTime(String taskId);
+}
+
+const _reads = {'types', 'detail', 'finished', 'logs', 'setups', 'tasks'};
+
+class TrackingRepository implements FocusLogStore {
   TrackingRepository(this.database);
   final _changes = StreamController<String>.broadcast();
   Stream<String> get changes => _changes.stream;
@@ -45,7 +70,7 @@ class TrackingRepository {
             : Map<String, String>.from(result['fields'] as Map),
       );
     }
-    if (!['types', 'detail', 'finished'].contains(op) && !_changes.isClosed) {
+    if (!_reads.contains(op) && !_changes.isClosed) {
       _changes.add(data['taskId'] as String? ?? '');
     }
     return result;
@@ -80,9 +105,54 @@ class TrackingRepository {
       revision: r['revision'] as int,
       setup: decodeTrackingSetup(r['setup']),
       logs: (r['logs'] as List).map(decodeActivityLog).toList(),
-      timer: r['timer'] == null ? null : decodeTrackingTimer(r['timer']),
     );
   }
+
+  /// The logs of [taskIds] with their segments, oldest first. With a [range],
+  /// only those whose session instant or any segment falls on one of its local
+  /// dates; they are returned whole. Dates follow [startOfDay].
+  Future<List<ActivityLog>> loadLogs(
+    Set<String> taskIds, {
+    LocalDateRange? range,
+    StartOfDay startOfDay = deviceStartOfDay,
+  }) async {
+    if (taskIds.isEmpty) return const [];
+    String instant(LocalDate date) =>
+        startOfDay(date).toUtc().toIso8601String();
+    final r = await _request('logs', {
+      'taskIds': taskIds.toList(),
+      if (range != null) 'from': instant(range.start),
+      // No date follows the last representable one.
+      if (range != null && range.end != LocalDate(9999, 12, 31))
+        'before': instant(range.end.addDays(1)),
+    });
+    // Stored instants of different precision do not sort as text.
+    return orderedTrackingLogs(
+      (r['logs'] as List).map(decodeActivityLog).toList(),
+    );
+  }
+
+  /// The current setup of each of [taskIds], with its type at the latest
+  /// revision. Unknown tasks have no entry.
+  Future<Map<String, TrackingSetup>> loadSetups(Set<String> taskIds) async {
+    if (taskIds.isEmpty) return const {};
+    final r = await _request('setups', {'taskIds': taskIds.toList()});
+    return {
+      for (final entry in (r['setups'] as Map).entries)
+        entry.key as String: decodeTrackingSetup(entry.value),
+    };
+  }
+
+  /// Every task by title, finished ones included, with its type at the latest
+  /// revision.
+  Future<List<TrackedTask>> loadTasks() async => [
+    for (final row in (await _request('tasks'))['tasks'] as List)
+      (
+        id: row['id'] as String,
+        title: row['title'] as String,
+        setup: decodeTrackingSetup(row['setup']),
+      ),
+  ];
 
   Future<List<({String id, String title})>> loadFinished() async => [
     for (final row in (await _request('finished'))['tasks'] as List)
@@ -92,17 +162,44 @@ class TrackingRepository {
     ActivityLog log, {
     required int taskRevision,
     int? expected,
-    int? timerRevision,
     required DateTime now,
   }) async {
     await _request('saveLog', {
       'log': encodeActivityLog(log),
       'taskRevision': taskRevision,
       'expected': expected,
-      'timerRevision': timerRevision,
       'now': now.toUtc().toIso8601String(),
     });
   }
+
+  /// Adds [segment] and its length to the focus log [logId] of a task, creating
+  /// the log if it does not exist. Appending a segment start that the log
+  /// already holds changes nothing, so a failed write can be repeated.
+  ///
+  /// Throws a [TrackingFailure] with `notFound` for an unknown task,
+  /// `noDurationField` if there is no Duration field to hold the time,
+  /// `conflict` if [logId] belongs to another task or the segment overlaps its
+  /// time, and `storageUnavailable`.
+  @override
+  Future<void> appendFocusSegment({
+    required String taskId,
+    required String logId,
+    required TimeSegment segment,
+  }) async {
+    await _request('appendFocusSegment', {
+      'taskId': taskId,
+      'logId': logId,
+      'segment': encodeTimeSegment(segment),
+    });
+  }
+
+  @override
+  Future<bool> logExists(String taskId, String logId) async =>
+      (await loadDetail(taskId)).logs.any((l) => l.id == logId);
+
+  @override
+  Future<bool> recordsFocusTime(String taskId) async =>
+      (await loadSetups({taskId}))[taskId]?.type.sessionDurationField != null;
 
   Future<void> deleteLog(ActivityLog log, int taskRevision) async {
     await _request('deleteLog', {
@@ -125,16 +222,5 @@ class TrackingRepository {
       'finish': finish,
       'today': today,
     });
-  }
-
-  Future<void> saveTimer(TrackingTimer timer, {int? expected}) async {
-    await _request('timer', {
-      'timer': encodeTrackingTimer(timer),
-      'expected': expected,
-    });
-  }
-
-  Future<void> clearTimer(int expected) async {
-    await _request('clearTimer', {'expected': expected});
   }
 }

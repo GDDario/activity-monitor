@@ -1,0 +1,521 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+
+import 'package:app/app/dependencies/goal_dependencies.dart';
+import 'package:app/app/dependencies/task_dependencies.dart';
+import 'package:app/app/dependencies/tracking_dependencies.dart';
+import 'package:app/data/repositories/goal_repository.dart';
+import 'package:app/domain/models/goal.dart';
+import 'package:app/domain/value_objects/goal_id.dart';
+import 'package:app/domain/value_objects/local_date.dart';
+import 'package:app/domain/value_objects/task_id.dart';
+import 'package:app/ui/core/theme/activity_theme.dart';
+import 'package:app/ui/progress/views/progress_view.dart';
+
+import '../helpers/fake_goal_sources.dart';
+import '../helpers/profile_ready.dart';
+
+// 2027-01-20 is a Wednesday; its week runs from 01-17 to 01-23.
+final _now = DateTime.utc(2027, 1, 20, 15);
+
+late FakeGoals _goals;
+late FakeLogs _logs;
+late FakeCompletions _tasks;
+
+Future<void> _pump(
+  WidgetTester tester, {
+  bool pt = false,
+  bool dark = false,
+  Size size = const Size(400, 2400),
+  double scale = 1,
+  VoidCallback? onCreateGoal,
+  ValueChanged<GoalId>? onOpenGoal,
+  Future<GoalRepository> Function()? repository,
+  bool settle = true,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  tester.platformDispatcher.textScaleFactorTestValue = scale;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  final router = GoRouter(
+    initialLocation: '/progress',
+    routes: [
+      GoRoute(
+        path: '/progress',
+        builder: (context, state) =>
+            ProgressView(onCreateGoal: onCreateGoal, onOpenGoal: onOpenGoal),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  await tester.pumpWidget(
+    ProviderScope(
+      retry: (_, _) => null,
+      overrides: [
+        goalCalculatorProvider.overrideWithValue(calculateInline),
+        ...profileReadyOverrides(),
+        taskClockProvider.overrideWithValue(() => _now),
+        goalRepositoryProvider.overrideWith(
+          (ref) => repository?.call() ?? Future.value(_goals),
+        ),
+        trackingRepositoryProvider.overrideWith((ref) async => _logs),
+        taskRepositoryProvider.overrideWith((ref) async => _tasks),
+      ],
+      child: MaterialApp.router(
+        routerConfig: router,
+        theme: dark ? ActivityTheme.dark() : ActivityTheme.light(),
+        locale: Locale(pt ? 'pt' : 'en'),
+        supportedLocales: const [Locale('en'), Locale('pt')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      ),
+    ),
+  );
+  if (settle) await tester.pumpAndSettle();
+}
+
+/// A weekly goal of [minutes] over its own task.
+Goal _timed(String title, num minutes, {List<String>? tasks}) =>
+    testGoal(title, tasks: tasks ?? [title], target: minutes * 60);
+
+Finder _within(String title, String text) => find.descendant(
+  of: find.byKey(ValueKey('goal-$title')),
+  matching: find.text(text),
+);
+
+void main() {
+  setUp(() {
+    _goals = FakeGoals();
+    _logs = FakeLogs();
+    _tasks = FakeCompletions();
+  });
+
+  group('states', () {
+    testWidgets('shows progress while goals load', (tester) async {
+      final pending = Completer<GoalRepository>();
+      await _pump(tester, repository: () => pending.future, settle: false);
+      await tester.pump();
+
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+      pending.complete(_goals);
+      await tester.pumpAndSettle();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+    });
+
+    for (final pt in [false, true]) {
+      testWidgets('invites a first goal Portuguese=$pt', (tester) async {
+        var created = 0;
+        await _pump(tester, pt: pt, onCreateGoal: () => created++);
+
+        expect(
+          find.text(pt ? 'Crie sua primeira meta' : 'Set your first goal'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining(pt ? 'arquivadas' : 'archived'),
+          findsNothing,
+        );
+        await tester.tap(find.text(pt ? 'Nova meta' : 'New goal'));
+        expect(created, 1);
+      });
+
+      testWidgets('reports unavailable storage and retries Portuguese=$pt', (
+        tester,
+      ) async {
+        _goals.failure = const GoalFailure('storageUnavailable');
+        await _pump(tester, pt: pt);
+
+        final message = find.text(
+          pt
+              ? 'As metas não estão disponíveis agora.'
+              : 'Goals are unavailable right now.',
+        );
+        expect(message, findsOneWidget);
+        expect(
+          find.text(pt ? 'Crie sua primeira meta' : 'Set your first goal'),
+          findsNothing,
+        );
+
+        _goals.failure = null;
+        _goals.goals.add(_timed('English', 150));
+        await tester.tap(find.text(pt ? 'Tentar novamente' : 'Try again'));
+        await tester.pumpAndSettle();
+
+        expect(message, findsNothing);
+        expect(find.text('English'), findsOneWidget);
+      });
+    }
+
+    testWidgets('retries when storage cannot be opened', (tester) async {
+      var attempts = 0;
+      await _pump(
+        tester,
+        repository: () async => ++attempts == 1
+            ? throw const GoalFailure('storageUnavailable')
+            : _goals,
+      );
+      expect(find.text('Goals are unavailable right now.'), findsOneWidget);
+
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Set your first goal'), findsOneWidget);
+    });
+
+    testWidgets('new goals cannot be started without an editor', (
+      tester,
+    ) async {
+      await _pump(tester);
+
+      final button = tester.widget<ButtonStyleButton>(
+        find.ancestor(
+          of: find.text('New goal'),
+          matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+        ),
+      );
+      expect(button.onPressed, isNull);
+    });
+  });
+
+  group('goals', () {
+    testWidgets('shows the current result, amount, and bar with its text', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final opened = <GoalId>[];
+      _goals.goals.add(_timed('English', 150));
+      _logs.logs.add(
+        studyLog('log', LocalDate(2027, 1, 18), taskId: 'English', hours: 1.5),
+      );
+
+      await _pump(tester, onOpenGoal: opened.add);
+
+      expect(find.text('Weekly'), findsOneWidget);
+      expect(_within('English', 'In progress'), findsOneWidget);
+      expect(_within('English', '90 of 150 min'), findsOneWidget);
+      expect(_within('English', '60%'), findsOneWidget);
+      expect(
+        tester
+            .widget<LinearProgressIndicator>(
+              find.byType(LinearProgressIndicator),
+            )
+            .value,
+        closeTo(.6, 1e-9),
+      );
+      expect(
+        find.bySemanticsLabel(RegExp('English: 90 of 150 min, 60%')),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('English'));
+      expect(opened, [GoalId('English')]);
+      semantics.dispose();
+    });
+
+    testWidgets('uses calm results and shows more than 100 %', (tester) async {
+      _goals.goals.addAll([
+        _timed('over', 60),
+        _timed('even', 60),
+        testGoal('rest', state: GoalState.paused).copyWith(
+          breaks: [
+            GoalBreak(
+              id: 'pause',
+              kind: GoalBreakKind.pause,
+              from: LocalDate(2027, 1, 10),
+            ),
+          ],
+        ),
+        testGoal(
+          'ended',
+          cadence: GoalCadence.fixed,
+          end: LocalDate(2027, 1, 10),
+        ),
+        testGoal(
+          'later',
+          cadence: GoalCadence.month,
+          start: LocalDate(2027, 3, 10),
+        ),
+      ]);
+      _logs.logs.addAll([
+        studyLog('a', LocalDate(2027, 1, 18), taskId: 'over', hours: 2),
+        studyLog('b', LocalDate(2027, 1, 18), taskId: 'even'),
+      ]);
+
+      await _pump(tester);
+
+      expect(_within('over', 'Exceeded'), findsOneWidget);
+      expect(_within('over', '200%'), findsOneWidget);
+      expect(_within('even', 'Met'), findsOneWidget);
+      expect(_within('rest', 'Paused'), findsOneWidget);
+      expect(_within('rest', 'Break'), findsOneWidget);
+      expect(_within('ended', 'Needs attention'), findsOneWidget);
+      expect(_within('later', 'Starts Mar 10, 2027'), findsOneWidget);
+      expect(
+        find.textContaining(RegExp('fail', caseSensitive: false)),
+        findsNothing,
+      );
+      for (final header in ['Weekly', 'Monthly', 'Fixed dates']) {
+        expect(find.text(header), findsOneWidget);
+      }
+    });
+
+    testWidgets('a period without a target has no percentage or bar', (
+      tester,
+    ) async {
+      _goals.goals.add(
+        _timed(
+          'English',
+          150,
+        ).copyWith(targets: [GoalTarget(LocalDate(2027, 2, 7), 3600)]),
+      );
+      _logs.logs.add(
+        studyLog('log', LocalDate(2027, 1, 18), taskId: 'English'),
+      );
+
+      await _pump(tester);
+
+      expect(_within('English', '60 min'), findsOneWidget);
+      expect(_within('English', 'No target for this period'), findsOneWidget);
+      expect(find.textContaining('%'), findsNothing);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(find.text('60 min'), findsNWidgets(2));
+    });
+
+    for (final pt in [false, true]) {
+      testWidgets('names what each measure counts Portuguese=$pt', (
+        tester,
+      ) async {
+        _goals.goals.addAll([
+          testGoal('sessions', kind: GoalMeasureKind.sessions, target: 3),
+          testGoal('days', kind: GoalMeasureKind.activeDays, target: 1),
+          testGoal('done', kind: GoalMeasureKind.occurrences, target: 4),
+          testGoal(
+            'pages',
+            kind: GoalMeasureKind.metric,
+            metric: 'duration',
+            target: 5000.5,
+          ),
+        ]);
+        _logs.logs.add(studyLog('log', LocalDate(2027, 1, 18)));
+        _tasks.completed.add((
+          taskId: TaskId('study'),
+          effectiveDate: LocalDate(2027, 1, 18),
+        ));
+
+        await _pump(tester, pt: pt);
+
+        expect(
+          _within('sessions', pt ? '1 de 3 sessões' : '1 of 3 sessions'),
+          findsOneWidget,
+        );
+        expect(
+          _within('days', pt ? '1 de 1 dia ativo' : '1 of 1 active day'),
+          findsOneWidget,
+        );
+        expect(
+          _within('done', pt ? '1 de 4 ocorrências' : '1 of 4 occurrences'),
+          findsOneWidget,
+        );
+        expect(
+          _within(
+            'pages',
+            pt ? '3.600 de 5.000,5 pages' : '3,600 of 5,000.5 pages',
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('says that a goal has no linked tasks Portuguese=$pt', (
+        tester,
+      ) async {
+        _goals.goals.addAll([testGoal('empty', tasks: []), testGoal('linked')]);
+        final note = pt ? 'Nenhuma tarefa vinculada' : 'No linked tasks';
+
+        await _pump(tester, pt: pt);
+
+        expect(_within('empty', note), findsOneWidget);
+        expect(_within('linked', note), findsNothing);
+      });
+
+      testWidgets('keeps archived goals apart Portuguese=$pt', (tester) async {
+        final opened = <GoalId>[];
+        _goals.goals.add(testGoal('old', state: GoalState.archived));
+        await _pump(tester, pt: pt, onOpenGoal: opened.add);
+
+        expect(
+          find.text(pt ? 'Nenhuma meta atual' : 'No current goals'),
+          findsOneWidget,
+        );
+        expect(find.text('old'), findsNothing);
+
+        await tester.tap(
+          find.text(
+            pt ? 'Mostrar metas arquivadas (1)' : 'Show archived goals (1)',
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(_within('old', pt ? 'Arquivada' : 'Archived'), findsOneWidget);
+        expect(_within('old', pt ? 'Semanal' : 'Weekly'), findsOneWidget);
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+        await tester.tap(find.text('old'));
+        expect(opened, [GoalId('old')]);
+
+        await tester.tap(
+          find.text(pt ? 'Ocultar metas arquivadas' : 'Hide archived goals'),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('old'), findsNothing);
+      });
+    }
+
+    testWidgets('reflects goal, log, and occurrence changes', (tester) async {
+      await _pump(tester);
+
+      _goals.goals.add(testGoal('done', kind: GoalMeasureKind.occurrences));
+      _goals.changed.add(GoalId('done'));
+      await tester.pumpAndSettle();
+      expect(_within('done', '0 of 36,000 occurrences'), findsOneWidget);
+
+      _tasks.completed.add((
+        taskId: TaskId('study'),
+        effectiveDate: LocalDate(2027, 1, 18),
+      ));
+      _tasks.changeOccurrences();
+      await tester.pumpAndSettle();
+      expect(_within('done', '1 of 36,000 occurrences'), findsOneWidget);
+
+      _goals.goals.add(_timed('English', 150));
+      _logs.logs.add(
+        studyLog('log', LocalDate(2027, 1, 18), taskId: 'English'),
+      );
+      _logs.changed.add('English');
+      await tester.pumpAndSettle();
+      expect(_within('English', '60 of 150 min'), findsOneWidget);
+    });
+  });
+
+  group('totals', () {
+    testWidgets('sums the targets of seven goals with their own tasks', (
+      tester,
+    ) async {
+      _goals.goals.addAll([
+        for (final (i, minutes) in [150, 300, 120, 90, 180, 180, 60].indexed)
+          _timed('goal $i', minutes),
+      ]);
+
+      await _pump(tester);
+
+      expect(find.text('Total · Time'), findsOneWidget);
+      expect(find.text('0 of 1,080 min'), findsOneWidget);
+      expect(find.textContaining('overlap'), findsNothing);
+    });
+
+    for (final pt in [false, true]) {
+      testWidgets('counts shared activity once and says so Portuguese=$pt', (
+        tester,
+      ) async {
+        _goals.goals.addAll([
+          _timed('English', 150, tasks: ['study']),
+          _timed('Learning', 300, tasks: ['study']),
+        ]);
+        _logs.logs.add(studyLog('log', LocalDate(2027, 1, 18)));
+
+        await _pump(tester, pt: pt);
+
+        expect(
+          find.text(pt ? 'Total · Tempo' : 'Total · Time'),
+          findsOneWidget,
+        );
+        expect(
+          find.text(pt ? '60 de 450 min' : '60 of 450 min'),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            pt
+                ? 'Algumas metas se sobrepõem. A atividade compartilhada conta '
+                      'uma única vez.'
+                : 'Some goals overlap. Shared activity counts only once.',
+          ),
+          findsOneWidget,
+        );
+      });
+    }
+  });
+
+  for (final pt in [false, true]) {
+    for (final dark in [false, true]) {
+      testWidgets('fits 320 with doubled text Portuguese=$pt dark=$dark', (
+        tester,
+      ) async {
+        _goals.goals.addAll([
+          testGoal('A rather long goal title that has to wrap', tasks: []),
+          _timed('English', 828 * 60, tasks: ['study']),
+          testGoal('Learning', state: GoalState.paused),
+          testGoal('old', state: GoalState.archived),
+        ]);
+        _logs.logs.add(studyLog('log', LocalDate(2027, 1, 18), hours: 1000));
+
+        await _pump(
+          tester,
+          pt: pt,
+          dark: dark,
+          size: const Size(320, 640),
+          scale: 2,
+          onCreateGoal: () {},
+          onOpenGoal: (_) {},
+        );
+
+        final list = find.byType(Scrollable).first;
+        final toggle = find.text(
+          pt ? 'Mostrar metas arquivadas (1)' : 'Show archived goals (1)',
+        );
+        await tester.scrollUntilVisible(toggle, 150, scrollable: list);
+        await tester.ensureVisible(toggle);
+        await tester.pumpAndSettle();
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text('old'),
+          150,
+          scrollable: list,
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  for (final pt in [false, true]) {
+    for (final size in [const Size(1024, 768), const Size(1440, 900)]) {
+      testWidgets('is readable wide at ${size.width.toInt()} px '
+          'Portuguese=$pt (AC-GOL-026)', (tester) async {
+        _goals.goals.addAll([
+          _timed('English', 150, tasks: ['study']),
+          testGoal('Learning', state: GoalState.paused),
+        ]);
+        _logs.logs.add(studyLog('log', LocalDate(2027, 1, 18), hours: 1));
+
+        await _pump(
+          tester,
+          pt: pt,
+          size: size,
+          scale: 2,
+          onCreateGoal: () {},
+          onOpenGoal: (_) {},
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('English'), findsOneWidget);
+        expect(find.text('Learning'), findsOneWidget);
+        expect(find.bySemanticsLabel(RegExp(r'\d+%')), findsWidgets);
+      });
+    }
+  }
+}

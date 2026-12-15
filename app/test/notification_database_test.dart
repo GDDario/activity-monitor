@@ -5,28 +5,6 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:app/data/services/database/migrations.dart';
 import 'package:app/data/services/notification_database.dart';
 
-import 'package:app/data/services/database/calendar_seeder.dart';
-import 'package:app/data/services/database/migrations/migration_0001_create_calendar_tables.dart';
-import 'package:app/data/services/database/migrations/migration_0002_seed_calendar_examples.dart';
-import 'package:app/data/services/database/migrations/migration_0003_add_calendar_completion.dart';
-import 'package:app/data/services/database/migrations/migration_0004_create_task_tables.dart';
-import 'package:app/data/services/database/migrations/migration_0005_add_people_metadata.dart';
-import 'package:app/data/services/database/migrations/migration_0006_create_local_profile.dart';
-
-List<DatabaseMigration> v6() => [
-  const Migration0001CreateCalendarTables(),
-  Migration0002SeedCalendarExamples(
-    CalendarSeeder(
-      now: () => DateTime(2026, 11, 18),
-      newId: () => 'seed-${_next++}',
-    ),
-  ),
-  const Migration0003AddCalendarCompletion(),
-  const Migration0004CreateTaskTables(),
-  const Migration0005AddPeopleMetadata(),
-  const Migration0006CreateLocalProfile(),
-];
-int _next = 0;
 void main() {
   late Directory dir;
   late String path;
@@ -34,7 +12,7 @@ void main() {
     dir = Directory.systemTemp.createTempSync('notification-db');
     path = '${dir.path}/test.db';
     final db = sqlite3.open(path);
-    migrateDatabase(db, migrations: v6());
+    migrateDatabase(db);
     db.execute(
       "INSERT INTO local_profile(slot,id,display_name,appearance,language,revision) VALUES(1,'local','Robin','system','device',0)",
     );
@@ -42,7 +20,7 @@ void main() {
   });
   tearDown(() => dir.deleteSync(recursive: true));
   test(
-    'v6 migration preserves profile and durable opt-in and native mappings',
+    'reopening preserves profile and durable opt-in and native mappings',
     () async {
       final db = sqlite3.open(path);
       migrateDatabase(db);
@@ -78,23 +56,23 @@ void main() {
       throwsA(isA<SqliteException>()),
     );
   });
-  test('failed migration rolls back new tables and preserves prior schema', () {
-    final db = sqlite3.open(path);
+  test('a conflicting notification table rolls back the whole baseline', () {
+    final db = sqlite3.openInMemory();
     addTearDown(db.close);
-    db.execute('CREATE TABLE notification_ids(id INTEGER)');
+    db.execute('CREATE TABLE notification_ids (existing TEXT)');
+    db.execute("INSERT INTO notification_ids VALUES ('kept')");
     expect(() => migrateDatabase(db), throwsA(isA<SqliteException>()));
-    expect(db.select('PRAGMA user_version').single.values.single, 6);
+    expect(db.select('PRAGMA user_version').single.values.single, 0);
+    expect(db.select("SELECT name FROM sqlite_master WHERE type = 'table'"), [
+      {'name': 'notification_ids'},
+    ]);
     expect(
-      db.select(
-        "SELECT name FROM sqlite_master WHERE name='notification_settings'",
-      ),
-      isEmpty,
+      db.select('PRAGMA table_info(notification_ids)').map((r) => r['name']),
+      ['existing'],
     );
     expect(
-      db
-          .select('SELECT display_name FROM local_profile')
-          .single['display_name'],
-      'Robin',
+      db.select('SELECT existing FROM notification_ids').single['existing'],
+      'kept',
     );
   });
 }

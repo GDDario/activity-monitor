@@ -14,6 +14,7 @@ enum AppDestination {
   today('/', 'Today', Icons.wb_sunny_outlined),
   people('/people', 'People', Icons.group_outlined),
   calendar('/calendar', 'Calendar', Icons.calendar_month_outlined),
+  progress('/progress', 'Progress', Icons.insights_outlined),
   profile('/profile', 'Profile', Icons.person_outline);
 
   const AppDestination(this.path, this.label, this.icon);
@@ -28,6 +29,7 @@ enum AppDestination {
       AppDestination.today => 'Hoje',
       AppDestination.people => 'Pessoas',
       AppDestination.calendar => 'Calendário',
+      AppDestination.progress => 'Progresso',
       AppDestination.profile => 'Perfil',
     };
   }
@@ -96,10 +98,14 @@ class _BottomNavigation extends StatelessWidget {
       color: palette.surface,
       elevation: 0,
       height: 60 + MediaQuery.textScalerOf(context).scale(20),
-      padding: const EdgeInsets.symmetric(horizontal: ActivitySpace.md),
+      padding: const EdgeInsets.symmetric(horizontal: ActivitySpace.xs),
       child: Row(
         children: [
-          for (final item in [AppDestination.today, AppDestination.calendar])
+          for (final item in [
+            AppDestination.today,
+            AppDestination.calendar,
+            AppDestination.progress,
+          ])
             Expanded(
               child: Semantics(
                 selected: destination == item,
@@ -110,9 +116,7 @@ class _BottomNavigation extends StatelessWidget {
                     foregroundColor: destination == item
                         ? palette.primary
                         : palette.mutedInk,
-                    padding: const EdgeInsets.symmetric(
-                      vertical: ActivitySpace.xs,
-                    ),
+                    padding: const EdgeInsets.all(ActivitySpace.xs),
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -130,9 +134,11 @@ class _BottomNavigation extends StatelessWidget {
                         ),
                         child: Icon(item.icon),
                       ),
-                      Text(
-                        item.localizedLabel(context),
-                        textAlign: TextAlign.center,
+                      // Shrinks rather than breaking a word on narrow
+                      // windows with enlarged text.
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(item.localizedLabel(context)),
                       ),
                     ],
                   ),
@@ -260,6 +266,7 @@ class _SideNavigation extends StatelessWidget {
     return NavigationRail(
       selectedIndex: destination.index,
       labelType: NavigationRailLabelType.all,
+      scrollable: true,
       onDestinationSelected: (index) => _navigateTo(context, index),
       leading: Padding(
         padding: const EdgeInsets.all(ActivitySpace.md),

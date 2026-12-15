@@ -1,0 +1,441 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:app/app/activity_monitor_app.dart';
+import 'package:app/app/dependencies/goal_dependencies.dart';
+import 'package:app/app/dependencies/task_dependencies.dart';
+import 'package:app/app/dependencies/tracking_dependencies.dart';
+import 'package:app/data/repositories/goal_repository.dart';
+import 'package:app/data/repositories/tracking_repository.dart';
+import 'package:app/domain/models/goal.dart';
+import 'package:app/domain/models/task_tracking.dart';
+import 'package:app/domain/value_objects/goal_id.dart';
+import 'package:app/domain/value_objects/local_date.dart';
+import 'package:app/ui/core/theme/activity_theme.dart';
+import 'package:app/ui/progress/views/goal_editor_sheet.dart';
+
+import '../helpers/fake_goal_sources.dart';
+import '../helpers/profile_ready.dart';
+
+// 2027-01-20 is a Wednesday; its week runs from 01-17 to 01-23.
+final _now = DateTime.utc(2027, 1, 20, 15);
+
+late FakeGoals _goals;
+late FakeLogs _logs;
+
+TrackingSetup _pagesIn(String unit) => TrackingSetup(
+  type: TaskType(
+    id: 'custom-$unit',
+    name: 'Reading',
+    icon: 'book',
+    fields: [
+      TrackingField(
+        id: 'pages-$unit',
+        label: 'Pages',
+        kind: FieldKind.number,
+        scope: FieldScope.log,
+        unit: unit,
+      ),
+    ],
+  ),
+);
+
+List<Override> _overrides() => [
+  goalCalculatorProvider.overrideWithValue(calculateInline),
+  ...profileReadyOverrides(),
+  taskClockProvider.overrideWithValue(() => _now),
+  goalRepositoryProvider.overrideWith((ref) async => _goals),
+  trackingRepositoryProvider.overrideWith((ref) async => _logs),
+  taskRepositoryProvider.overrideWith((ref) async => FakeCompletions()),
+];
+
+void _screen(WidgetTester tester, Size size, double scale) {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  tester.platformDispatcher.textScaleFactorTestValue = scale;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+}
+
+/// Opens the editor as another screen, such as goal details, would.
+Future<void> _open(
+  WidgetTester tester, {
+  String? id,
+  bool pt = false,
+  bool dark = false,
+  Size size = const Size(320, 640),
+  double scale = 2,
+}) async {
+  _screen(tester, size, scale);
+  await tester.pumpWidget(
+    ProviderScope(
+      retry: (_, _) => null,
+      overrides: _overrides(),
+      child: MaterialApp(
+        theme: dark ? ActivityTheme.dark() : ActivityTheme.light(),
+        locale: Locale(pt ? 'pt' : 'en'),
+        supportedLocales: const [Locale('en'), Locale('pt')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: Consumer(
+          builder: (context, ref, _) => TextButton(
+            onPressed: () => openGoalEditor(
+              context,
+              ref,
+              goalId: id == null ? null : GoalId(id),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('open'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _tap(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _enter(WidgetTester tester, String label, String text) async {
+  final field = find.widgetWithText(TextField, label);
+  await tester.ensureVisible(field);
+  await tester.pumpAndSettle();
+  await tester.enterText(field, text);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _choose(WidgetTester tester, String key, String option) async {
+  await _tap(tester, find.byKey(ValueKey(key)));
+  await tester.tap(find.text(option).last);
+  await tester.pumpAndSettle();
+}
+
+Finder _task(String id) => find.byKey(ValueKey('task-$id'));
+
+CheckboxListTile _tile(WidgetTester tester, String id) =>
+    tester.widget<CheckboxListTile>(_task(id));
+
+void _expectIn(Finder container, String text) => expect(
+  find.descendant(of: container, matching: find.text(text)),
+  findsOneWidget,
+);
+
+void main() {
+  setUp(() {
+    _goals = FakeGoals();
+    _logs = FakeLogs()
+      ..setups.addAll({
+        'study': TrackingSetup(type: studyType()),
+        'walk': TrackingSetup(),
+      })
+      ..titles.addAll({'study': 'English', 'walk': 'Walking'});
+  });
+
+  testWidgets('creates a goal from Progress', (tester) async {
+    _screen(tester, const Size(400, 2000), 1);
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: _overrides(),
+        child: const ActivityMonitorApp(),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Progress').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('New goal'));
+    await tester.pumpAndSettle();
+    await _enter(tester, 'Title', 'Weekly English');
+    await _enter(tester, 'Hours', '2');
+    await _enter(tester, 'Minutes', '30');
+    await _tap(tester, _task('study'));
+    await _tap(tester, find.widgetWithText(FilledButton, 'Save'));
+
+    expect(find.byType(GoalEditorSheet), findsNothing);
+    expect(_goals.saves.single.$1.targets.single.target, 9000);
+    expect(find.text('Weekly English'), findsOneWidget);
+    // On its card and in the weekly total.
+    expect(find.text('0 of 150 min'), findsNWidgets(2));
+  });
+
+  for (final pt in [false, true]) {
+    testWidgets('explains why a task cannot be picked Portuguese=$pt', (
+      tester,
+    ) async {
+      _logs.setups.addAll({'en': _pagesIn('pages'), 'br': _pagesIn('páginas')});
+      await _open(tester, pt: pt);
+
+      await tester.ensureVisible(_task('walk'));
+      _expectIn(
+        _task('walk'),
+        pt
+            ? 'Precisa de um tipo de tarefa com Duração.'
+            : 'Needs a task type with Duration.',
+      );
+      expect(_tile(tester, 'walk').onChanged, isNull);
+      expect(_tile(tester, 'study').onChanged, isNotNull);
+
+      await _choose(
+        tester,
+        'measure',
+        pt ? 'Total de um valor numérico' : 'Total of a number',
+      );
+      await tester.ensureVisible(_task('en'));
+      _expectIn(
+        _task('en'),
+        pt ? 'Escolha uma unidade primeiro.' : 'Choose a unit first.',
+      );
+      await _choose(tester, 'unit', 'pages');
+
+      await tester.ensureVisible(_task('br'));
+      _expectIn(
+        _task('br'),
+        pt
+            ? 'Os valores usam outra unidade: páginas.'
+            : 'Its values use another unit: páginas.',
+      );
+      expect(_tile(tester, 'br').onChanged, isNull);
+      _expectIn(
+        _task('walk'),
+        pt
+            ? 'Não tem valor numérico para somar.'
+            : 'Has no numeric value to add up.',
+      );
+      expect(_tile(tester, 'en').onChanged, isNotNull);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('shows errors and keeps the draft Portuguese=$pt', (
+      tester,
+    ) async {
+      await _open(tester, pt: pt, dark: pt);
+      await _enter(tester, pt ? 'Descrição' : 'Description', 'Kept');
+
+      await _tap(
+        tester,
+        find.widgetWithText(FilledButton, pt ? 'Salvar' : 'Save'),
+      );
+
+      for (final message in [
+        pt
+            ? 'Informe um título com até 200 caracteres.'
+            : 'Enter a title of up to 200 characters.',
+        pt ? 'Informe um alvo.' : 'Enter a target.',
+        pt ? 'Vincule pelo menos uma tarefa.' : 'Link at least one task.',
+      ]) {
+        expect(find.text(message, skipOffstage: false), findsOneWidget);
+      }
+      expect(find.text('Kept', skipOffstage: false), findsOneWidget);
+      expect(_goals.saves, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('guides a reload after a stale save Portuguese=$pt', (
+      tester,
+    ) async {
+      _goals.goals.add(testGoal('g'));
+      await _open(tester, id: 'g', pt: pt);
+      await _enter(tester, pt ? 'Título' : 'Title', 'Mine');
+      _goals.goals[0] = revised(_goals.goals.single, 1, title: 'Theirs');
+
+      await _tap(
+        tester,
+        find.widgetWithText(FilledButton, pt ? 'Salvar' : 'Save'),
+      );
+
+      expect(
+        find.text(
+          pt
+              ? 'Esta meta mudou em outro lugar. Recarregue para ver a versão atual; suas alterações não salvas serão substituídas.'
+              : 'This goal changed elsewhere. Reload to see the latest version; your unsaved changes will be replaced.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Mine', skipOffstage: false), findsOneWidget);
+
+      await _tap(tester, find.text(pt ? 'Recarregar' : 'Reload'));
+
+      expect(find.text('Theirs', skipOffstage: false), findsOneWidget);
+      expect(find.text('Mine', skipOffstage: false), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('shows target history and manages breaks Portuguese=$pt', (
+      tester,
+    ) async {
+      _goals.goals.add(
+        testGoal('g')
+            .reviseTarget(7200, LocalDate(2027, 1, 12))
+            .copyWith(
+              state: GoalState.paused,
+              breaks: [
+                GoalBreak(
+                  id: 'pause',
+                  kind: GoalBreakKind.pause,
+                  from: LocalDate(2027, 1, 18),
+                ),
+              ],
+            ),
+      );
+      await _open(tester, id: 'g', pt: pt, dark: !pt);
+
+      for (final text
+          in pt
+              ? [
+                  'Histórico de alvos',
+                  'A partir de 3 de jan. de 2027: 600 min',
+                  'A partir de 10 de jan. de 2027: 120 min',
+                  'Pausada desde 18 de jan. de 2027',
+                ]
+              : [
+                  'Target history',
+                  'From Jan 3, 2027: 600 min',
+                  'From Jan 10, 2027: 120 min',
+                  'Paused since Jan 18, 2027',
+                ]) {
+        expect(find.text(text, skipOffstage: false), findsOneWidget);
+      }
+      final add = find.text(pt ? 'Adicionar intervalo' : 'Add break');
+      await _tap(tester, add);
+      final remove = find.byTooltip(pt ? 'Remover intervalo' : 'Remove break');
+      expect(remove, findsOneWidget);
+
+      // Choose an earlier first day through the date picker.
+      final from = find.textContaining(pt ? 'De:' : 'From:');
+      await _tap(tester, from);
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+      tester
+          .state<NavigatorState>(find.byType(Navigator).first)
+          .pop(DateTime(2027, 1, 5));
+      await tester.pumpAndSettle();
+      await _tap(
+        tester,
+        find.widgetWithText(FilledButton, pt ? 'Salvar' : 'Save'),
+      );
+
+      final saved = _goals.saves.single.$1;
+      expect(saved.breaks.last.from, LocalDate(2027, 1, 5));
+      expect(saved.breaks.last.until, LocalDate(2027, 1, 20));
+      expect(saved.state, GoalState.paused);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('fits fixed dates at 320 doubled Portuguese=$pt', (
+      tester,
+    ) async {
+      await _open(tester, pt: pt);
+
+      await _choose(tester, 'cadence', pt ? 'Datas definidas' : 'Fixed dates');
+      await _tap(
+        tester,
+        find.text(pt ? 'Adicionar data final' : 'Add end date'),
+      );
+      tester
+          .state<NavigatorState>(find.byType(Navigator).first)
+          .pop(DateTime(2027, 3, 31));
+      await tester.pumpAndSettle();
+      await _choose(
+        tester,
+        'measure',
+        pt ? 'Ocorrências concluídas' : 'Completed occurrences',
+      );
+
+      expect(
+        find.textContaining('2027', skipOffstage: false),
+        findsNWidgets(2),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('shows the whole chosen option at scale $scale', (
+      tester,
+    ) async {
+      await _open(tester, scale: scale);
+
+      for (final (key, option) in [
+        ('measure', 'Tracked time'),
+        ('cadence', 'Weekly'),
+      ]) {
+        final select = find.byKey(ValueKey(key));
+        await tester.ensureVisible(select);
+        await tester.pumpAndSettle();
+        final text = tester.renderObject<RenderParagraph>(
+          find.descendant(of: select, matching: find.text(option)).first,
+        );
+        expect(
+          text.size.height,
+          greaterThanOrEqualTo(text.getMinIntrinsicHeight(text.size.width)),
+          reason: '$option is clipped',
+        );
+      }
+    });
+  }
+
+  testWidgets('keeps entries when saving fails and retries', (tester) async {
+    await _open(tester, size: const Size(900, 1400), scale: 1);
+    await _enter(tester, 'Title', 'English');
+    await _enter(tester, 'Hours', '1');
+    await _tap(tester, _task('study'));
+    _goals.saveFailure = const GoalFailure('storageUnavailable');
+    final save = find.widgetWithText(FilledButton, 'Save');
+
+    await _tap(tester, save);
+
+    expect(
+      find.text('Could not save. Your entries are kept; try again.'),
+      findsOneWidget,
+    );
+    _goals.saveFailure = null;
+    await _tap(tester, save);
+    expect(find.byType(GoalEditorSheet), findsNothing);
+    expect(_goals.goals.single.title.value, 'English');
+  });
+
+  testWidgets('asks before discarding changes', (tester) async {
+    await _open(tester);
+    await _enter(tester, 'Title', 'Draft');
+
+    await _tap(tester, find.byIcon(Icons.close));
+    await _tap(tester, find.text('Keep editing'));
+    expect(find.byType(GoalEditorSheet), findsOneWidget);
+
+    await _tap(tester, find.byIcon(Icons.close));
+    await _tap(tester, find.text('Discard'));
+    expect(find.byType(GoalEditorSheet), findsNothing);
+    expect(_goals.saves, isEmpty);
+  });
+
+  testWidgets('shows an archived goal as read-only', (tester) async {
+    _goals.goals.add(testGoal('g', state: GoalState.archived));
+
+    await _open(tester, id: 'g');
+
+    expect(find.text('Archived goals are read-only.'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Save'), findsNothing);
+  });
+
+  testWidgets('retries a goal that cannot be loaded', (tester) async {
+    _goals.goals.add(testGoal('g'));
+    _logs.failure = const TrackingFailure('storageUnavailable');
+    await _open(tester, id: 'g');
+    expect(find.text('Goals are unavailable right now.'), findsOneWidget);
+
+    _logs.failure = null;
+    await _tap(tester, find.text('Try again'));
+
+    expect(find.widgetWithText(TextField, 'Title'), findsOneWidget);
+  });
+}

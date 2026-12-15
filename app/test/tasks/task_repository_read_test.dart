@@ -2,8 +2,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
-import 'package:app/data/services/database/migrations.dart';
-import 'package:app/data/services/database/migrations/migration_0004_create_task_tables.dart';
 import 'package:app/data/services/task_database.dart';
 import 'package:app/data/repositories/local_task_repository.dart';
 import 'package:app/domain/models/task_result.dart';
@@ -31,14 +29,7 @@ void main() {
   });
   void fixture() {
     final db = sqlite3.open(path);
-    createLegacyTaskFixture(db);
-    migrateDatabase(
-      db,
-      migrations: [
-        ...historicalTaskMigrations(),
-        const Migration0004CreateTaskTables(),
-      ],
-    );
+    createStoredTaskFixture(db);
     db.close();
   }
 

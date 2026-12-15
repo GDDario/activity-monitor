@@ -9,6 +9,7 @@ import 'package:app/data/services/tracking_codec.dart';
 import 'package:app/domain/models/task.dart';
 import 'package:app/domain/models/task_ordering.dart';
 import 'package:app/domain/models/task_result.dart';
+import 'package:app/domain/use_cases/measure_goal.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/local_date_range.dart';
 import 'package:app/domain/value_objects/occurrence_id.dart';
@@ -138,6 +139,29 @@ class LocalTaskRepository implements TaskRepository {
         )
         .toList(),
   );
+  @override
+  Future<TaskResult<List<CompletedOccurrence>>> loadCompletedOccurrences(
+    Set<TaskId> taskIds,
+    LocalDateRange range,
+  ) async {
+    if (taskIds.isEmpty) return const TaskSuccess([]);
+    return _run(
+      'completed',
+      {
+        'taskIds': taskIds.map((id) => id.value).toList(),
+        'from': range.start.toString(),
+        'through': range.end.toString(),
+      },
+      (r) => [
+        for (final row in _rows(r))
+          (
+            taskId: TaskId(row['task_id'] as String),
+            effectiveDate: LocalDate.parse(row['effective_date'] as String),
+          ),
+      ],
+    );
+  }
+
   void _emit(Set<TaskId> tasks, Set<LocalDate> dates, {bool shared = false}) {
     if (!_changes.isClosed) {
       _changes.add(

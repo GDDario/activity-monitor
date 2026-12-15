@@ -77,14 +77,25 @@ void main() {
       );
     },
   );
-  test('migration preserves participants and existing links; empty history is explicit', () async {
+  test('reopening preserves participants and existing links; empty history is explicit', () async {
+    const original = 'linked';
     final db = sqlite3.open(path);
-    expect(db.select('PRAGMA user_version').single.values.single, 9);
-    final original =
-        db.select('SELECT id FROM calendar_participants').first['id'] as String;
+    expect(db.select('PRAGMA user_version').single.values.single, 1);
+    db.execute(
+      "INSERT INTO calendar_participants(id,name) VALUES ('linked','Alex')",
+    );
+    db.execute(
+      "INSERT INTO tasks(id,title,start_date) VALUES ('task','Walk','2026-11-18')",
+    );
+    db.execute(
+      "INSERT INTO task_occurrences(id,task_id,scheduled_date,effective_date) VALUES ('slot','task','2026-11-18','2026-11-18')",
+    );
+    db.execute("INSERT INTO task_participants VALUES ('task','linked')");
     db.close();
+    initializeDatabaseAtPath(path);
     final page = await repo.loadPersonActivities(original, page: 99);
     expect(page.isSuccess, true);
+    expect(page.value!.total, 1);
     expect(page.value!.page, lessThanOrEqualTo(page.value!.pages - 1));
     expect(
       (await repo.loadPersonActivities('missing')).failure,

@@ -14,10 +14,6 @@ class TrackingStrings {
   String field(TrackingField f, {bool builtin = false}) =>
       builtin ? text(f.label) : f.label;
   String error(String? code) => switch (code) {
-    'focusRunning' => tr(
-      'A focus countdown is running. Pause or end it before starting a timer.',
-      'Uma contagem de foco está em andamento. Pause ou encerre antes de iniciar um cronômetro.',
-    ),
     'staleRevision' => tr(
       'This changed. Reload before trying again.',
       'Os dados mudaram. Recarregue antes de tentar novamente.',
@@ -31,6 +27,18 @@ class TrackingStrings {
       'Pages must follow reading order and stay within the book total.',
       'As páginas devem seguir a ordem de leitura e o total do livro.',
     ),
+    'finishBeforeStart' => tr(
+      'The finish must be after the start.',
+      'O término deve ser depois do início.',
+    ),
+    'durationExceedsSpan' => tr(
+      'The duration cannot be longer than the recorded time.',
+      'A duração não pode ser maior que o tempo registrado.',
+    ),
+    'futureTime' => tr(
+      'The session cannot end in the future. Choose an earlier time or a shorter duration.',
+      'A atividade não pode terminar no futuro. Escolha um horário anterior ou uma duração menor.',
+    ),
     'validation' || 'invalid' => tr(
       'Check the highlighted values.',
       'Confira os valores destacados.',
@@ -40,6 +48,10 @@ class TrackingStrings {
       'Não foi possível salvar. Seu rascunho foi mantido. Tente novamente.',
     ),
   };
+  String periods(int count, String end) => tr(
+    'Recorded in $count periods, ending $end. Changing the start moves all of them.',
+    'Registrada em $count períodos, com término em $end. Alterar o início move todos eles.',
+  );
   String number(num value) {
     final s = value == value.roundToDouble()
         ? value.toInt().toString()
@@ -99,14 +111,14 @@ class TrackingStrings {
     'mainMetric': 'Main progress metric',
     'none': 'None',
     'date': 'Session date and time',
+    'start': 'Start date and time',
+    'sessionFinish': 'Finish (optional)',
+    'addFinish': 'Add finish time',
+    'removeFinish': 'Remove finish',
     'delete': 'Delete',
     'edit': 'Edit',
     'add': 'Add',
     'remove': 'Remove',
-    'start': 'Start timer',
-    'stop': 'Stop timer',
-    'discardTimer': 'Discard timer',
-    'timer': 'Active timer',
     'seconds': 'seconds',
     'notes': 'Notes',
     'exercise': 'Exercise',
@@ -212,14 +224,14 @@ class TrackingStrings {
     'mainMetric': 'Métrica principal de progresso',
     'none': 'Nenhuma',
     'date': 'Data e hora da atividade',
+    'start': 'Data e hora de início',
+    'sessionFinish': 'Término (opcional)',
+    'addFinish': 'Adicionar término',
+    'removeFinish': 'Remover término',
     'delete': 'Excluir',
     'edit': 'Editar',
     'add': 'Adicionar',
     'remove': 'Remover',
-    'start': 'Iniciar cronômetro',
-    'stop': 'Parar cronômetro',
-    'discardTimer': 'Descartar cronômetro',
-    'timer': 'Cronômetro ativo',
     'seconds': 'segundos',
     'notes': 'Notas',
     'exercise': 'Exercício',

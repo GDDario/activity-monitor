@@ -5,9 +5,11 @@ import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'package:app/data/services/tracking_codec.dart';
+import 'package:app/domain/models/session_time.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/tracking_metrics.dart';
 import 'package:app/domain/value_objects/local_date.dart';
+import 'package:app/domain/value_objects/time_segment.dart';
 
 class TrackingDatabase {
   const TrackingDatabase(this.path);
@@ -53,15 +55,192 @@ void validateTrackingSetupForSave(
   if (errors.isNotEmpty) throw TrackingStorageConflict('validation', errors);
 }
 
-List<ActivityLog> _readLogs(Database db, String? taskId) => taskId == null
-    ? []
-    : db
-          .select(
-            'SELECT payload FROM task_activity_logs WHERE task_id=? ORDER BY recorded_at,id',
-            [taskId],
-          )
-          .map((r) => decodeActivityLog(jsonDecode(r['payload'] as String)))
-          .toList();
+List<ActivityLog> _readLogs(Database db, String? taskId) =>
+    taskId == null ? [] : _selectLogs(db, 'task_id=?', [taskId]);
+
+/// The logs matching [filter], a condition on `task_activity_logs`, with their
+/// segments, oldest first.
+List<ActivityLog> _selectLogs(Database db, String filter, List<Object?> args) {
+  final segments = <Object?, List<Map<String, Object?>>>{};
+  for (final r in db.select(
+    'SELECT log_id,started_at_utc,ended_at_utc FROM task_activity_segments WHERE log_id IN (SELECT id FROM task_activity_logs WHERE $filter) ORDER BY log_id,position',
+    args,
+  )) {
+    (segments[r['log_id']] ??= []).add({
+      'start': r['started_at_utc'],
+      'end': r['ended_at_utc'],
+    });
+  }
+  return [
+    for (final r in db.select(
+      'SELECT id,payload FROM task_activity_logs WHERE $filter ORDER BY recorded_at,id',
+      args,
+    ))
+      decodeActivityLog({
+        ...trackingMap(jsonDecode(r['payload'] as String)),
+        'segments': segments[r['id']],
+      }),
+  ];
+}
+
+/// The logs of [taskIds] with a session instant or segment time from [from] up
+/// to, but not including, [before]. Both are UTC instants in whole
+/// milliseconds; either may be absent.
+List<ActivityLog> _readLogsInRange(
+  Database db,
+  List<String> taskIds, {
+  String? from,
+  String? before,
+}) {
+  // Without its zone letter, a bound sorts before every stored text of the
+  // same instant or a later one, including those with microseconds.
+  String bound(String instant) => instant.substring(0, instant.length - 1);
+  final instant = <String>[];
+  final segment = <String>[];
+  final bounds = <String>[];
+  final segmentBounds = <String>[];
+  if (from != null) {
+    instant.add('recorded_at>=?');
+    bounds.add(bound(from));
+    // A segment ending exactly at the first instant has no time in the range.
+    segment.add('ended_at_utc>=? AND ended_at_utc<>?');
+    segmentBounds.addAll([bound(from), from]);
+  }
+  if (before != null) {
+    instant.add('recorded_at<?');
+    bounds.add(bound(before));
+    segment.add('started_at_utc<?');
+    segmentBounds.add(bound(before));
+  }
+  final tasks = 'task_id IN (${List.filled(taskIds.length, '?').join(',')})';
+  if (instant.isEmpty) return _selectLogs(db, tasks, taskIds);
+  return _selectLogs(
+    db,
+    '$tasks AND ((${instant.join(' AND ')}) OR id IN (SELECT log_id FROM task_activity_segments WHERE ${segment.join(' AND ')}))',
+    [...taskIds, ...bounds, ...segmentBounds],
+  );
+}
+
+ActivityLog _decodeLogToSave(Object? value) {
+  try {
+    final log = decodeActivityLog(value);
+    // Only focus time may store a log with required fields empty.
+    if (log.missingRequiredValues case final missing when missing.isNotEmpty) {
+      throw TrackingStorageConflict('validation', missing);
+    }
+    return log;
+  } on SessionTimeException catch (e) {
+    throw TrackingStorageConflict('validation', {'segments': e.error.name});
+  }
+}
+
+/// A log without segments has only its session instant to check.
+void _validateLogTime(ActivityLog log, DateTime now) {
+  if (log.segments.isEmpty) {
+    if (log.recordedAt.isAfter(now)) {
+      throw const TrackingStorageConflict('validation', {
+        'recordedAt': 'invalid',
+      });
+    }
+    return;
+  }
+  final duration = log.type.sessionDurationField?.id;
+  try {
+    SessionTime(log.segments)
+        .validate(now: now, durationSeconds: log.values[duration] as num?);
+  } on SessionTimeException catch (e) {
+    final field = e.error == SessionTimeError.durationExceedsSpan
+        ? duration!
+        : 'segments';
+    throw TrackingStorageConflict('validation', {field: e.error.name});
+  }
+}
+
+/// Replaces the stored segments of a log; they are not part of its payload.
+void _writeSegments(Database db, ActivityLog log) {
+  db.execute('DELETE FROM task_activity_segments WHERE log_id=?', [log.id]);
+  for (final (position, segment) in log.segments.indexed) {
+    db.execute(
+      'INSERT INTO task_activity_segments(log_id,position,started_at_utc,ended_at_utc) VALUES (?,?,?,?)',
+      [
+        log.id,
+        position,
+        segment.start.toIso8601String(),
+        segment.end.toIso8601String(),
+      ],
+    );
+  }
+}
+
+void _writeLog(Database db, ActivityLog log) {
+  db.execute(
+    'INSERT INTO task_activity_logs(id,task_id,occurrence_id,recorded_at,revision,payload) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET recorded_at=excluded.recorded_at,revision=excluded.revision,payload=excluded.payload',
+    [
+      log.id,
+      log.taskId,
+      log.occurrenceId,
+      log.recordedAt.toIso8601String(),
+      log.revision,
+      jsonEncode(encodeActivityLog(log)..remove('segments')),
+    ],
+  );
+  _writeSegments(db, log);
+}
+
+/// Adds one period of focus time to a log, creating the log with the first one.
+/// A segment start that is already stored is ignored, so a write can be retried
+/// (REQ-GOL-011, REQ-GOL-012).
+void _appendFocusSegment(
+  Database db, {
+  required String taskId,
+  required String logId,
+  required TimeSegment segment,
+}) {
+  final task = _task(db, taskId, null);
+  final owner = db.select('SELECT task_id FROM task_activity_logs WHERE id=?', [
+    logId,
+  ]);
+  if (owner.isNotEmpty && owner.single['task_id'] != taskId) {
+    throw const TrackingStorageConflict('conflict');
+  }
+  final stored = _readLogs(db, taskId).where((l) => l.id == logId).firstOrNull;
+  final segments = stored?.segments ?? const <TimeSegment>[];
+  if (segments.any((s) => s.start == segment.start)) return;
+  // A stored log keeps the type it was recorded with.
+  final type =
+      stored?.type ??
+      readTrackingType(db, decodeTrackingSetup(task['tracking_setup']).type.id);
+  final field = type.sessionDurationField?.id;
+  if (field == null) throw const TrackingStorageConflict('noDurationField');
+  // Added in whole microseconds: adding fractions of a second as floating point
+  // could leave the duration longer than the span of the segments.
+  final recorded = stored?.values[field] as num? ?? 0;
+  final duration = Duration(
+    microseconds:
+        (recorded * Duration.microsecondsPerSecond).round() +
+        segment.duration.inMicroseconds,
+  );
+  try {
+    _writeLog(
+      db,
+      ActivityLog(
+        id: logId,
+        taskId: taskId,
+        recordedAt: segment.start,
+        type: type,
+        values: {...?stored?.values, field: secondsOf(duration)},
+        segments: [...segments, segment]
+          ..sort((a, b) => a.start.compareTo(b.start)),
+        occurrenceId: stored?.occurrenceId,
+        revision: stored == null ? 0 : stored.revision + 1,
+      ),
+    );
+  } on SessionTimeException {
+    // The new time overlaps time the log already holds.
+    throw const TrackingStorageConflict('conflict');
+  }
+}
+
 Map<String, Object?> _task(Database db, String id, int? expected) {
   final rows = db.select(
     'SELECT id,title,revision,tracking_setup FROM tasks WHERE id=?',
@@ -73,6 +252,15 @@ Map<String, Object?> _task(Database db, String id, int? expected) {
     throw const TrackingStorageConflict('staleRevision');
   }
   return row;
+}
+
+/// A stored task setup with its type brought to the latest revision.
+TrackingSetup _currentSetup(Database db, Object? stored) {
+  final setup = decodeTrackingSetup(stored);
+  final latest = readTrackingType(db, setup.type.id);
+  return latest.revision == setup.type.revision
+      ? setup
+      : setup.refreshType(latest);
 }
 
 Map<String, Object?> _worker(Map<String, Object?> request) {
@@ -202,22 +390,52 @@ Map<String, Object?> trackingOperation(Database db, Map<String, Object?> r) {
   }
   if (op == 'detail') {
     final t = _task(db, r['taskId'] as String, null);
-    var setup = decodeTrackingSetup(t['tracking_setup']);
-    final latest = readTrackingType(db, setup.type.id);
-    if (latest.revision != setup.type.revision) {
-      setup = setup.refreshType(latest);
-    }
-    final timers = db.select(
-      r"SELECT payload FROM task_tracking_timer WHERE COALESCE(json_extract(payload,'$.cleared'),0)=0",
-    );
+    final setup = _currentSetup(db, t['tracking_setup']);
     return {
       'title': t['title'],
       'revision': t['revision'],
       'setup': encodeTrackingSetup(setup),
       'logs': _readLogs(db, t['id'] as String).map(encodeActivityLog).toList(),
-      'timer': timers.isEmpty
-          ? null
-          : jsonDecode(timers.single['payload'] as String),
+    };
+  }
+  if (op == 'logs') {
+    return {
+      'logs': _readLogsInRange(
+        db,
+        (r['taskIds'] as List).cast<String>(),
+        from: r['from'] as String?,
+        before: r['before'] as String?,
+      ).map(encodeActivityLog).toList(),
+    };
+  }
+  if (op == 'setups') {
+    final ids = (r['taskIds'] as List).cast<String>();
+    return {
+      'setups': {
+        for (final row in db.select(
+          'SELECT id,tracking_setup FROM tasks WHERE id IN (${List.filled(ids.length, '?').join(',')})',
+          ids,
+        ))
+          row['id'] as String: encodeTrackingSetup(
+            _currentSetup(db, row['tracking_setup']),
+          ),
+      },
+    };
+  }
+  if (op == 'tasks') {
+    return {
+      'tasks': [
+        for (final row in db.select(
+          'SELECT id,title,tracking_setup FROM tasks ORDER BY title,id',
+        ))
+          {
+            'id': row['id'],
+            'title': row['title'],
+            'setup': encodeTrackingSetup(
+              _currentSetup(db, row['tracking_setup']),
+            ),
+          },
+      ],
     };
   }
   if (op == 'finished') {
@@ -232,7 +450,7 @@ Map<String, Object?> trackingOperation(Database db, Map<String, Object?> r) {
     };
   }
   if (op == 'saveLog' || op == 'deleteLog') {
-    final log = op == 'saveLog' ? decodeActivityLog(r['log']) : null;
+    final log = op == 'saveLog' ? _decodeLogToSave(r['log']) : null;
     final taskId = log?.taskId ?? r['taskId'] as String;
     final t = _task(db, taskId, r['taskRevision'] as int);
     final setup = decodeTrackingSetup(t['tracking_setup']);
@@ -249,11 +467,7 @@ Map<String, Object?> trackingOperation(Database db, Map<String, Object?> r) {
     }
     final all = _readLogs(db, taskId).where((l) => l.id != id).toList();
     if (log != null) {
-      if (log.recordedAt.isAfter(DateTime.parse(r['now'] as String))) {
-        throw const TrackingStorageConflict('validation', {
-          'recordedAt': 'invalid',
-        });
-      }
+      _validateLogTime(log, DateTime.parse(r['now'] as String));
       final type = rows.isEmpty
           ? readTrackingType(db, setup.type.id)
           : decodeActivityLog(jsonDecode(rows.single['payload'] as String))
@@ -294,34 +508,23 @@ Map<String, Object?> trackingOperation(Database db, Map<String, Object?> r) {
         type: log.type,
         values: log.values,
         occurrenceId: log.occurrenceId,
+        segments: log.segments,
         revision: rows.isEmpty ? 0 : (rows.single['revision'] as int) + 1,
       );
-      db.execute(
-        'INSERT INTO task_activity_logs(id,task_id,occurrence_id,recorded_at,revision,payload) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET recorded_at=excluded.recorded_at,revision=excluded.revision,payload=excluded.payload',
-        [
-          id,
-          taskId,
-          saved.occurrenceId,
-          saved.recordedAt.toIso8601String(),
-          saved.revision,
-          jsonEncode(encodeActivityLog(saved)),
-        ],
-      );
-      if (r['timerRevision'] != null) {
-        final timer = db.select(
-          'SELECT task_id,revision FROM task_tracking_timer',
-        );
-        if (timer.isEmpty ||
-            timer.single['task_id'] != taskId ||
-            timer.single['revision'] != r['timerRevision']) {
-          throw const TrackingStorageConflict('staleRevision');
-        }
-        _clearTimer(db);
-      }
+      _writeLog(db, saved);
     } else {
       if (rows.isEmpty) throw const TrackingStorageConflict('notFound');
       db.execute('DELETE FROM task_activity_logs WHERE id=?', [id]);
     }
+    return {};
+  }
+  if (op == 'appendFocusSegment') {
+    _appendFocusSegment(
+      db,
+      taskId: r['taskId'] as String,
+      logId: r['logId'] as String,
+      segment: decodeTimeSegment(r['segment']),
+    );
     return {};
   }
   if (op == 'lifecycle') {
@@ -343,67 +546,5 @@ Map<String, Object?> trackingOperation(Database db, Map<String, Object?> r) {
     }
     return {};
   }
-  if (op == 'timer' || op == 'clearTimer') {
-    final rows = db.select(
-      'SELECT task_id,revision,payload FROM task_tracking_timer',
-    );
-    final active =
-        rows.isNotEmpty &&
-        (jsonDecode(rows.single['payload'] as String) as Map)['cleared'] !=
-            true;
-    if (!active && r['expected'] != null ||
-        active && rows.single['revision'] != r['expected']) {
-      throw const TrackingStorageConflict('staleRevision');
-    }
-    if (op == 'clearTimer') {
-      _clearTimer(db);
-      return {};
-    }
-    final timer = decodeTrackingTimer(r['timer']);
-    if (active && rows.single['task_id'] != timer.taskId) {
-      throw const TrackingStorageConflict('staleRevision');
-    }
-    final task = _task(db, timer.taskId, null);
-    final type = readTrackingType(
-      db,
-      decodeTrackingSetup(task['tracking_setup']).type.id,
-    );
-    if (!type.fields.any(
-          (f) =>
-              f.id == timer.fieldId &&
-              f.kind == FieldKind.duration &&
-              f.scope == FieldScope.log,
-        ) ||
-        timer.stoppedSeconds != null &&
-            (!timer.stoppedSeconds!.isFinite || timer.stoppedSeconds! < 0)) {
-      throw const TrackingStorageConflict('validation');
-    }
-    // REQ-FOC-004: a running focus countdown counts as the single timer.
-    if (timer.stoppedSeconds == null &&
-        db.select('SELECT 1 FROM focus_session WHERE ends_at_ms>?', [
-          timer.startedAt.millisecondsSinceEpoch,
-        ]).isNotEmpty) {
-      throw const TrackingStorageConflict('focusRunning');
-    }
-    final next = TrackingTimer(
-      taskId: timer.taskId,
-      fieldId: timer.fieldId,
-      startedAt: timer.startedAt,
-      stoppedSeconds: timer.stoppedSeconds,
-      revision: rows.isEmpty ? 0 : (rows.single['revision'] as int) + 1,
-    );
-    db.execute(
-      'INSERT INTO task_tracking_timer(singleton,task_id,revision,payload) VALUES (1,?,?,?) ON CONFLICT(singleton) DO UPDATE SET task_id=excluded.task_id,revision=excluded.revision,payload=excluded.payload',
-      [next.taskId, next.revision, jsonEncode(encodeTrackingTimer(next))],
-    );
-    return {};
-  }
   throw const TrackingStorageConflict('storageUnavailable');
-}
-
-// Keep an inactive row so an older command cannot match a newly started timer.
-void _clearTimer(Database db) {
-  db.execute(
-    "UPDATE task_tracking_timer SET payload='{\"cleared\":true}',revision=revision+1 WHERE singleton=1",
-  );
 }
