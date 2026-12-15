@@ -138,6 +138,8 @@ proposed choices needing review.
    recurrence and mutation state MUST remain unchanged by profile writes.
    Conflicting saves MUST fail safely instead of replacing newer saved data.
    An unsuccessful upgrade MUST NOT reset the user's data or fabricate a profile.
+   _(The preceding upgrade-specific sentence is superseded by
+   [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md) REQ-GOL-003.)_
 10. **REQ-PRO-010 — Runtime continuity:** Applying preferences MUST preserve the
     current destination, selected Calendar date/mode, valid Home/People filters
     and pending Undo state. It MUST NOT duplicate task mutations or recreate

@@ -49,7 +49,7 @@ items are not decisions.
 
 | ID | Decision |
 | --- | --- |
-| G27 | Migration consolidation is a separate preliminary change: one baseline migration (including log time segments), upgrade tests replaced by fresh-schema tests, and upgrade acceptance criteria removed from the Tasks, People, Profile, and Custom fields specs. Goals adds its own migrations on top. |
+| G27 | Migration consolidation is a separate preliminary change: one baseline migration (including log time segments), upgrade tests replaced by fresh-schema tests, and upgrade acceptance criteria removed from the Tasks, People, Profile, and Custom fields specs. ~~Goals adds its own migrations on top.~~ Revised 2026-12-05: there is only one migration and one database version; goal tables are part of the baseline. |
 | G28 | Databases already at version 9 are removed manually (uninstall/clear data); no automatic reset code. |
 | G29 | The baseline does not seed example calendar entries; a new install starts empty. |
 | G30 | Manual entry with start and finish: duration defaults to finish − start and may be lowered (spread proportionally per G20); a duration longer than the span is rejected. Without a finish, start + duration form one continuous segment. |

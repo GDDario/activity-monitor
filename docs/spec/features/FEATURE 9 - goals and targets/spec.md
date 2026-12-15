@@ -76,13 +76,15 @@ updated to point here:
 ### A. Storage baseline
 
 1. **REQ-GOL-001 — Single baseline:** The persisted schema MUST be defined by
-   one baseline version that produces every structure previously created by
-   versions 1–9, plus session time data (REQ-GOL-005). Goal storage MAY be
-   added as later versions on top of the baseline (G27).
+   exactly one migration and one database version, which produces every
+   structure previously created by versions 1–9, plus session time data
+   (REQ-GOL-005) and goal storage. This feature MUST NOT add a second
+   migration (G16; G27 as revised on 2026-12-05).
 2. **REQ-GOL-002 — Empty start:** A new installation MUST start with no
    example calendar entries or other sample records (G29).
 3. **REQ-GOL-003 — Pre-baseline databases:** A database created by a
-   pre-baseline version MUST be reported as unavailable storage, left
+   pre-baseline version, including a version-1 database without migration
+   history, MUST be reported as unavailable storage, left
    untouched, and never reset or deleted automatically. Removing it is a
    manual user action (G28).
 4. **REQ-GOL-004 — Behavior preservation:** Apart from REQ-GOL-002, every
@@ -94,11 +96,17 @@ updated to point here:
 5. **REQ-GOL-005 — Time segments:** An activity log that records elapsed time
    MUST store when that time occurred as one or more non-overlapping time
    segments, each with a start and an end instant, ordered by start (G17).
+   When a task type has several session-level Duration fields, the first in the
+   type's order is the session duration: it is checked against the segments,
+   scaled across them, receives focus time, and counts toward goals. The others
+   are ordinary values (revised 2026-12-05).
 6. **REQ-GOL-006 — Manual entry:** Recording a session manually MUST ask for a
    start date and time and MAY accept a finish time. Without a finish, start
    plus duration form one continuous segment. With a finish, the duration
    defaults to finish − start and MAY be lowered; a duration longer than the
-   span MUST be rejected with field guidance (G18, G30).
+   span MUST be rejected with field guidance (G18, G30). Until the user picks a
+   start, a new entry's start defaults to now minus the entered duration
+   (revised 2026-12-05).
 7. **REQ-GOL-007 — Single timer:** The focus session MUST be the only timer in
    the application. The start/stop duration timer of Task custom fields MUST
    be removed, including its controls and saved state. Time not captured by
@@ -118,11 +126,14 @@ updated to point here:
 11. **REQ-GOL-011 — Focus log:** A focus session on a task whose type records
     Duration MUST produce exactly one activity log for that task, whose
     segments are the periods during which a focus interval was running.
-    Breaks and paused time MUST NOT be included (G12, G13).
+    Breaks and paused time MUST NOT be included (G12, G13). A focus log MAY
+    leave required log fields empty; they are required the next time the user
+    saves the log, and the time counts toward goals immediately (revised
+    2026-12-05).
 12. **REQ-GOL-012 — Write points:** The focus log MUST be created when the
     first focus interval stops running, and updated each time a focus interval
-    stops running: pause, interval finished, skip, end session, leaving the
-    focus screen, or the application closing (recorded on next open from the
+    stops running: pause, interval finished, skip, restart, phase change, end
+    session, leaving the focus screen, or the application closing (recorded on next open from the
     saved session). No log MUST exist before any focus time has run (G21).
 13. **REQ-GOL-013 — One record:** Record progress from the focus screen MUST
     edit the session's focus log, not create another (G14).
@@ -141,7 +152,10 @@ updated to point here:
     measure, one or more linked tasks, a cadence, a start date, and a target.
     Titles are trimmed, nonblank, and at most 200 characters; descriptions at
     most 10,000. A goal MUST be deleted only when the user explicitly asks to
-    delete it and confirms; deletion never removes recorded activity.
+    delete it and confirms; deletion never removes recorded activity. Creating
+    or editing a goal MUST require at least one linked task. A goal that later
+    loses all its tasks, by unlinking or task deletion, MUST be kept and shown
+    as having no linked tasks (revised 2026-12-05).
 17. **REQ-GOL-017 — Measures:** A goal MUST measure exactly one of: tracked
     time, sessions, active days, completed occurrences, or the total of one
     numeric metric (G01).
@@ -151,7 +165,8 @@ updated to point here:
     (e.g. a time goal needs a type with Duration) (G10, G03).
 19. **REQ-GOL-019 — Numeric metric goals:** A numeric goal MUST choose one
     metric per linked task. All chosen metrics MUST share the same unit text;
-    units MUST NOT be converted (G33).
+    units MUST NOT be converted (G33). Metrics without unit text MAY be
+    chosen; a blank unit matches only a blank unit (revised 2026-12-05).
 20. **REQ-GOL-020 — Cadence:** A goal MUST be recurring (weekly, monthly,
     quarterly, yearly) or fixed (a start date and an optional end date). Daily
     goals MUST NOT be offered (G26).
@@ -173,7 +188,8 @@ updated to point here:
 25. **REQ-GOL-025 — Lifecycle:** Stored states are active, paused, and
     archived (G35); there is no draft state. Pausing acts as an open-ended break from the pause date until
     resumed. Archived goals are hidden from the main list, read-only, and keep
-    their history. Results (met, exceeded, in progress, not met, break) MUST
+    their history, which ends on the day they were archived; restoring a goal
+    treats the archived time as a break (revised 2026-12-05). Results (met, exceeded, in progress, not met, break) MUST
     be calculated, never stored. Reaching a target MUST NOT change the goal's
     state or any task (G35).
 
@@ -219,7 +235,8 @@ updated to point here:
 35. **REQ-GOL-035 — Completion percentage:** actual ÷ target × 100. It MAY
     exceed 100 % and MUST be visible when it does. It MUST NOT be shown when
     the target is missing or zero.
-36. **REQ-GOL-036 — Expected progress:** For fixed goals with an end date:
+36. **REQ-GOL-036 — Expected progress:** For fixed goals with an end date and
+    for yearly goals (revised 2026-12-05, G25):
     target × eligible days elapsed ÷ total eligible days, where eligible days
     exclude breaks and pauses; schedule variance = actual − expected (G25).
 37. **REQ-GOL-037 — Required pace:** Remaining ÷ remaining eligible days,
@@ -319,7 +336,8 @@ updated to point here:
 | Weekly goals overlap through a shared task | Total target sums targets; total actual counts each log once; overlap note shown. |
 | Focus started from a goal's task list | Session linked to the task only; it does not end on occurrence changes. |
 | Session 23:50–00:40 (50 min) | 10 min on the first day, 40 on the second; if a week ends at midnight, each portion goes to its own week. |
-| Focus 1 h, pause 30 min, focus 1 h | One log, 2 h, two segments. |
+| Focus 1 h, pause 30 min, focus 1 h | One log, 2 h, one segment per uninterrupted focus run; breaks and pauses excluded. |
+| Focus interval restarted or phase changed while running | The time already focused is kept in the focus log. |
 | App closed during a running focus interval | On reopening, the elapsed focus portion is written to the focus log. |
 | Duration corrected from 2 h to 1 h 30 on a two-segment log | Segments kept; each scaled by 0.75. |
 | Manual entry with finish before start, or duration above span | Rejected with field guidance; nothing saved. |
@@ -327,6 +345,7 @@ updated to point here:
 | Target lowered after a missed week | That week remains not met. |
 | Task linked mid-year | Its logs from the goal's start onward count; earlier logs do not. |
 | Task unlinked | Its contributions disappear from every period of that goal. |
+| Goal loses its last task | The goal is kept and shows that it has no linked tasks; editing it requires linking one. |
 | Break covering a whole week | That week shows "break" and is excluded from consistency. |
 | Break covering two days of a week | Week keeps its full target. |
 | Goal paused then resumed | Paused span behaves as a break. |
@@ -367,8 +386,9 @@ updated to point here:
 ### Focus time
 
 7. **AC-GOL-007:** Given a Study task, when focusing 60 min, pausing 30,
-   focusing 60, and ending, then exactly one log exists with 120 minutes and
-   two segments.
+   focusing 60, and ending, then exactly one log exists with 120 minutes, one
+   segment per uninterrupted focus run, and none for breaks or pauses (revised
+   2026-12-05).
 8. **AC-GOL-008:** Given a running focus interval, when the app is closed and
    reopened after it would have finished, then the log includes that interval.
 9. **AC-GOL-009:** Given an active focus session with a log, when Record

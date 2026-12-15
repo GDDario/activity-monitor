@@ -145,6 +145,8 @@ baseline; it MUST NOT replace real data with the export's example content.
 session exists, a compact rhythm card (ring, count, remaining, next and
 collaborative), text scope chips and the grouped agenda. Task types and Finished
 tasks open from the navigation drawer instead of Home.
+_(Today also shows a compact "This week" goals card; see
+[FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md) REQ-GOL-044.)_
 
 ## Business rules
 

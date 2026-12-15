@@ -230,6 +230,11 @@ summary card holds the counts and work dynamic; directory cards are compact.
 15. **AC-PEO-015:** Given a supported existing database, when upgraded and
     reopened, then identities, task links, schedules and completion are preserved
     and the directory operates offline without remote side effects.
+    _(The upgrade wording is superseded by [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md)
+    REQ-GOL-001–003. Fresh-install criterion: given a fresh installation, when
+    saved data is reopened, then identities, task links, schedules and
+    completion are preserved and the directory operates offline without remote
+    side effects.)_
 
 ## Scope choices used for implementation
 

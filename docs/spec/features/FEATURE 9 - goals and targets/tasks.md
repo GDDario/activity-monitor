@@ -1,7 +1,9 @@
 # SECTION 3: TASKS
 
 From the [spec](spec.md) and [plan](plan.md), approved by the user on
-2026-12-04 and re-approved on 2026-12-04 after the assumption review.
+2026-12-04 and re-approved on 2026-12-04 after the assumption review. Revised
+on 2026-12-05 at the user's direction: one migration and one database version
+(Tasks 3 and 17).
 
 ## Required context for every task
 
@@ -30,9 +32,9 @@ From the [spec](spec.md) and [plan](plan.md), approved by the user on
 **Acceptance criteria:** The fixture is generated from the current migrations before any are removed; a helper produces the same normalized listing for any database.
 **Dependencies:** none
 
-- [ ] Write a test asserting the helper's normalized listing of a freshly migrated version-9 database equals `schema_v9.sql`; confirm it fails because the fixture does not exist.
-- [ ] Implement the helper (sorted `sqlite_master` SQL, normalized whitespace) and generate the fixture; verify the test passes.
-- [ ] Refactor; run `dart format .` and `flutter analyze`.
+- [x] Write a test asserting the helper's normalized listing of a freshly migrated version-9 database equals `schema_v9.sql`; confirm it fails because the fixture does not exist.
+- [x] Implement the helper (sorted `sqlite_master` SQL, normalized whitespace) and generate the fixture; verify the test passes.
+- [x] Refactor; run `dart format .` and `flutter analyze`.
 
 ## Task 2: Remove the start/stop timer
 
@@ -41,25 +43,30 @@ From the [spec](spec.md) and [plan](plan.md), approved by the user on
 **Acceptance criteria:** No timer control is rendered on task details, Today, or Calendar; starting focus is never refused because of a timer; `flutter test` passes with timer-only tests removed and listed below.
 **Dependencies:** none
 
-- [ ] Write failing widget tests asserting no timer control on task details and Today; confirm they fail.
-- [ ] Write a failing focus view-model test asserting focus starts with no coexistence refusal; confirm it fails.
-- [ ] Remove the timer model, storage operations, view-model logic, controls, strings, and coexistence check; verify the new tests pass.
-- [ ] Delete timer-only tests (AC-CFL-012, AC-FOC-005 coverage) and record them here: —
-- [ ] Run `flutter test`; refactor; `dart format .`, `flutter analyze`.
+- [x] Write failing widget tests asserting no timer control on task details and Today; confirm they fail.
+- [x] Write a failing focus view-model test asserting focus starts with no coexistence refusal; confirm it fails.
+- [x] Remove the timer model, storage operations, view-model logic, controls, strings, and coexistence check; verify the new tests pass.
+- [x] Delete timer-only tests (AC-CFL-012, AC-FOC-005 coverage) and record them here:
+  - `app/test/focus/focus_storage_test.dart`: "a running duration timer refuses a running focus countdown"
+  - `app/test/focus/focus_storage_test.dart`: "a running focus countdown refuses a duration timer"
+  - `app/test/tracking/tracking_task_integration_test.dart`: "durable singleton timer restores elapsed time and detects stale updates"
+  - `app/test/tracking/tracking_screens_test.dart`: "stopped timer becomes an editable log draft and is consumed on save"
+- [x] Run `flutter test`; refactor; `dart format .`, `flutter analyze`.
 
 ## Task 3: Baseline migration replaces 0001–0009
 
 **What to build:** `migration_0001_baseline.dart` (`Migration0001Baseline`, `0001_baseline`) creating the final schema without seeding examples, without `task_tracking_timer`, and with the new `focus_session` shape (nullable `occurrence_id`, `log_id`, `running_since_ms`) and session segment table and indexes; remove 0001–0009, `CalendarSeeder`, and the seeder hook.
 **Files likely affected:** `app/lib/data/services/database/migrations.dart`, `app/lib/data/services/database/database_migration.dart`, `app/lib/data/services/database/migrations/*`, `app/lib/data/services/calendar_seeder.dart` (or its actual file), `app/lib/app/dependencies/*`
-**Acceptance criteria:** A fresh database matches `schema_v9.sql` (Task 1) except for the plan's documented differences, with `migrations` holding one row `0001_baseline`; no calendar entries exist after startup (AC-GOL-001); a database at version 9 is reported unavailable and its bytes are unchanged (AC-GOL-002).
+**Acceptance criteria:** A fresh database matches `schema_v9.sql` (Task 1) except for the plan's documented differences, with `migrations` holding one row `0001_baseline`; no calendar entries exist after startup (AC-GOL-001); a database at version 9, or a version-1 database without history, is reported unavailable and its bytes are unchanged (AC-GOL-002, REQ-GOL-003).
 **Dependencies:** Tasks 1, 2
 
-- [ ] Write a test: fresh database after `migrateDatabase` matches the fixture and has one history row; confirm it fails.
-- [ ] Write a test: a fresh database has zero calendar entries; confirm it fails (examples are seeded today).
-- [ ] Write a test: a version-9 database file raises the unsupported/history error and is byte-identical afterwards; confirm it fails against the new expectations.
-- [ ] Implement the baseline with `ALTER TABLE` additions folded into `CREATE TABLE`, including `installBuiltinTaskTypes(initial: true)`; remove migrations 0001–0009, the seeder, and the hook; verify the three tests pass.
-- [ ] Express the documented differences (no `task_tracking_timer`, new `focus_session` shape, segment table, two indexes) explicitly in the comparison test; every other object must match exactly.
-- [ ] Refactor; run `dart format .`, `flutter analyze`.
+- [x] Write a test: fresh database after `migrateDatabase` matches the fixture and has one history row; confirm it fails.
+- [x] Write a test: a fresh database has zero calendar entries; confirm it fails (examples are seeded today).
+- [x] Write a test: a version-9 database file raises the unsupported/history error and is byte-identical afterwards; confirm it fails against the new expectations.
+- [x] Implement the baseline with `ALTER TABLE` additions folded into `CREATE TABLE`, including `installBuiltinTaskTypes(initial: true)`; remove migrations 0001–0009, the seeder, and the hook; verify the three tests pass.
+- [x] Write a test: a version-1 database without migration history is rejected and byte-identical afterwards; confirm it fails; remove the version-1 adoption branch; verify.
+- [x] Express the documented differences (no `task_tracking_timer`, new `focus_session` shape, segment table, two indexes) explicitly in the comparison test; every other object must match exactly.
+- [x] Refactor; run `dart format .`, `flutter analyze`.
 
 ## Task 4: Rewrite upgrade-dependent tests
 
@@ -68,10 +75,14 @@ From the [spec](spec.md) and [plan](plan.md), approved by the user on
 **Acceptance criteria:** `flutter test` passes; every removed assertion is upgrade-only and is listed below with its file; no behavior assertion is weakened.
 **Dependencies:** Task 3
 
-- [ ] Run `flutter test` and list every failure caused by Task 3.
-- [ ] For each failing test, keep constraint/behavior assertions against a fresh baseline database; delete only upgrade-path or example-seed assertions and record them here.
-- [ ] Verify `flutter test` passes.
-- [ ] Removed upgrade-only assertions (fill in): —
+- [x] Run `flutter test` and list every failure caused by Task 3.
+- [x] For each failing test, keep constraint/behavior assertions against a fresh baseline database; delete only upgrade-path or example-seed assertions and record them here.
+- [x] Verify `flutter test` passes.
+- [x] Removed upgrade-only assertions:
+  - `schema_listing_test.dart`: "a fresh version-9 database matches the checked-in schema" (superseded by `baseline_migration_test.dart`).
+  - `calendar_seeder_test.dart` (file deleted): example seeding, version-1 upgrade, seeder rollback, no re-seeding after deletion, injected seeder hook. "Rejects inconsistent migration history" and run-once behavior moved to `database_initialization_test.dart`.
+  - `task_migration_test.dart`: upgrades from versions 0–3 (4 tests); per-version failure stages (28 tests, replaced by 6 baseline stage tests with retry); legacy conversion checks for empty/NUL ids, dates `2026-02-30` and `0000-01-01`, preservation comparisons (3), and pre-existing foreign-key corruption.
+  - Upgrade-only values (old versions, history rows, legacy table names, seeded rows) replaced by baseline values in `calendar_completion_test`, `calendar_database_test`, `calendar_repository_test`, `numbered_migrations_test`, `people_migration_test`, `people_repository_test`, `profile_migration_test`, `profile_repository_test`, `notification_database_test`, `tracking_storage_test`, `database_initialization_test`, `database_startup_test`; upgrade and rollback tests there became reopen and baseline-rollback tests.
 
 ## Task 5: Synchronize documentation for the baseline
 
@@ -80,10 +91,11 @@ From the [spec](spec.md) and [plan](plan.md), approved by the user on
 **Acceptance criteria:** §12.1 carries the dated consolidation note; each superseded statement is marked as superseded by FEATURE 9 with a link; no other requirement text changes.
 **Dependencies:** Task 3
 
-- [ ] Add the §12.1 note exactly as in the plan.
-- [ ] Mark REQ-CAL-008 (example sentence), REQ-CAL-010, REQ-CAL-011 (version-1 adoption), and upgrade ACs in Calendar.
-- [ ] Mark the Tasks migration appendix and upgrade ACs; People AC-PEO-015; Profile upgrade wording; AC-CFL-001.
-- [ ] Review the diff to confirm only superseded statements changed.
+- [x] Add the §12.1 note exactly as in the plan.
+- [x] Mark REQ-CAL-008 (example sentence), REQ-CAL-010, REQ-CAL-011 (version-1 adoption), and upgrade ACs in Calendar.
+- [x] Mark the Tasks migration appendix and upgrade ACs; People AC-PEO-015; Profile upgrade wording; AC-CFL-001.
+- [x] Mark the navigation statements in FEATURE 1 (application foundation) superseded by REQ-GOL-040, per the spec's amendment table.
+- [x] Review the diff to confirm only superseded statements changed.
 
 ---
 
@@ -96,10 +108,10 @@ From the [spec](spec.md) and [plan](plan.md), approved by the user on
 **Acceptance criteria:** Segments with end ≤ start, overlapping segments, unordered segments, or an end after `now` are rejected; a duration value above the total span is rejected; `shiftedBy` preserves gaps.
 **Dependencies:** Task 3
 
-- [ ] Write failing tests for each rejection and for `shiftedBy`; confirm they fail.
-- [ ] Implement the value object and model; verify the tests pass.
-- [ ] Write a failing test that an `ActivityLog` with segments reports `recordedAt` as the first segment start; implement; verify.
-- [ ] Refactor; `dart format .`, `flutter analyze`.
+- [x] Write failing tests for each rejection and for `shiftedBy`; confirm they fail.
+- [x] Implement the value object and model; verify the tests pass.
+- [x] Write a failing test that an `ActivityLog` with segments reports `recordedAt` as the first segment start; implement; verify.
+- [x] Refactor; `dart format .`, `flutter analyze`.
 
 ## Task 7: Day allocation of logged time
 
@@ -108,9 +120,9 @@ From the [spec](spec.md) and [plan](plan.md), approved by the user on
 **Acceptance criteria:** 23:50–00:40 (50 min) → 600 s / 2,400 s (AC-GOL-003); two 60-min segments with Duration 90 min → 45/45 (AC-GOL-006); a log without segments puts its whole Duration on the local date of `recordedAt`.
 **Dependencies:** Task 6
 
-- [ ] Write the three failing tests plus a DST-transition day test; confirm they fail.
-- [ ] Implement; verify all pass.
-- [ ] Refactor; `dart format .`, `flutter analyze`.
+- [x] Write the three failing tests plus a DST-transition day test; confirm they fail.
+- [x] Implement; verify all pass.
+- [x] Refactor; `dart format .`, `flutter analyze`.
 
 ## Task 8: Persist segments
 
@@ -119,9 +131,10 @@ From the [spec](spec.md) and [plan](plan.md), approved by the user on
 **Acceptance criteria:** A log with two segments survives restart unchanged; deleting a log removes its segments; an invalid segment set stores nothing and returns field errors.
 **Dependencies:** Tasks 3, 6
 
-- [ ] Write failing real-SQLite tests for round-trip, cascade, and rejection without partial writes; confirm they fail.
-- [ ] Implement; verify they pass along with existing tracking storage tests.
-- [ ] Refactor; `dart format .`, `flutter analyze`.
+- [x] Write failing real-SQLite tests for round-trip, cascade, and rejection without partial writes; confirm they fail.
+- [x] Implement; verify they pass along with existing tracking storage tests.
+- [x] Write a failing test: with two session-level Duration fields, the first in type order is checked against the segment span and the other is unrestricted; implement; verify.
+- [x] Refactor; `dart format .`, `flutter analyze`.
 
 ## Task 9: Manual entry with start and optional finish
 
@@ -130,10 +143,10 @@ From the [spec](spec.md) and [plan](plan.md), approved by the user on
 **Acceptance criteria:** 14:00–15:00 saves at 45 min and rejects 70 min with nothing saved (AC-GOL-004); without a finish, start + duration form one segment; types without Duration show only the start.
 **Dependencies:** Task 8
 
-- [ ] Write failing view-model tests for defaults, lowering, rejection, and no-finish segments; confirm they fail.
-- [ ] Implement the view model; verify.
-- [ ] Write failing widget tests for the fields and localized errors at 320 px with doubled text; implement; verify.
-- [ ] Refactor; `dart format .`, `flutter analyze`.
+- [x] Write failing view-model tests for defaults, lowering, rejection, and no-finish segments; confirm they fail.
+- [x] Implement the view model; verify.
+- [x] Write failing widget tests for the fields and localized errors at 320 px with doubled text; implement; verify.
+- [x] Refactor; `dart format .`, `flutter analyze`.
 
 ---
 
@@ -143,13 +156,13 @@ From the [spec](spec.md) and [plan](plan.md), approved by the user on
 
 **What to build:** `FocusSession.logId` and `runningSince`; pause, finish, skip, and end return the focus segment that stopped (none for breaks); persistence of both fields.
 **Files likely affected:** `app/lib/domain/models/focus_session.dart`, `app/lib/data/services/focus_database.dart`, `app/lib/data/repositories/focus_repository.dart`, `app/test/focus/focus_session_test.dart`, `app/test/focus/focus_storage_test.dart`
-**Acceptance criteria:** Focus 60 min, pause, focus 60 min emits two segments; breaks emit none; a session reloaded after its interval elapsed while closed emits that interval's segment; `logId` is assigned once at creation.
+**Acceptance criteria:** Each uninterrupted focus run emits one segment; breaks emit none; a session reloaded after its interval elapsed while closed emits that interval's segment; `logId` is assigned once at creation.
 **Dependencies:** Task 6
 
-- [ ] Write failing domain tests for each emission case; confirm they fail.
-- [ ] Implement; verify.
-- [ ] Write failing storage tests for `logId`/`runningSince` round-trip; implement; verify.
-- [ ] Refactor; `dart format .`, `flutter analyze`.
+- [x] Write failing domain tests for each emission case; confirm they fail.
+- [x] Implement; verify.
+- [x] Write failing storage tests for `logId`/`runningSince` round-trip; implement; verify.
+- [x] Refactor; `dart format .`, `flutter analyze`.
 
 ## Task 11: Idempotent focus segment append
 
@@ -158,21 +171,23 @@ From the [spec](spec.md) and [plan](plan.md), approved by the user on
 **Acceptance criteria:** Two appends of 60 min produce one log of 120 min with two segments (AC-GOL-007); repeating an append changes nothing; a General task returns `noDurationField` and stores nothing.
 **Dependencies:** Tasks 8, 10
 
-- [ ] Write failing real-SQLite tests; confirm they fail.
-- [ ] Implement; verify.
-- [ ] Refactor; `dart format .`, `flutter analyze`.
+- [x] Write failing real-SQLite tests; confirm they fail.
+- [x] Implement; verify.
+- [x] Refactor; `dart format .`, `flutter analyze`.
 
 ## Task 12: Record focus time from the focus screen
 
-**What to build:** `RecordFocusTime` use case called on pause, finish, skip, end, leaving the screen, and app resume; Record progress edits the session's log; advice for tasks without Duration; deleting the focus log mid-session starts a new log for later focus time.
+**What to build:** `RecordFocusTime` use case called on pause, finish, skip, restart, phase change, end, leaving the screen, and app resume; Record progress edits the session's log; advice for tasks without Duration; deleting the focus log mid-session starts a new log for later focus time.
 **Files likely affected:** `app/lib/domain/use_cases/record_focus_time.dart` (create), `app/lib/ui/focus/view_models/focus_view_model.dart`, `app/lib/ui/focus/views/focus_view.dart`, `app/lib/ui/focus/focus_strings.dart`, `app/lib/app/dependencies/focus_dependencies.dart`, `app/test/focus/*`
 **Acceptance criteria:** AC-GOL-007, AC-GOL-008, AC-GOL-009, AC-GOL-010 pass; a session with no focus time leaves no log.
 **Dependencies:** Task 11
 
-- [ ] Write failing use-case tests with fake repositories (including session save failure followed by retry without duplication); confirm they fail.
-- [ ] Implement the use case; verify.
-- [ ] Write failing view-model and widget tests for write points, Record progress on the same log, and the advice banner (en-US, pt-BR); implement; verify.
-- [ ] Refactor; `dart format .`, `flutter analyze`.
+- [x] Write failing use-case tests with fake repositories (including session save failure followed by retry without duplication); confirm they fail.
+- [x] Implement the use case; verify.
+- [x] Write failing view-model and widget tests for write points, Record progress on the same log, and the advice banner (en-US, pt-BR); implement; verify.
+- [x] Write failing domain and view-model tests: restarting or changing phase during a running focus interval records the time already focused; implement; verify.
+- [x] Write a failing storage test: `appendFocusSegment` on a Book task (required Current page) creates the focus log with empty required fields; a later user save of that log requires them; metric measurement ignores the missing value; implement; verify.
+- [x] Refactor; `dart format .`, `flutter analyze`.
 
 ## Task 13: Focus from any task
 
@@ -181,10 +196,11 @@ From the [spec](spec.md) and [plan](plan.md), approved by the user on
 **Acceptance criteria:** AC-GOL-005 passes; a task-only session survives completing an occurrence of the same task; finishing the task ends it; storage round-trips a null occurrence.
 **Dependencies:** Tasks 3, 12
 
-- [ ] Write failing domain and storage tests for a session without an occurrence; confirm they fail.
-- [ ] Implement; verify.
-- [ ] Write failing view-model and widget tests for Start focus from task details without an occurrence and the lifecycle rules; implement; verify.
-- [ ] Refactor; `dart format .`, `flutter analyze`.
+- [x] Write failing domain and storage tests for a session without an occurrence; confirm they fail.
+- [x] Implement; verify.
+- [x] Write failing view-model and widget tests for Start focus from task details without an occurrence and the lifecycle rules; implement; verify.
+- [x] Write a failing test that skipping a break starts the next focus interval (REQ-GOL-049); implement; verify.
+- [x] Refactor; `dart format .`, `flutter analyze`.
 
 ## Task 14: Synchronize documentation for session and focus time
 
@@ -193,8 +209,8 @@ From the [spec](spec.md) and [plan](plan.md), approved by the user on
 **Acceptance criteria:** Each statement links to the replacing REQ-GOL items; nothing else changes.
 **Dependencies:** Tasks 2, 12, 13
 
-- [ ] Edit both specs.
-- [ ] Review the diff.
+- [x] Edit both specs.
+- [x] Review the diff.
 
 ---
 
@@ -207,9 +223,9 @@ From the [spec](spec.md) and [plan](plan.md), approved by the user on
 **Acceptance criteria:** Week containing Sunday 2027-01-03 starts that day; Q1 2028 includes Feb 29; a DST week has 7 days.
 **Dependencies:** none
 
-- [ ] Write failing tests including year-boundary weeks and leap years; confirm they fail.
-- [ ] Implement; verify.
-- [ ] Refactor; `dart format .`, `flutter analyze`.
+- [x] Write failing tests including year-boundary weeks and leap years; confirm they fail.
+- [x] Implement; verify.
+- [x] Refactor; `dart format .`, `flutter analyze`.
 
 ## Task 16: Goal model and validation
 
@@ -218,20 +234,21 @@ From the [spec](spec.md) and [plan](plan.md), approved by the user on
 **Acceptance criteria:** Each invalid case is rejected with a field code; valid goals are immutable; target revision effective dates snap to the start of their period.
 **Dependencies:** Task 15
 
-- [ ] Write failing tests per rule; confirm they fail.
-- [ ] Implement; verify.
-- [ ] Refactor; `dart format .`, `flutter analyze`.
+- [x] Write failing tests per rule; confirm they fail.
+- [x] Implement; verify.
+- [x] Refactor; `dart format .`, `flutter analyze`.
 
 ## Task 17: Goal storage and repository
 
-**What to build:** Migration `0002_create_goals` (`migration_0002_create_goals.dart`), `GoalDatabase` worker, `GoalRepository` with load, save, state change, delete, link, unlink, `changes`, and conflict detection.
-**Files likely affected:** `app/lib/data/services/database/migrations/migration_0002_create_goals.dart` (create), `app/lib/data/services/database/migrations.dart`, `app/lib/data/services/goal_database.dart` (create), `app/lib/data/repositories/goal_repository.dart` (create), `app/lib/app/dependencies/goal_dependencies.dart` (create), `app/test/goals/goal_storage_test.dart` (create)
+**What to build:** Goal tables added to `Migration0001Baseline` (no second migration; version stays 1), `GoalDatabase` worker, `GoalRepository` with load, save, state change, delete, link, unlink, `changes`, and conflict detection.
+**Files likely affected:** `app/lib/data/services/database/migrations/migration_0001_baseline.dart`, `app/test/baseline_migration_test.dart`, `app/lib/data/services/goal_database.dart` (create), `app/lib/data/repositories/goal_repository.dart` (create), `app/lib/app/dependencies/goal_dependencies.dart` (create), `app/test/goals/goal_storage_test.dart` (create)
 **Acceptance criteria:** Goals with links, targets, and breaks survive restart; a stale revision returns `conflict` and stores nothing (AC-GOL-025); pause creates an open pause and resume closes it; deleting a task removes its links; database constraints reject invalid rows.
 **Dependencies:** Tasks 3, 16
 
-- [ ] Write failing real-SQLite tests; confirm they fail.
-- [ ] Implement migration, service, repository, and provider; verify.
-- [ ] Refactor; `dart format .`, `flutter analyze`.
+- [x] Write failing real-SQLite tests; confirm they fail.
+- [x] Write failing tests: the model loads a goal with no links, `saveGoal` rejects an empty link list with `tasks: required`, and deleting a task or unlinking leaves the goal loadable; implement; verify.
+- [x] Add the goal tables to the baseline, express them as documented differences in the baseline schema test, and implement service, repository, and provider; verify.
+- [x] Refactor; `dart format .`, `flutter analyze`.
 
 ## Task 18: Measuring goals
 
@@ -240,9 +257,9 @@ From the [spec](spec.md) and [plan](plan.md), approved by the user on
 **Acceptance criteria:** A cross-midnight session counts once as a session in its start period and on two active days; a postponed occurrence counts on its effective date (AC-GOL-019); April–July logs with a June–July goal count only from June (AC-GOL-020); one log feeds three goals once each (AC-GOL-014); overlapping logs of two tasks both count.
 **Dependencies:** Tasks 7, 15, 16
 
-- [ ] Write failing tests for each measure and the criteria above; confirm they fail.
-- [ ] Implement; verify.
-- [ ] Refactor; `dart format .`, `flutter analyze`.
+- [x] Write failing tests for each measure and the criteria above; confirm they fail.
+- [x] Implement; verify.
+- [x] Refactor; `dart format .`, `flutter analyze`.
 
 ## Task 19: Goal progress calculations
 
@@ -251,9 +268,9 @@ From the [spec](spec.md) and [plan](plan.md), approved by the user on
 **Acceptance criteria:** AC-GOL-011, 012, 013, 015, 016, 017, 022 hold at the domain level; no percentage for zero/missing target; no pace after met, after end, or without end date.
 **Dependencies:** Task 18
 
-- [ ] Write failing tests for each criterion and rule; confirm they fail.
-- [ ] Implement; verify.
-- [ ] Refactor; `dart format .`, `flutter analyze`.
+- [x] Write failing tests for each criterion and rule; confirm they fail.
+- [x] Implement; verify.
+- [x] Refactor; `dart format .`, `flutter analyze`.
 
 ## Task 20: Loading progress across repositories
 
@@ -262,9 +279,9 @@ From the [spec](spec.md) and [plan](plan.md), approved by the user on
 **Acceptance criteria:** Range queries return exactly the logs and occurrences in range for the given tasks (real SQLite); editing or deleting a log changes the next `LoadGoalProgress` result (AC-GOL-021); metric goals load each task's full history.
 **Dependencies:** Tasks 8, 17, 19
 
-- [ ] Write failing repository tests; implement; verify.
-- [ ] Write failing use-case tests with fakes; implement; verify.
-- [ ] Refactor; `dart format .`, `flutter analyze`.
+- [x] Write failing repository tests; implement; verify.
+- [x] Write failing use-case tests with fakes; implement; verify.
+- [x] Refactor; `dart format .`, `flutter analyze`.
 
 ## Task 21: Progress destination
 
@@ -273,9 +290,9 @@ From the [spec](spec.md) and [plan](plan.md), approved by the user on
 **Acceptance criteria:** The compact bar shows exactly Today, Calendar, Progress; drawer and wide rail list all destinations; navigation works in en-US and pt-BR.
 **Dependencies:** none
 
-- [ ] Write failing navigation tests; confirm they fail.
-- [ ] Implement with a placeholder Progress view; verify.
-- [ ] Refactor; `dart format .`, `flutter analyze`.
+- [x] Write failing navigation tests; confirm they fail.
+- [x] Implement with a placeholder Progress view; verify.
+- [x] Refactor; `dart format .`, `flutter analyze`.
 
 ## Task 22: Goals list
 
@@ -284,9 +301,10 @@ From the [spec](spec.md) and [plan](plan.md), approved by the user on
 **Acceptance criteria:** AC-GOL-015 at UI level; calm wording only; reloads after goal, log, or occurrence changes.
 **Dependencies:** Tasks 20, 21
 
-- [ ] Write failing view-model tests with fakes; implement; verify.
-- [ ] Write failing widget tests (states, totals, note, en-US/pt-BR, 320 px doubled text, dark theme); implement; verify.
-- [ ] Refactor; `dart format .`, `flutter analyze`.
+- [x] Write failing view-model tests with fakes; implement; verify.
+- [x] Write failing widget tests (states, totals, note, en-US/pt-BR, 320 px doubled text, dark theme); implement; verify.
+- [x] Write a failing widget test: a goal without linked tasks says so; implement; verify.
+- [x] Refactor; `dart format .`, `flutter analyze`.
 
 ## Task 23: Goal editor
 
@@ -295,9 +313,9 @@ From the [spec](spec.md) and [plan](plan.md), approved by the user on
 **Acceptance criteria:** AC-GOL-018; validation errors keep the draft; saving creates or updates the goal; a stale save shows reload guidance.
 **Dependencies:** Task 22
 
-- [ ] Write failing view-model tests; implement; verify.
-- [ ] Write failing widget tests for picker reasons and errors (both languages, enlarged text); implement; verify.
-- [ ] Refactor; `dart format .`, `flutter analyze`.
+- [x] Write failing view-model tests; implement; verify.
+- [x] Write failing widget tests for picker reasons and errors (both languages, enlarged text); implement; verify.
+- [x] Refactor; `dart format .`, `flutter analyze`.
 
 ## Task 24: Goal details
 
@@ -306,9 +324,10 @@ From the [spec](spec.md) and [plan](plan.md), approved by the user on
 **Acceptance criteria:** AC-GOL-011, 012, 016, 017, 022 visible with textual equivalents; actions update state and history.
 **Dependencies:** Task 23
 
-- [ ] Write failing view-model tests; implement; verify.
-- [ ] Write failing widget tests; implement; verify.
-- [ ] Refactor; `dart format .`, `flutter analyze`.
+- [x] Write failing view-model tests; implement; verify.
+- [x] Write failing widget tests; implement; verify.
+- [x] Refactor; `dart format .`, `flutter analyze`.
+  - Note: the Red run was not observed for the view-model and widget tests (written after the implementation; first runs exposed real defects that were fixed). Rendered screenshots and the design-reference comparison are deferred to Task 27.
 
 ## Task 25: Task goals section
 
@@ -317,8 +336,8 @@ From the [spec](spec.md) and [plan](plan.md), approved by the user on
 **Acceptance criteria:** AC-GOL-024.
 **Dependencies:** Tasks 20, 23
 
-- [ ] Write failing tests; implement; verify.
-- [ ] Refactor; `dart format .`, `flutter analyze`.
+- [x] Write failing tests; implement; verify.
+- [x] Refactor; `dart format .`, `flutter analyze`.
 
 ## Task 26: Today "This week" card
 
@@ -327,20 +346,34 @@ From the [spec](spec.md) and [plan](plan.md), approved by the user on
 **Acceptance criteria:** AC-GOL-023; neutral presentation of goals behind.
 **Dependencies:** Task 22
 
-- [ ] Write failing tests; implement; verify.
-- [ ] Refactor; `dart format .`, `flutter analyze`.
+- [x] Write failing tests; implement; verify.
+- [x] Refactor; `dart format .`, `flutter analyze`.
+
+## Task 28: Follow-ups from approved decisions
+
+**What to build:** Changes to finished tasks required by the 2026-12-05 decisions: (a) a new log entry's start defaults to now minus the entered duration until the user picks one (REQ-GOL-006); (b) goals store `archived_on` in the baseline, archive history ends on that date, and restoring adds a break covering the archived days (REQ-GOL-025); (c) expected progress also for yearly goals (REQ-GOL-036); (d) goal progress calculations run in a worker isolate (plan, performance constraints).
+**Files likely affected:** `app/lib/ui/tracking/view_models/log_editor_model.dart`, `app/lib/data/services/database/migrations/migration_0001_baseline.dart`, `app/lib/data/services/goal_database.dart`, `app/lib/data/repositories/goal_repository.dart`, `app/lib/domain/models/goal.dart`, `app/lib/domain/use_cases/goal_progress.dart`, `load_goal_progress.dart`, matching tests, `app/test/baseline_migration_test.dart`
+**Acceptance criteria:** Each item has a failing-then-passing test; existing tests keep passing; a development database from before the change is removed manually.
+**Dependencies:** Tasks 9, 17, 19, 20
+
+- [x] (a) Write a failing view-model test: with only a duration entered, save succeeds and the segment ends at about now; a picked start is respected; implement; verify.
+- [x] (b) Write failing storage and progress tests: archiving stores the date, history stops there, restoring creates a break for the archived days; update the baseline schema test; implement; verify.
+- [x] (c) Write a failing test: a yearly goal shows expected progress and variance; implement; verify.
+- [x] (d) Write a failing test or measurement showing progress calculation runs off the calling isolate; implement; verify.
+- [x] Refactor; `dart format .`, `flutter analyze`.
 
 ## Task 27: Final validation
 
 **What to build:** Full verification against the spec.
 **Files likely affected:** `docs/spec/features/FEATURE 9 - goals and targets/tasks.md`
 **Acceptance criteria:** All AC-GOL criteria verified; gates pass; documentation synchronized.
-**Dependencies:** Tasks 1–26
+**Dependencies:** Tasks 1–26 and 28
 
-- [ ] `dart format .`, `flutter analyze`, `flutter test` pass.
-- [ ] Walk AC-GOL-001 to AC-GOL-026 and note the test covering each.
-- [ ] Android emulator check: Progress, goal editor, goal details, Today card, focus with advice, focus started from a goal's task (no occurrence), no timer controls, log editor (default and enlarged text, both languages, dark theme). Save screenshots in `.scratches/`.
-- [ ] Confirm Tasks 5 and 14 documentation edits are complete.
+- [x] `dart format .`, `flutter analyze`, `flutter test` pass.
+- [x] Walk AC-GOL-001 to AC-GOL-026 and note the test covering each.
+- [x] Android emulator check: Progress, goal editor, goal details, Today card, focus with advice, focus started from a goal's task (no occurrence), no timer controls, log editor (default and enlarged text, both languages, dark theme). Save screenshots in `.scratches/`.
+  - Screenshots in `.scratches/task27/`. Not verified on the device: light theme at 2x, yearly/fixed goals, pause/break/archive/restore, goal deletion, stale-edit conflict, a real 25-minute focus run, wide layouts, TalkBack, keyboard, AC-GOL-002 (covered by tests only).
+- [x] Confirm Tasks 5 and 14 documentation edits are complete.
 
 ---
 

@@ -49,10 +49,12 @@ All calculations are pure domain functions, like `tracking_metrics.dart`.
 - Delete `Migration0002SeedCalendarExamples`, `CalendarSeeder`, the
   `calendarSeeder` parameter of `migrateDatabase`, and the
   `DatabaseMigration.seeder` hook.
-- `migrateDatabase` keeps its history table and checks unchanged. A database
-  at `user_version` 9 (or any pre-baseline history) fails the existing checks
-  (`Unsupported database version` / history mismatch) and surfaces as
-  unavailable storage (REQ-GOL-003). No reset code.
+- `migrateDatabase` keeps its history table and checks, except that the
+  version-1 adoption branch is removed: any database with `user_version` above
+  0 and no migration history fails. A database at `user_version` 9 (or any
+  pre-baseline history) fails (`Unsupported database version` / history
+  missing or mismatched) and surfaces as unavailable storage (REQ-GOL-003). No
+  reset code.
 - **Rollback:** none needed before release; the only path from a
   pre-baseline database is manual removal (G28).
 
@@ -84,7 +86,10 @@ itself is created lazily with that id) and `running_since_ms INTEGER` (start
 of the currently running focus interval, `NULL` when paused or in a break).
 A task-only session is removed when its task is finished (REQ-GOL-049).
 
-### Goal storage (migration `0002_create_goals`)
+### Goal storage (part of the baseline)
+
+The goal tables below are created by `Migration0001Baseline`; there is no
+second migration and the database version stays 1 (revised 2026-12-05).
 
 ```sql
 CREATE TABLE goals (
@@ -92,11 +97,12 @@ CREATE TABLE goals (
   title TEXT NOT NULL,            -- 1..200 after trim
   description TEXT,               -- ≤ 10,000
   measure TEXT NOT NULL CHECK (measure IN ('time','sessions','activeDays','occurrences','metric')),
-  unit TEXT,                      -- required iff measure = 'metric'; ≤ 32
+  unit TEXT,                      -- non-null iff measure = 'metric'; may be ''; ≤ 32
   cadence TEXT NOT NULL CHECK (cadence IN ('week','month','quarter','year','fixed')),
   start_date TEXT NOT NULL,
   end_date TEXT,                  -- only for 'fixed'; > start_date
   state TEXT NOT NULL CHECK (state IN ('active','paused','archived')),
+  archived_on TEXT,               -- local date; set when archived, cleared on restore
   revision INTEGER NOT NULL DEFAULT 0,
   created_at_utc TEXT NOT NULL
 );
@@ -125,8 +131,8 @@ CREATE TABLE goal_breaks (
 ```
 
 Time targets are stored in seconds. A partial unique index allows at most one
-open pause per goal. Additive; rollback before release is deleting the
-database.
+open pause per goal. A development database created from the baseline before
+the goal tables were added is removed manually.
 
 ### Domain (`lib/domain/`)
 
@@ -146,7 +152,10 @@ Models:
   stopped (if focus was running).
 - `Goal` — id, title, description, `GoalMeasure` (enum + optional unit),
   `GoalCadence`, start/end, state, revision, `List<GoalTaskLink>`,
-  `List<GoalTarget>`, `List<GoalBreak>`. Validates REQ-GOL-016–025.
+  `List<GoalTarget>`, `List<GoalBreak>`. Validates REQ-GOL-016–025. The model
+  accepts an empty link list (a stored goal that lost its tasks);
+  `GoalRepository.saveGoal` rejects it with `tasks: required` (revised
+  2026-12-05).
 - `GoalPeriodResult` (period, target?, actual, remaining, percent?, result
   enum `inProgress|met|exceeded|notMet|onBreak`), `GoalProgress` (current
   result, history, consistency, expected?, variance?, pacePerDay?,
@@ -202,7 +211,8 @@ Pure use-case functions (`lib/domain/use_cases/`):
 ### Use cases
 
 - `RecordFocusTime(focusRepository, trackingRepository, clock)` — called by
-  `FocusViewModel` on pause, finish, skip, end, leave, and app resume. Takes
+  `FocusViewModel` on pause, finish, skip, restart, phase change, end, leave,
+  and app resume (`restart` and `select` also return the stopped segment). Takes
   the stopped segment from `FocusSession`, calls `appendFocusSegment` (skip if
   the task has no Duration field), then saves the session with
   `runningSince = null`. If the session write fails after the segment is
@@ -270,7 +280,7 @@ Red-Green-Refactor for every item.
   and the two new indexes); applying twice is a no-op; a version-9 file reports
   unsupported and is byte-identical afterwards; segments cascade with logs;
   `appendFocusSegment` idempotency; `focus_session` with a null occurrence;
-  no `task_tracking_timer` table; goal migration constraints; conflicts.
+  no `task_tracking_timer` table; goal table constraints; conflicts.
 - **Existing tests:** migration-upgrade tests (`numbered_migrations_test`,
   `people_migration_test`, `profile_migration_test`, `task_migration_test`,
   `calendar_seeder_test`, seeded-example assertions elsewhere) are rewritten
