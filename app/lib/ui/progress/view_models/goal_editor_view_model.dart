@@ -1,0 +1,689 @@
+import 'package:flutter/foundation.dart';
+
+import 'package:app/data/repositories/goal_repository.dart';
+import 'package:app/data/repositories/tracking_repository.dart';
+import 'package:app/domain/models/goal.dart';
+import 'package:app/domain/use_cases/allocate_log_time.dart';
+import 'package:app/domain/use_cases/goal_task_compatibility.dart';
+import 'package:app/domain/use_cases/tracking_metrics.dart';
+import 'package:app/domain/value_objects/goal_id.dart';
+import 'package:app/domain/value_objects/goal_period.dart';
+import 'package:app/domain/value_objects/local_date.dart';
+import 'package:app/domain/value_objects/task_id.dart';
+
+/// What the user has entered. Numbers stay text until saved.
+@immutable
+class GoalDraft {
+  const GoalDraft({
+    this.title = '',
+    this.description = '',
+    this.measure = GoalMeasureKind.time,
+    this.unit,
+    this.cadence = GoalCadence.week,
+    required this.startDate,
+    this.endDate,
+    this.hours = '',
+    this.minutes = '',
+    this.amount = '',
+    this.links = const {},
+    this.breaks = const [],
+  });
+
+  final String title, description;
+  final GoalMeasureKind measure;
+
+  /// Unit of a numeric goal; empty for metrics without one, `null` until
+  /// chosen.
+  final String? unit;
+  final GoalCadence cadence;
+  final LocalDate startDate;
+
+  /// Only used by fixed goals.
+  final LocalDate? endDate;
+
+  /// The target of a time goal.
+  final String hours, minutes;
+
+  /// The target of any other goal.
+  final String amount;
+
+  /// The chosen metric, if the goal is numeric, by linked task.
+  final Map<TaskId, String?> links;
+
+  /// Breaks the user manages; pauses follow the goal's state and are kept as
+  /// stored.
+  final List<GoalBreak> breaks;
+
+  GoalDraft copyWith({
+    String? title,
+    String? description,
+    GoalMeasureKind? measure,
+    String? Function()? unit,
+    GoalCadence? cadence,
+    LocalDate? startDate,
+    LocalDate? Function()? endDate,
+    String? hours,
+    String? minutes,
+    String? amount,
+    Map<TaskId, String?>? links,
+    List<GoalBreak>? breaks,
+  }) => GoalDraft(
+    title: title ?? this.title,
+    description: description ?? this.description,
+    measure: measure ?? this.measure,
+    unit: unit == null ? this.unit : unit(),
+    cadence: cadence ?? this.cadence,
+    startDate: startDate ?? this.startDate,
+    endDate: endDate == null ? this.endDate : endDate(),
+    hours: hours ?? this.hours,
+    minutes: minutes ?? this.minutes,
+    amount: amount ?? this.amount,
+    links: links == null ? this.links : Map.unmodifiable(links),
+    breaks: breaks == null ? this.breaks : List.unmodifiable(breaks),
+  );
+}
+
+/// A task as the picker offers it.
+class GoalTaskOption {
+  const GoalTaskOption({
+    required this.id,
+    required this.title,
+    required this.selected,
+    required this.retained,
+    required this.needsUnit,
+    required this.refusal,
+    required this.metrics,
+    required this.otherUnits,
+    required this.metricId,
+  });
+  final TaskId id;
+  final String title;
+  final bool selected;
+
+  /// The stored goal already links this task, so it may stay linked even if it
+  /// can no longer provide the measure; its past activity still counts.
+  final bool retained;
+
+  /// A numeric goal needs its unit before tasks can be chosen.
+  final bool needsUnit;
+
+  /// Why the task cannot provide the measure.
+  final GoalTaskRefusal? refusal;
+
+  /// The metrics of the task in the goal's unit.
+  final List<TrackingMetric> metrics;
+
+  /// The units of its metrics, when none is the goal's.
+  final List<String> otherUnits;
+  final String? metricId;
+
+  bool get enabled => retained || !needsUnit && refusal == null;
+
+  /// The chosen metric is one the task no longer records.
+  bool get metricRetired =>
+      metricId != null && !metrics.any((m) => m.id == metricId);
+}
+
+/// Creates a goal, or edits the goal [goalId].
+///
+/// The picker and [save] only accept tasks that can provide the measure
+/// (REQ-GOL-018, REQ-GOL-019), because storage does not check it. The state is
+/// never changed here, so pauses stay as stored.
+class GoalEditorViewModel extends ChangeNotifier {
+  GoalEditorViewModel(
+    this.goals,
+    this.tracking, {
+    GoalId? goalId,
+    required this.newId,
+    required this.clock,
+    this.startOfDay = deviceStartOfDay,
+  }) : _stored = goalId != null {
+    _id = goalId ?? GoalId(newId());
+    _draft = GoalDraft(startDate: today);
+  }
+
+  final GoalRepository goals;
+  final TrackingRepository tracking;
+  final String Function() newId;
+  final DateTime Function() clock;
+  final StartOfDay startOfDay;
+
+  late final GoalId _id;
+  bool _stored;
+  Goal? _original;
+  late GoalDraft _draft;
+
+  /// The target entries as loaded, to tell whether the target was changed.
+  (String, String, String) _loadedTarget = ('', '', '');
+  List<TrackedTask> _tasks = const [];
+  Map<TaskId, List<TrackingMetric>> _metrics = const {};
+  bool _loading = true, _saving = false, _dirty = false, _showErrors = false;
+  bool _disposed = false;
+  int _filled = 0;
+  String? _loadFailure, _failure;
+
+  LocalDate get today => localDateOf(clock(), startOfDay);
+  GoalDraft get draft => _draft;
+
+  /// Changes when the stored goal replaces the draft, so that entry fields can
+  /// start over.
+  int get filled => _filled;
+
+  /// The stored goal being edited; `null` while creating.
+  Goal? get original => _original;
+  bool get creating => !_stored;
+  bool get loading => _loading;
+  bool get saving => _saving;
+  bool get dirty => _dirty;
+  bool get showErrors => _showErrors;
+  String? get loadFailure => _loadFailure;
+
+  /// Why the latest save failed: `conflict`, `notFound`, `archived`,
+  /// `validation`, or `storageUnavailable`.
+  String? get failure => _failure;
+
+  /// Archived goals are read-only (REQ-GOL-025).
+  bool get canEdit =>
+      !_loading &&
+      _loadFailure == null &&
+      _original?.state != GoalState.archived;
+
+  bool get hasTasks => _tasks.isNotEmpty;
+
+  /// The units a numeric goal can be measured in.
+  List<String> get units => {
+    ?_draft.unit,
+    for (final metrics in _metrics.values)
+      for (final metric in metrics) metric.unit,
+  }.toList()..sort();
+
+  List<GoalTaskOption> get options => [for (final t in _tasks) _option(t)];
+
+  Future<void> load() => _read(keepDraft: false);
+
+  /// Fetches what is stored now, after a [failure]. A stored goal replaces the
+  /// draft; a goal not stored yet keeps it, without tasks that are gone.
+  Future<void> reload() {
+    // A conflict on creation means an earlier attempt did store the goal.
+    if (_failure == 'conflict') _stored = true;
+    return _read(keepDraft: !_stored);
+  }
+
+  Future<void> _read({required bool keepDraft}) async {
+    _loading = true;
+    _loadFailure = null;
+    _notify();
+    try {
+      await _readTasks();
+      if (_stored) {
+        _fill(await goals.loadGoal(_id));
+      } else if (keepDraft) {
+        _draft = _draft.copyWith(
+          links: {
+            for (final entry in _draft.links.entries)
+              if (_tasks.any((t) => t.id == entry.key.value))
+                entry.key: entry.value,
+          },
+        );
+      }
+      if (!keepDraft) {
+        _dirty = false;
+        _showErrors = false;
+      }
+      _failure = null;
+    } on GoalFailure catch (e) {
+      _loadFailure = e.code;
+    } catch (_) {
+      // Reported without details, which could hold what the user recorded.
+      _loadFailure = 'storageUnavailable';
+    }
+    _loading = false;
+    _notify();
+  }
+
+  Future<void> _readTasks() async {
+    final tasks = await tracking.loadTasks();
+    // Some metrics, such as exercise repetitions, only show in the history.
+    final logs = await tracking.loadLogs({
+      for (final t in tasks) t.id,
+    }, startOfDay: startOfDay);
+    _tasks = tasks;
+    _metrics = {
+      for (final task in tasks)
+        TaskId(task.id): goalMetricChoices(task.setup, [
+          for (final log in logs)
+            if (log.taskId == task.id) log,
+        ]),
+    };
+  }
+
+  void _fill(Goal goal) {
+    _original = goal;
+    _filled++;
+    final current = _currentTarget(goal);
+    final time = goal.measure.kind == GoalMeasureKind.time;
+    final hours = current == null ? 0 : current ~/ 3600;
+    _draft = GoalDraft(
+      title: goal.title.value,
+      description: goal.description ?? '',
+      measure: goal.measure.kind,
+      unit: goal.measure.unit,
+      cadence: goal.cadence,
+      startDate: goal.startDate,
+      endDate: goal.endDate,
+      hours: time && current != null ? '$hours' : '',
+      minutes: time && current != null
+          ? _plain((current - hours * 3600) / 60)
+          : '',
+      amount: !time && current != null ? _plain(current) : '',
+      links: Map.unmodifiable({
+        for (final link in goal.tasks) link.taskId: link.metricId,
+      }),
+      breaks: List.unmodifiable(
+        goal.breaks.where((b) => b.kind == GoalBreakKind.manual),
+      ),
+    );
+    _loadedTarget = (_draft.hours, _draft.minutes, _draft.amount);
+  }
+
+  /// The target applying today, or the first one before the goal starts.
+  double? _currentTarget(Goal goal) {
+    if (goal.targets.isEmpty) return null;
+    final from = _periodStart(
+      goal.cadence,
+      goal.startDate,
+      today.compareTo(goal.startDate) < 0 ? goal.startDate : today,
+    );
+    return (goal.targets
+                .where((t) => t.effectiveFrom.compareTo(from) <= 0)
+                .lastOrNull ??
+            goal.targets.first)
+        .target;
+  }
+
+  void setTitle(String value) => _change(_draft.copyWith(title: value));
+  void setDescription(String value) =>
+      _change(_draft.copyWith(description: value));
+
+  /// Only a new goal can choose what it measures: stored targets and results
+  /// are in its measure.
+  void setMeasure(GoalMeasureKind measure) {
+    if (_stored || measure == _draft.measure) return;
+    final next = _draft.copyWith(
+      measure: measure,
+      unit: () => null,
+      hours: '',
+      minutes: '',
+      amount: '',
+    );
+    _change(next.copyWith(links: _compatible(next)));
+  }
+
+  void setUnit(String unit) {
+    if (_stored || unit == _draft.unit) return;
+    final next = _draft.copyWith(unit: () => unit);
+    _change(next.copyWith(links: _compatible(next)));
+  }
+
+  void setCadence(GoalCadence cadence) =>
+      _change(_draft.copyWith(cadence: cadence));
+  void setStartDate(LocalDate date) =>
+      _change(_draft.copyWith(startDate: date));
+  void setEndDate(LocalDate? date) =>
+      _change(_draft.copyWith(endDate: () => date));
+  void setHours(String value) => _change(_draft.copyWith(hours: value));
+  void setMinutes(String value) => _change(_draft.copyWith(minutes: value));
+  void setAmount(String value) => _change(_draft.copyWith(amount: value));
+
+  void toggleTask(TaskId id, bool selected) {
+    final option = options.where((o) => o.id == id).firstOrNull;
+    if (option == null || selected && !option.enabled) return;
+    final links = {..._draft.links};
+    if (!selected) {
+      links.remove(id);
+    } else if (!links.containsKey(id)) {
+      links[id] = _draft.measure != GoalMeasureKind.metric
+          ? null
+          : _storedMetric(id) ?? option.metrics.first.id;
+    }
+    _change(_draft.copyWith(links: links));
+  }
+
+  void chooseMetric(TaskId id, String metricId) {
+    final option = options.where((o) => o.id == id).firstOrNull;
+    if (option == null ||
+        !option.selected ||
+        metricId != _storedMetric(id) &&
+            !option.metrics.any((m) => m.id == metricId)) {
+      return;
+    }
+    _change(_draft.copyWith(links: {..._draft.links, id: metricId}));
+  }
+
+  /// Adds a break of today, to be adjusted.
+  void addBreak() => _change(
+    _draft.copyWith(
+      breaks: [
+        ..._draft.breaks,
+        GoalBreak(
+          id: newId(),
+          kind: GoalBreakKind.manual,
+          from: today,
+          until: today,
+        ),
+      ],
+    ),
+  );
+
+  /// Moving the start past the end takes the end with it.
+  void editBreak(String id, {LocalDate? from, LocalDate? until}) => _change(
+    _draft.copyWith(
+      breaks: [
+        for (final b in _draft.breaks)
+          if (b.id != id)
+            b
+          else
+            GoalBreak(
+              id: id,
+              kind: b.kind,
+              from: from ?? b.from,
+              until:
+                  until ??
+                  (from != null && from.compareTo(b.until!) > 0
+                      ? from
+                      : b.until),
+            ),
+      ],
+    ),
+  );
+
+  void removeBreak(String id) => _change(
+    _draft.copyWith(
+      breaks: [
+        for (final b in _draft.breaks)
+          if (b.id != id) b,
+      ],
+    ),
+  );
+
+  /// Why the draft cannot be saved, as a code per field: `title`,
+  /// `description`, `unit`, `endDate`, `tasks`, `target`, and `breaks.<id>`.
+  Map<String, String> get errors => _build().errors;
+
+  /// Stores the draft. Returns whether it was stored; otherwise the draft is
+  /// kept and [errors] or [failure] say why.
+  Future<bool> save() async {
+    if (_saving || !canEdit) return false;
+    _saving = true;
+    _failure = null;
+    _notify();
+    var saved = false;
+    try {
+      // Task types may have changed since the picker was filled.
+      await _readTasks();
+      final goal = _build().goal;
+      _showErrors = goal == null;
+      if (goal != null) {
+        await goals.saveGoal(goal, expected: _original?.revision);
+        saved = true;
+        _dirty = false;
+      }
+    } on GoalFailure catch (e) {
+      _failure = e.fields['state'] == 'archived'
+          ? 'archived'
+          : e.fields.values.contains('notFound')
+          ? 'taskNotFound'
+          : e.code;
+    } catch (_) {
+      _failure = 'storageUnavailable';
+    }
+    _saving = false;
+    _notify();
+    return saved;
+  }
+
+  /// The goal the draft describes, or why there is none.
+  ({Goal? goal, Map<String, String> errors}) _build() {
+    final draft = _draft;
+    final original = _original;
+    final errors = <String, String>{};
+
+    final changed =
+        original == null ||
+        (draft.hours, draft.minutes, draft.amount) != _loadedTarget;
+    double? target;
+    if (changed) {
+      final (value, error) = _enteredTarget();
+      target = value;
+      if (error != null) errors['target'] = error;
+    }
+    final endDate = draft.cadence == GoalCadence.fixed ? draft.endDate : null;
+    // The only period of an ended fixed goal is closed, and a revision must not
+    // change closed results (REQ-GOL-023).
+    if (original != null &&
+        changed &&
+        endDate != null &&
+        endDate.compareTo(today) < 0) {
+      errors['target'] = 'closed';
+    }
+
+    if (draft.links.isEmpty) {
+      errors['tasks'] = 'required';
+    } else {
+      for (final MapEntry(key: id, value: metricId) in draft.links.entries) {
+        final task = _tasks.where((t) => t.id == id.value).firstOrNull;
+        if (task == null) {
+          errors['tasks'] = 'notFound';
+        } else if (!_accepts(draft, task, metricId)) {
+          errors['tasks'] = 'incompatible';
+        }
+      }
+    }
+
+    // A placeholder stands in for a missing target, so that the goal still
+    // reports every other field.
+    final targets = original == null
+        ? [GoalTarget(draft.startDate, target ?? 1)]
+        : _retargeted(original.targets, draft.cadence, draft.startDate);
+    final breaks = [
+      ...?original?.breaks.where((b) => b.kind != GoalBreakKind.manual),
+      ...draft.breaks,
+    ];
+    Goal? goal;
+    try {
+      goal = Goal(
+        id: _id,
+        title: draft.title,
+        description: draft.description.trim().isEmpty
+            ? null
+            : draft.description,
+        measure: GoalMeasure(
+          draft.measure,
+          unit: draft.measure == GoalMeasureKind.metric ? draft.unit : null,
+        ),
+        cadence: draft.cadence,
+        startDate: draft.startDate,
+        endDate: endDate,
+        state: original?.state ?? GoalState.active,
+        revision: original?.revision ?? 0,
+        tasks: [
+          for (final entry in draft.links.entries)
+            GoalTaskLink(entry.key, metricId: entry.value),
+        ],
+        targets: targets,
+        breaks: breaks,
+      );
+      if (original != null && changed && target != null) {
+        goal = goal.reviseTarget(target, today);
+      } else if (original == null && target != null) {
+        // Validates the entered value itself.
+        goal = goal.copyWith(targets: [GoalTarget(draft.startDate, target)]);
+      }
+    } on GoalValidationException catch (e) {
+      goal = null;
+      for (final MapEntry(key: field, value: code) in e.fields.entries) {
+        final parts = field.split('.');
+        switch (parts.first) {
+          case 'targets':
+            errors.putIfAbsent('target', () => code);
+          case 'breaks' when parts.length > 1:
+            errors['breaks.${breaks[int.parse(parts[1])].id}'] = code;
+          case 'tasks':
+            errors.putIfAbsent('tasks', () => code);
+          default:
+            errors[field] = code;
+        }
+      }
+    }
+    return (goal: errors.isEmpty ? goal : null, errors: errors);
+  }
+
+  /// The entered target, in seconds for time goals, or why it is not one.
+  (double?, String?) _enteredTarget() {
+    final double? value;
+    if (_draft.measure == GoalMeasureKind.time) {
+      final hours = _draft.hours.trim(), minutes = _draft.minutes.trim();
+      if (hours.isEmpty && minutes.isEmpty) return (null, 'required');
+      final h = hours.isEmpty ? 0 : int.tryParse(hours);
+      final m = minutes.isEmpty ? 0 : int.tryParse(minutes);
+      value = h == null || m == null || h < 0 || m < 0
+          ? null
+          : h * 3600.0 + m * 60.0;
+    } else {
+      final amount = _draft.amount.trim();
+      if (amount.isEmpty) return (null, 'required');
+      value = double.tryParse(amount.replaceAll(',', '.'));
+    }
+    if (value == null || !value.isFinite || value <= 0) {
+      return (null, 'invalid');
+    }
+    final counts =
+        _draft.measure != GoalMeasureKind.time &&
+        _draft.measure != GoalMeasureKind.metric;
+    if (counts && value != value.roundToDouble()) return (null, 'notWhole');
+    return (value, null);
+  }
+
+  GoalTaskOption _option(TrackedTask task) {
+    final id = TaskId(task.id);
+    final all = _metrics[id] ?? const <TrackingMetric>[];
+    final metric = _draft.measure == GoalMeasureKind.metric;
+    final needsUnit = metric && _draft.unit == null;
+    final matching = metric
+        ? [
+            for (final m in all)
+              if (m.unit == _draft.unit) m,
+          ]
+        : const <TrackingMetric>[];
+    final refusal = needsUnit && all.isNotEmpty
+        ? null
+        : goalTaskRefusal(_draft.measure, _draft.unit, task.setup, all);
+    return GoalTaskOption(
+      id: id,
+      title: task.title,
+      selected: _draft.links.containsKey(id),
+      retained: _original?.tasks.any((t) => t.taskId == id) ?? false,
+      needsUnit: needsUnit,
+      refusal: refusal,
+      metrics: matching,
+      otherUnits: refusal == GoalTaskRefusal.unitMismatch
+          ? ({for (final m in all) m.unit}.toList()..sort())
+          : const [],
+      metricId: _draft.links[id],
+    );
+  }
+
+  /// Whether [task] may be linked with [metricId].
+  bool _accepts(GoalDraft draft, TrackedTask task, String? metricId) {
+    final id = TaskId(task.id);
+    if (_original?.tasks.any((t) => t.taskId == id && t.metricId == metricId) ??
+        false) {
+      return true;
+    }
+    final metrics = _metrics[id] ?? const <TrackingMetric>[];
+    if (goalTaskRefusal(draft.measure, draft.unit, task.setup, metrics) !=
+        null) {
+      return false;
+    }
+    return draft.measure != GoalMeasureKind.metric ||
+        metrics.any((m) => m.id == metricId && m.unit == draft.unit);
+  }
+
+  String? _storedMetric(TaskId id) =>
+      _original?.tasks.where((t) => t.taskId == id).firstOrNull?.metricId;
+
+  /// The links of [draft] that can provide its measure, each with a metric in
+  /// its unit.
+  Map<TaskId, String?> _compatible(GoalDraft draft) {
+    final links = <TaskId, String?>{};
+    for (final task in _tasks) {
+      final id = TaskId(task.id);
+      if (!draft.links.containsKey(id)) continue;
+      final metric = draft.measure != GoalMeasureKind.metric
+          ? null
+          : _metrics[id]?.where((m) => m.unit == draft.unit).firstOrNull?.id;
+      if (_accepts(draft, task, metric)) links[id] = metric;
+    }
+    return links;
+  }
+
+  void _change(GoalDraft next) {
+    if (_saving || !canEdit) return;
+    _draft = next;
+    _dirty = true;
+    // A conflict or a lost goal lasts until reloaded.
+    if (_failure == 'storageUnavailable' || _failure == 'validation') {
+      _failure = null;
+    }
+    _notify();
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}
+
+/// A fixed goal is a single period beginning on its start date.
+LocalDate _periodStart(
+  GoalCadence cadence,
+  LocalDate startDate,
+  LocalDate date,
+) => cadence == GoalCadence.fixed
+    ? startDate
+    : GoalPeriod.containing(cadence, date).range.start;
+
+/// Stored revisions fitted to a possibly different cadence and start date. Of
+/// revisions now falling in one period the latest remains, and the earliest
+/// reaches back to the first period, which needs a target (REQ-GOL-021).
+List<GoalTarget> _retargeted(
+  List<GoalTarget> targets,
+  GoalCadence cadence,
+  LocalDate startDate,
+) {
+  final byPeriod = <LocalDate, double>{
+    for (final t in targets)
+      _periodStart(cadence, startDate, t.effectiveFrom): t.target,
+  };
+  final first = _periodStart(cadence, startDate, startDate);
+  if (byPeriod.isNotEmpty) {
+    final earliest = byPeriod.keys.reduce(
+      (a, b) => a.compareTo(b) <= 0 ? a : b,
+    );
+    if (earliest.compareTo(first) > 0) {
+      byPeriod[first] = byPeriod.remove(earliest)!;
+    }
+  }
+  return [
+    for (final entry in byPeriod.entries) GoalTarget(entry.key, entry.value),
+  ];
+}
+
+/// A number as it can be typed back.
+String _plain(double value) =>
+    value == value.roundToDouble() ? '${value.round()}' : '$value';

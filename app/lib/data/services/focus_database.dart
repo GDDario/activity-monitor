@@ -25,25 +25,19 @@ Map<String, Object?> _worker(Map<String, Object?> r) {
     if (r['operation'] == 'clear') {
       db.execute('DELETE FROM focus_session');
     } else {
-      // REQ-FOC-004: checked in the same transaction as the write.
-      if (r['endsAt'] != null &&
-          db
-              .select(
-                r"SELECT 1 FROM task_tracking_timer WHERE COALESCE(json_extract(payload,'$.cleared'),0)=0 AND json_extract(payload,'$.stoppedSeconds') IS NULL",
-              )
-              .isNotEmpty) {
-        db.execute('ROLLBACK');
-        return {'failure': 'timerRunning'};
-      }
+      // One row holds the session.
       db.execute(
-        'INSERT OR REPLACE INTO focus_session(singleton,task_id,occurrence_id,phase,interval_number,remaining_ms,ends_at_ms) VALUES (1,?,?,?,?,?,?)',
+        'INSERT OR REPLACE INTO focus_session(singleton,task_id,occurrence_id,log_id,phase,interval_number,remaining_ms,ends_at_ms,running_since_ms) '
+        'VALUES (1,?,?,?,?,?,?,?,?)',
         [
           r['taskId'],
           r['occurrenceId'],
+          r['logId'],
           r['phase'],
           r['interval'],
           r['remaining'],
           r['endsAt'],
+          r['runningSince'],
         ],
       );
     }

@@ -34,7 +34,6 @@ class TrackingViewModel extends ChangeNotifier {
           );
   }
 
-  double timerSeconds() => detail?.timer?.elapsed(clock()) ?? 0;
   Future<bool> run(Future<void> Function() work) async {
     if (busy || _disposed) return false;
     busy = true;
@@ -93,16 +92,11 @@ class TrackingViewModel extends ChangeNotifier {
     await repository.saveType(type, expected: expected);
   }
 
-  Future<void> saveLog(
-    ActivityLog log, {
-    int? expected,
-    int? timerRevision,
-  }) async {
+  Future<void> saveLog(ActivityLog log, {int? expected}) async {
     await repository.saveLog(
       log,
       taskRevision: detail!.revision,
       expected: expected,
-      timerRevision: timerRevision,
       now: clock(),
     );
   }
@@ -124,42 +118,6 @@ class TrackingViewModel extends ChangeNotifier {
         LocalDate(n.year, n.month, n.day).toString(),
       );
       detail = await repository.loadDetail(d.id);
-    });
-  }
-
-  Future<void> startTimer(String fieldId) async {
-    await run(() async {
-      await repository.saveTimer(
-        TrackingTimer(
-          taskId: detail!.id,
-          fieldId: fieldId,
-          startedAt: clock().toUtc(),
-        ),
-      );
-      detail = await repository.loadDetail(detail!.id);
-    });
-  }
-
-  Future<void> stopTimer() async {
-    await run(() async {
-      final t = detail!.timer!;
-      await repository.saveTimer(
-        TrackingTimer(
-          taskId: t.taskId,
-          fieldId: t.fieldId,
-          startedAt: t.startedAt,
-          stoppedSeconds: t.elapsed(clock()),
-        ),
-        expected: t.revision,
-      );
-      detail = await repository.loadDetail(detail!.id);
-    });
-  }
-
-  Future<void> discardTimer() async {
-    await run(() async {
-      await repository.clearTimer(detail!.timer!.revision);
-      detail = await repository.loadDetail(detail!.id);
     });
   }
 

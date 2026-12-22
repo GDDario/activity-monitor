@@ -262,46 +262,4 @@ void main() {
       {'km', 'm'},
     );
   });
-  test(
-    'durable singleton timer restores elapsed time and detects stale updates',
-    () async {
-      final study = (await tracking.loadTypes()).firstWhere(
-        (t) => t.icon == 'study',
-      );
-      final draft = TaskDraft.newTask(date: today, newId: newId).copyWith(
-        title: 'Study',
-        tracking: TrackingSetup(type: study),
-      );
-      await SaveTask(tasks, newId: newId, clock: () => now).execute(draft);
-      await tracking.saveTimer(
-        TrackingTimer(
-          taskId: draft.taskId.value,
-          fieldId: 'duration',
-          startedAt: now,
-        ),
-      );
-      final timer = (await TrackingRepository(
-        TrackingDatabase(path),
-      ).loadDetail(draft.taskId.value)).timer!;
-      expect(timer.elapsed(now.add(const Duration(minutes: 5))), 300);
-      await expectLater(
-        tracking.saveTimer(timer),
-        throwsA(isA<TrackingFailure>()),
-      );
-      await tracking.clearTimer(timer.revision);
-      expect((await tracking.loadDetail(draft.taskId.value)).timer, isNull);
-      await tracking.saveTimer(
-        TrackingTimer(
-          taskId: draft.taskId.value,
-          fieldId: 'duration',
-          startedAt: now,
-        ),
-      );
-      await expectLater(
-        tracking.clearTimer(timer.revision),
-        throwsA(isA<TrackingFailure>()),
-      );
-      expect((await tracking.loadDetail(draft.taskId.value)).timer, isNotNull);
-    },
-  );
 }

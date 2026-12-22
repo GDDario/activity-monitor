@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import 'package:app/domain/models/task.dart';
@@ -23,38 +21,23 @@ class TaskTrackingView extends StatefulWidget {
     this.completionAction,
     this.onFocus,
     this.aggregate,
+    this.goals,
   });
   final TrackingViewModel model;
   final VoidCallback? onEdit;
   final Widget? completionAction;
   final VoidCallback? onFocus;
   final TaskAggregate? aggregate;
+
+  /// What the task contributes to.
+  final Widget? goals;
   @override
   State<TaskTrackingView> createState() => _TaskTrackingViewState();
 }
 
 class _TaskTrackingViewState extends State<TaskTrackingView> {
   final Map<String, MetricSummary> summaries = {};
-  late final Timer ticker;
   TrackingViewModel get model => widget.model;
-  @override
-  void initState() {
-    super.initState();
-    ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted &&
-          model.detail?.timer?.stoppedSeconds == null &&
-          model.detail?.timer != null) {
-        setState(() {});
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    ticker.cancel();
-    super.dispose();
-  }
-
   Future<void> record([ActivityLog? log]) async {
     final editor = LogEditorModel(model, original: log);
     try {
@@ -75,7 +58,6 @@ class _TaskTrackingViewState extends State<TaskTrackingView> {
     builder: (context, _) {
       final l = TrackingStrings.of(context), d = model.detail;
       final progress = model.progress;
-      final timer = d?.timer;
       return TrackingSurface(
         title: d?.title ?? l.text('details'),
         kicker: d == null ? null : _kicker(context, l, d.setup.type),
@@ -118,7 +100,8 @@ class _TaskTrackingViewState extends State<TaskTrackingView> {
                 child: Text(l.text('reload')),
               ),
             ],
-            if (widget.onFocus != null) _focusCard(context),
+            if (widget.onFocus != null && d?.setup.finished != true)
+              _focusCard(context),
             ..._steps(context),
             if (d != null) ...[
               Row(
@@ -216,65 +199,12 @@ class _TaskTrackingViewState extends State<TaskTrackingView> {
                       ),
                   ],
                 ),
-              if (timer != null)
-                _section(
-                  context,
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        l.text('timer'),
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      Text(
-                        '${l.number(model.timerSeconds())} ${l.text('seconds')}',
-                        style: Theme.of(context).textTheme.headlineMedium,
-                      ),
-                      if (timer.taskId != d.id)
-                        Text(
-                          l.tr(
-                            'A timer belongs to another task. Stop or discard it before starting a new one.',
-                            'O cronômetro pertence a outra tarefa. Pare ou descarte antes de iniciar outro.',
-                          ),
-                        ),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          if (timer.stoppedSeconds == null)
-                            TextButton.icon(
-                              onPressed: model.stopTimer,
-                              icon: const Icon(Icons.stop),
-                              label: Text(l.text('stop')),
-                            ),
-                          TextButton(
-                            onPressed: model.discardTimer,
-                            child: Text(l.text('discardTimer')),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              if (timer == null)
-                Wrap(
-                  spacing: 12,
-                  children: [
-                    for (final f in d.setup.type.fields.where(
-                      (f) =>
-                          f.scope == FieldScope.log &&
-                          f.kind == FieldKind.duration,
-                    ))
-                      TextButton.icon(
-                        onPressed: () => model.startTimer(f.id),
-                        icon: const Icon(Icons.play_arrow_outlined),
-                        label: Text(
-                          '${l.text('start')} · ${l.field(f, builtin: d.setup.type.builtin)}',
-                        ),
-                      ),
-                  ],
-                ),
               for (final m in model.metrics)
                 _section(context, _metric(context, l, m)),
+              if (widget.goals case final goals?) ...[
+                const SizedBox(height: 20),
+                goals,
+              ],
               const SizedBox(height: 20),
               Text(
                 l.text('history'),

@@ -3,11 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:app/data/services/database/migrations.dart';
-import 'package:app/data/services/database/migrations/migration_0004_create_task_tables.dart';
 import 'package:app/data/services/task_database.dart';
 import 'package:app/data/services/task_row_mapper.dart';
-
-import '../helpers/task_migration_fixture.dart';
 
 void main() {
   test('isolated range load includes moved-in and excludes tombstones after reopen', () async {
@@ -17,14 +14,7 @@ void main() {
     addTearDown(() => directory.deleteSync(recursive: true));
     final path = '${directory.path}/tasks.sqlite';
     final db = sqlite3.open(path);
-    migrateDatabase(
-      db,
-      migrations: [
-        ...historicalTaskMigrations(),
-        const Migration0004CreateTaskTables(),
-      ],
-    );
-    db.execute('DELETE FROM tasks');
+    migrateDatabase(db);
     db.execute(
       "INSERT INTO tasks(id,title,priority,cadence,recurrence_enabled,start_date,streak_enabled,revision) VALUES ('task','  Preserved  ','low','daily',0,'2024-02-29',0,0)",
     );

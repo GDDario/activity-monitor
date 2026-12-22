@@ -3,7 +3,7 @@ import 'package:app/ui/profile/view_models/profile_view_model.dart';
 class ProfileRoutePolicy {
   String? _returnTo;
   String? redirect(ProfileSessionState session, String path) {
-    const destinations = {'/', '/people', '/calendar', '/profile'};
+    const destinations = {'/', '/people', '/calendar', '/progress', '/profile'};
     if (session.status != ProfileStatus.ready) {
       if (path != '/profile') {
         _returnTo ??= destinations.contains(path) ? path : '/';

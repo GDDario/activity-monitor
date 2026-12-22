@@ -5,11 +5,12 @@ import 'package:app/ui/profile/view_models/profile_view_model.dart';
 
 import 'fake_profile_repository.dart';
 
-List<Override> profileReadyOverrides() => [
+List<Override> profileReadyOverrides([LocalProfile? profile]) => [
   profileSessionProvider.overrideWith((ref) {
+    final saved = profile ?? exampleProfile();
     final model = ProfileSessionViewModel(
-      initial: exampleProfile(),
-      load: () async => ProfileResult.success(exampleProfile()),
+      initial: saved,
+      load: () async => ProfileResult.success(saved),
     );
     ref.onDispose(model.dispose);
     return model;

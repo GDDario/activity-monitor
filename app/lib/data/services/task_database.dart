@@ -65,6 +65,12 @@ Map<String, Object?> _taskDatabaseWorker(Map<String, Object?> request) {
         (request['taskIds'] as List).cast<String>(),
         request['through'] as String,
       ),
+      'completed' => readCompletedOccurrences(
+        db,
+        (request['taskIds'] as List).cast<String>(),
+        request['from'] as String,
+        request['through'] as String,
+      ),
       _ => throw const TaskStorageException(),
     };
     return {'rows': rows};

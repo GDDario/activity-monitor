@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:app/data/repositories/task_repository.dart';
 import 'package:app/domain/models/task.dart';
 import 'package:app/domain/models/task_result.dart';
+import 'package:app/domain/use_cases/measure_goal.dart';
 import 'package:app/domain/value_objects/task_id.dart';
 import 'package:app/domain/value_objects/occurrence_id.dart';
 import 'package:app/domain/value_objects/local_date.dart';
@@ -17,6 +18,7 @@ class FakeTaskRepository implements TaskRepository {
   int saves = 0;
   @override
   Stream<TaskChange> get changes => _changes.stream;
+  void announce(TaskChange change) => _changes.add(change);
   TaskError<T>? _failure<T>() {
     final failure = failNext;
     failNext = null;
@@ -41,6 +43,23 @@ class FakeTaskRepository implements TaskRepository {
     }
     if (o.isDeleted) return TaskError(TaskFailure(TaskFailureCode.deleted));
     return TaskSuccess(aggregate(o));
+  }
+
+  @override
+  Future<TaskResult<List<CompletedOccurrence>>> loadCompletedOccurrences(
+    Set<TaskId> taskIds,
+    LocalDateRange range,
+  ) async {
+    final failure = _failure<List<CompletedOccurrence>>();
+    if (failure != null) return failure;
+    return TaskSuccess([
+      for (final o in occurrences.values)
+        if (taskIds.contains(o.taskId) &&
+            o.completed &&
+            !o.isDeleted &&
+            range.contains(o.effectiveDate))
+          (taskId: o.taskId, effectiveDate: o.effectiveDate),
+    ]);
   }
 
   @override

@@ -17,8 +17,8 @@ class FocusBanner extends ConsumerWidget {
     return ListenableBuilder(
       listenable: model,
       builder: (context, _) {
-        final session = model.session, aggregate = model.aggregate;
-        if (session == null || aggregate == null) {
+        final session = model.session, title = model.title;
+        if (session == null || title == null) {
           return const SizedBox.shrink();
         }
         final l = FocusStrings.of(context), theme = Theme.of(context);
@@ -58,7 +58,7 @@ class FocusBanner extends ConsumerWidget {
                             ),
                           ),
                           Text(
-                            '${aggregate.task.title.value} · ${l.openSession}',
+                            '$title · ${l.openSession}',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: ink,
                             ),

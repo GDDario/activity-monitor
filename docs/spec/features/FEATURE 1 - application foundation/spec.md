@@ -48,8 +48,12 @@ screens.
 11. `REQ-NAV-006`: A menu button in the title area MUST toggle a standard
     navigation drawer opening from the left. The drawer MUST include every
     current primary destination: Today, People, Calendar, and Profile.
+    _(The destination list is superseded by [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md)
+    REQ-GOL-040.)_
 12. `REQ-NAV-007`: People and Profile MUST NOT appear in bottom navigation.
     Compact windows MUST retain Today and Calendar in bottom navigation.
+    _(The preceding compact bottom navigation sentence is superseded by
+    [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md) REQ-GOL-040.)_
 13. `REQ-NAV-008`: Selecting a drawer destination MUST close the drawer,
     display that destination, and visibly identify it as active in the drawer.
     Dismissing the drawer without selecting a destination MUST preserve the
@@ -77,7 +81,8 @@ Requested by the user from the design canvas "Activity Monitor Refresh".
 - **REQ-NAV-009:** The menu button, a small phrase over a serif title,
   notifications and avatar MUST share one row when width allows.
 - **REQ-NAV-010:** The drawer MUST show the saved identity, the four
-  destinations, then Task types and Finished tasks.
+  destinations, then Task types and Finished tasks. _(The count of four
+  destinations is superseded by [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md) REQ-GOL-040.)_
 
 ## Business rules
 
@@ -104,6 +109,12 @@ Requested by the user from the design canvas "Activity Monitor Refresh".
   is available to the title area, it shows a neutral avatar.
 
 ## Acceptance criteria
+
+_In the criteria below, the drawer's destination list ("containing Today,
+People, Calendar, and Profile") and the compact bottom navigation contents
+("only Today and Calendar appear" and "neither Today nor Calendar") are
+superseded by [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md)
+REQ-GOL-040._
 
 ```text
 Given the application starts with no requested location

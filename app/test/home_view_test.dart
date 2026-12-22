@@ -6,26 +6,58 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:app/app/dependencies/goal_dependencies.dart';
 import 'package:app/app/dependencies/task_dependencies.dart';
+import 'package:app/app/dependencies/tracking_dependencies.dart';
+import 'package:app/data/repositories/tracking_repository.dart';
 import 'package:app/domain/models/task.dart';
 import 'package:app/domain/models/task_result.dart';
+import 'package:app/domain/models/task_tracking.dart';
+import 'package:app/domain/use_cases/load_task_contributions.dart';
 import 'package:app/ui/core/theme/activity_theme.dart';
 import 'package:app/ui/dashboard/home_localizations.dart';
 import 'package:app/ui/dashboard/view_models/today_view_model.dart';
 import 'package:app/ui/dashboard/views/dashboard_view.dart';
 import 'package:app/ui/tasks/task_localizations.dart';
+import 'package:app/ui/tracking/view_models/tracking_view_model.dart';
 
+import 'helpers/fake_goal_sources.dart';
+import 'helpers/fake_tracking_repository.dart';
 import 'helpers/home_fixture.dart';
+import 'helpers/timer_controls.dart';
 
 Future<void> showHome(
   WidgetTester tester,
   TodayViewModel model, {
   Locale locale = const Locale('en', 'US'),
   double scale = 1,
+  TrackingRepository? tracking,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        // Task details also list the goals the task feeds.
+        if (tracking != null)
+          loadTaskContributionsProvider.overrideWith(
+            (ref) async => LoadTaskContributions(
+              FakeGoals(),
+              FakeLogs()
+                ..setups['Algebra'] = TrackingSetup(
+                  type: builtinTaskTypes().firstWhere((t) => t.icon == 'study'),
+                ),
+              FakeCompletions(),
+              clock: () => DateTime(2026, 11, 17, 10),
+              calculate: calculateInline,
+            ),
+          ),
+        if (tracking != null)
+          trackingFactoryProvider.overrideWithValue(
+            () async => TrackingViewModel(
+              tracking,
+              newId: () => 'new',
+              clock: () => DateTime(2026, 11, 17, 10),
+            ),
+          ),
         todayViewModelProvider.overrideWith((ref) {
           ref.onDispose(model.dispose);
           return model;
@@ -52,7 +84,45 @@ Future<void> showHome(
   await tester.pump();
 }
 
+class _StudyTracking extends FakeTrackingRepository {
+  @override
+  Future<TrackingDetail> loadDetail(String id) async => TrackingDetail(
+    id: id,
+    title: 'Algebra details',
+    revision: 0,
+    setup: TrackingSetup(
+      type: builtinTaskTypes().firstWhere((t) => t.icon == 'study'),
+    ),
+    logs: [],
+  );
+}
+
 void main() {
+  testWidgets('Today and the task details it opens offer no timer control', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final tracking = _StudyTracking();
+    addTearDown(tracking.dispose);
+    final model = TodayViewModel(
+      clock: () => DateTime(2026, 11, 17, 10),
+      load: (_) async => TaskSuccess([homeTask('Algebra', minute: 600)]),
+    );
+    await model.load();
+    await showHome(tester, model, tracking: tracking);
+    await tester.pumpAndSettle();
+    expectNoTimerControl();
+    await tester.tap(find.text('Algebra').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Algebra details'), findsOneWidget);
+    expect(find.text('This task does not feed a goal yet.'), findsOneWidget);
+    expectNoTimerControl();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
   testWidgets(
     'Home composes real rhythm and grouped agenda, filters to a companion',
     (tester) async {

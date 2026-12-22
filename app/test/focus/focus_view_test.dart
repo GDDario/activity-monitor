@@ -48,4 +48,78 @@ void main() {
       model.dispose();
     });
   }
+
+  for (final (locale, width, scale, advice) in [
+    (
+      const Locale('en', 'US'),
+      390.0,
+      1.0,
+      'Focus time on this task will not count toward goals: its task type has no Duration field.',
+    ),
+    (
+      const Locale('pt', 'BR'),
+      320.0,
+      2.0,
+      'O tempo de foco desta tarefa não contará para as metas: o tipo da tarefa não tem campo de duração.',
+    ),
+  ]) {
+    for (final records in [true, false]) {
+      testWidgets(
+        'advice for a task ${records ? 'with' : 'without'} Duration in $locale',
+        (tester) async {
+          tester.view.physicalSize = Size(width, 700);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          final harness = FocusHarness(
+            FakeFocusStore(),
+            () => DateTime.utc(2026, 12, 3, 12),
+          )..add(homeTask('walk'));
+          if (!records) harness.logs.withoutDuration.add('walk');
+          final model = harness.model();
+          addTearDown(model.dispose);
+          await model.begin(harness.task('walk'));
+          await tester.pumpWidget(
+            MaterialApp(
+              locale: locale,
+              supportedLocales: const [Locale('en', 'US'), Locale('pt', 'BR')],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              theme: ActivityTheme.light(),
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(scale)),
+                child: child!,
+              ),
+              home: FocusView(model: model, onRecord: () {}),
+            ),
+          );
+
+          expect(find.text(advice), records ? findsNothing : findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  }
+
+  testWidgets('Record progress asks to edit the session log', (tester) async {
+    var recorded = 0;
+    final harness = FocusHarness(
+      FakeFocusStore(),
+      () => DateTime.utc(2026, 12, 3, 12),
+    )..add(homeTask('walk'));
+    final model = harness.model();
+    addTearDown(model.dispose);
+    await model.begin(harness.task('walk'));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ActivityTheme.light(),
+        home: FocusView(model: model, onRecord: () => recorded++),
+      ),
+    );
+
+    await tester.ensureVisible(find.text('Record progress'));
+    await tester.tap(find.text('Record progress'));
+
+    expect(recorded, 1);
+    expect(model.session!.logId, 'log-1');
+  });
 }

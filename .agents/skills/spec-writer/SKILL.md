@@ -55,10 +55,10 @@ What this feature does, in one sentence, from the user's perspective.
 Who use this feature and what they're trying to accomplish. List each use case as: `As a [user type], I want to [action] so that [outcome].`
 
 **Requirements**
-What must be true for this feature to work. Numbered list with stable identifiers. Functional only — no implementation details. Use the next available feature prefix (for example `REQ-TRX-001`, `REQ-ACC-001`) and normative language: MUST / MUST NOT for mandatory requirements, SHOULD / SHOULD NOT for strong recommendations, MAY for optional behavior.
+What must be true for this feature to work. Numbered list with stable identifiers. Functional only — no implementation details. Use the next available feature prefix (for example `REQ-LOG-001`, `REQ-TSK-001`) and normative language: MUST / MUST NOT for mandatory requirements, SHOULD / SHOULD NOT for strong recommendations, MAY for optional behavior.
 
 **Business rules**
-Invariants owned by this feature. State each rule once, in the layer that owns it. Prefer explicit domain types (for example `Money`, `TransactionId`, `AccountId`, `DateRange`) over primitives when correctness or readability depends on it.
+Invariants owned by this feature. State each rule once, in the layer that owns it. Prefer explicit domain types (for example `LoggedDuration`, `TaskId`, `ProfileId`, `DateRange`) over primitives when correctness or readability depends on it.
 
 **Edge cases**
 What can go wrong or behave unexpectedly. For each: describe the situation and the expected behavior.
@@ -85,7 +85,7 @@ Mark every assumption with `[ASSUMPTION: ...]` inline. Examples:
 Reference the canonical project documentation (`docs/spec/project/constitution.md`, `docs/spec/project/architecture.md`, `docs/spec/project/conventions.md`, applicable files under `docs/adr/`); do not repeat the base stack or global conventions. Describe only feature-specific changes and constraints, following the default flow View → ViewModel → Use Case → Repository → Service with Unidirectional Data Flow. State explicitly when no Use Case is needed (single-source workflows MAY go ViewModel → Repository directly). If there are no architectural changes, state `No architectural changes.`
 
 **Data model changes**
-What needs to be created, modified, or deleted in the domain and data layers. Be specific about fields and types. Map to Domain Models and Value Objects (for example `Transaction`, `Account`, `Money`, `AccountId`), Repositories as Single Source of Truth, and Services for concrete data sources. Schema changes MUST go through versioned migrations with rollback and data-migration strategy; new entity identifiers MUST use UUIDv7 via an injected dependency. Do not duplicate validation across layers without a concrete reason.
+What needs to be created, modified, or deleted in the domain and data layers. Be specific about fields and types. Map to Domain Models and Value Objects (for example `Task`, `ActivityLog`, `LoggedDuration`, `TaskId`), Repositories as Single Source of Truth, and Services for concrete data sources. Schema changes MUST go through versioned migrations with rollback and data-migration strategy; new entity identifiers MUST use UUIDv7 via an injected dependency. Do not duplicate validation across layers without a concrete reason.
 
 **Application contracts**
 Use Cases, Repository methods, and Service operations needed — not HTTP endpoints. For each: name, inputs, outputs, explicit error or failure states. Respect forbidden dependencies: Views MUST NOT access Repositories/Services directly, ViewModels MUST NOT depend on Services, Use Cases MUST NOT depend on Services, Repositories MUST NOT depend on each other.
@@ -169,35 +169,35 @@ TASKS MUST follow Red-Green-Refactor in this order: failing test → minimum imp
 ## Example
 
 **Input:**
-`/spec-writer Let users register an expense with amount, account, and date`
+`/spec-writer Let users log time spent on a task with duration and date`
 
 **Output (abbreviated; each subsequent document is created only after approval of the preceding document):**
 
 ### SPEC (`spec.md`)
 
 **One-line purpose**
-Users can register an expense quickly from the current profile so that spending is tracked without friction.
+Users can log time spent on a task quickly from the current profile so that progress is tracked without friction.
 
 **Users and use cases**
-- As a Fintray user, I want to register an expense with amount, account, and date so that my spending history stays accurate.
-- As a Fintray user, I want invalid amounts rejected immediately so that I do not persist incorrect balances.
+- As an Activity Monitor user, I want to log time on a task with a duration and date so that my activity history stays accurate.
+- As an Activity Monitor user, I want invalid durations rejected immediately so that I do not persist incorrect totals.
 
 **Business rules**
-- Balance invariants are owned by the domain: an expense MUST reduce the owning account balance.
-- Amounts use the `Money` value object; invalid domain state SHOULD be impossible to represent.
+- Total invariants are owned by the domain: a log MUST increase the logged total of its task.
+- Durations use the `LoggedDuration` value object; invalid domain state SHOULD be impossible to represent.
 
 **Requirements**
-1. REQ-TRX-001: Registration MUST require a finite positive amount, an existing account of the current profile, and a date. `[ASSUMPTION: future-dated expenses are allowed but MUST NOT affect current balances until their date arrives]`
-2. REQ-TRX-002: The feature MUST reject zero, negative, and non-finite amounts with a presentation-safe error.
+1. REQ-LOG-001: Logging MUST require a positive duration, an existing task of the current profile, and a date. `[ASSUMPTION: future-dated logs are rejected]`
+2. REQ-LOG-002: The feature MUST reject zero and negative durations with a presentation-safe error.
 
 **Acceptance criteria**
 ```
-Given a valid amount, account, and date
-When the user confirms the expense
-Then the expense is persisted and the account balance is reduced without restarting the application
+Given a valid duration, task, and date
+When the user confirms the log
+Then the log is persisted and the task total is increased without restarting the application
 
-Given a zero amount
-When the user confirms the expense
+Given a zero duration
+When the user confirms the log
 Then a presentation-safe error is shown and nothing is persisted
 ```
 
@@ -205,29 +205,29 @@ Then a presentation-safe error is shown and nothing is persisted
 
 **Stack and architecture**
 ```
-Fintray Flutter app with SQLite3 local storage. Feature flows
-TransactionsView → TransactionsViewModel → RegisterTransaction (Use Case) →
-TransactionRepository → TransactionDatabaseService.
+Activity Monitor Flutter app with SQLite3 local storage. Feature flows
+LogEditorView → LogEditorViewModel → RegisterActivityLog (Use Case) →
+ActivityLogRepository → ActivityLogDatabaseService.
 [ASSUMPTION: single-profile scope follows the existing current local profile]
 ```
 
 **Application contracts**
-- `RegisterTransaction.execute(amount: Money, accountId: AccountId, date: DateTime)` — returns transaction ID (UUIDv7) or an explicit domain failure; invalid input returns a presentation-safe failure, infrastructure failure propagates as exception and is translated at the boundary.
-- `TransactionRepository.save(expense)` — persists and exposes the updated balance; scoped to the current profile ID.
+- `RegisterActivityLog.execute(duration: LoggedDuration, taskId: TaskId, date: DateTime)` — returns log ID (UUIDv7) or an explicit domain failure; invalid input returns a presentation-safe failure, infrastructure failure propagates as exception and is translated at the boundary.
+- `ActivityLogRepository.save(log)` — persists and exposes the updated total; scoped to the current profile ID.
 
 ...
 
 ### TASKS (`tasks.md`)
 
-## Task 1: Expense invariants and schema
+## Task 1: Log invariants and schema
 
-**What to build:** Add the `Money` guard for positive finite amounts and the expense persistence contract with versioned migration.
-**Files likely affected:** `lib/domain/value_objects/money.dart`, `lib/data/services/database/migrations/xxx_expense_migration.dart` (create), `test/domain/value_objects/money_test.dart` (create)
-**Acceptance criteria:** Invalid amounts are rejected; a fresh database applies the migration and enforces constraints; quality gates pass.
+**What to build:** Add the `LoggedDuration` guard for positive durations and the log persistence contract with versioned migration.
+**Files likely affected:** `app/lib/domain/models/logged_duration.dart` (create), `app/lib/data/services/database/migrations/migration_NNNN_create_activity_log.dart` (create), `app/test/logged_duration_test.dart` (create)
+**Acceptance criteria:** Invalid durations are rejected; a fresh database applies the migration and enforces constraints; quality gates pass.
 **Dependencies:** none
 
-- [ ] Write domain tests for zero, negative, and non-finite amounts and confirm they fail.
-- [ ] Implement the `Money` guard and verify the domain tests pass.
+- [ ] Write domain tests for zero and negative durations and confirm they fail.
+- [ ] Implement the `LoggedDuration` guard and verify the domain tests pass.
 - [ ] Write migration tests for a fresh database and constraint enforcement and confirm they fail.
 - [ ] Implement the migration and persistence contract and verify the migration tests pass.
 - [ ] Refactor and run `dart format .`, `flutter analyze`, and `flutter test`.
@@ -236,8 +236,8 @@ TransactionRepository → TransactionDatabaseService.
 
 ## Assumptions to review
 
-1. Future-dated expenses excluded from current balances — Impact: HIGH
-   Correct this if: future expenses should affect the balance immediately
+1. Future-dated logs rejected — Impact: HIGH
+   Correct this if: users should be able to log time in advance
 
 2. Single-profile scope — Impact: HIGH
-   Correct this if: shared or joint accounts are in scope
+   Correct this if: logs shared with companions are in scope

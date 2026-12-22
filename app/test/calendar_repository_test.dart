@@ -6,44 +6,28 @@ import 'helpers/task_migration_fixture.dart';
 import 'package:app/data/repositories/calendar_repository.dart';
 import 'package:app/data/services/calendar_database.dart';
 import 'package:app/data/services/database/migrations.dart';
-import 'package:app/data/services/database/migrations/migration_0004_create_task_tables.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/local_date_range.dart';
 
 void main() {
-  test(
-    'reads a fully migrated fixture after all legacy entry tables are removed',
-    () async {
-      final db = sqlite3.openInMemory();
-      addTearDown(db.close);
-      createLegacyTaskFixture(db);
-      migrateDatabase(
-        db,
-        migrations: [
-          ...historicalTaskMigrations(),
-          const Migration0004CreateTaskTables(),
-        ],
-      );
-      final result = await CalendarRepository(CalendarDatabase(() async => db))
-          .load();
-      expect(result.entries, hasLength(2));
-      expect(
-        result.entries.singleWhere((e) => e.id == 'done-id').isDone,
-        isTrue,
-      );
-      expect(
-        result.entries.singleWhere((e) => e.id == 'pending-id').title,
-        '  Example: Café 🧘  ',
-      );
-    },
-  );
+  test('reads stored entries with their completion and exact titles', () async {
+    final db = sqlite3.openInMemory();
+    addTearDown(db.close);
+    createStoredTaskFixture(db);
+    final result = await CalendarRepository(CalendarDatabase(() async => db))
+        .load();
+    expect(result.entries, hasLength(2));
+    expect(result.entries.singleWhere((e) => e.id == 'done-id').isDone, isTrue);
+    expect(
+      result.entries.singleWhere((e) => e.id == 'pending-id').title,
+      '  Example: Café 🧘  ',
+    );
+  });
   test('latest startup uses canonical task occurrences and preserves participant identities', () async {
     final db = sqlite3.openInMemory();
     addTearDown(db.close);
     migrateDatabase(db);
-    expect(db.select('PRAGMA user_version').single.values.single, 9);
-    db.execute('DELETE FROM tasks');
-    db.execute('DELETE FROM calendar_participants');
+    expect(db.select('PRAGMA user_version').single.values.single, 1);
     db.execute(
       "INSERT INTO tasks (id, title, start_date, cadence) VALUES ('task', 'Walk', '2024-02-29', 'daily')",
     );
@@ -77,8 +61,6 @@ void main() {
     final db = sqlite3.openInMemory();
     addTearDown(db.close);
     migrateDatabase(db);
-    db.execute('DELETE FROM tasks');
-    db.execute('DELETE FROM calendar_participants');
     db.execute(
       "INSERT INTO calendar_participants(id,name) VALUES ('person', 'Visible'), ('other', 'No cards in range')",
     );
@@ -128,7 +110,6 @@ void main() {
     final db = sqlite3.openInMemory();
     addTearDown(db.close);
     migrateDatabase(db);
-    db.execute('DELETE FROM tasks');
     db.execute(
       "INSERT INTO tasks (id, title, start_date) VALUES ('a', 'Alpha', '2024-03-01'), ('b', 'Beta', '2024-03-01')",
     );

@@ -1,0 +1,479 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:app/data/repositories/goal_repository.dart';
+import 'package:app/data/repositories/tracking_repository.dart';
+import 'package:app/domain/models/goal.dart';
+import 'package:app/domain/models/task_tracking.dart';
+import 'package:app/domain/use_cases/goal_task_compatibility.dart';
+import 'package:app/domain/value_objects/goal_id.dart';
+import 'package:app/domain/value_objects/local_date.dart';
+import 'package:app/domain/value_objects/task_id.dart';
+import 'package:app/ui/progress/view_models/goal_editor_view_model.dart';
+
+import '../helpers/fake_goal_sources.dart';
+
+// 2027-01-20 is a Wednesday; its week runs from 01-17 to 01-23.
+final _now = DateTime.utc(2027, 1, 20, 15);
+final _today = LocalDate(2027, 1, 20);
+final _study = TaskId('study');
+
+TrackingSetup _pagesIn(String unit) => TrackingSetup(
+  type: TaskType(
+    id: 'custom-$unit',
+    name: 'Reading',
+    icon: 'book',
+    fields: [
+      TrackingField(
+        id: 'pages-$unit',
+        label: 'Pages',
+        kind: FieldKind.number,
+        scope: FieldScope.log,
+        unit: unit,
+      ),
+    ],
+  ),
+);
+
+late FakeGoals _goals;
+late FakeLogs _logs;
+var _ids = 0;
+
+Future<GoalEditorViewModel> _open([String? id]) async {
+  final model = GoalEditorViewModel(
+    _goals,
+    _logs,
+    goalId: id == null ? null : GoalId(id),
+    newId: () => 'new-${++_ids}',
+    clock: () => _now,
+    startOfDay: utcStartOfDay,
+  );
+  addTearDown(model.dispose);
+  await model.load();
+  return model;
+}
+
+/// A new weekly time goal ready to be saved.
+Future<GoalEditorViewModel> _filled() async {
+  final model = await _open();
+  model
+    ..setTitle('English')
+    ..setHours('2')
+    ..setMinutes('30')
+    ..toggleTask(_study, true);
+  return model;
+}
+
+GoalTaskOption _option(GoalEditorViewModel model, String id) =>
+    model.options.singleWhere((o) => o.id == TaskId(id));
+
+List<(String, double)> _targets(Goal goal) => [
+  for (final t in goal.targets) ('${t.effectiveFrom}', t.target),
+];
+
+void main() {
+  setUp(() {
+    _ids = 0;
+    _goals = FakeGoals();
+    _logs = FakeLogs()
+      ..setups.addAll({
+        'study': TrackingSetup(type: studyType()),
+        'walk': TrackingSetup(),
+      });
+  });
+
+  group('creating', () {
+    test('saves a weekly time goal starting today', () async {
+      final model = await _filled();
+      model.setDescription('Practice');
+
+      expect(await model.save(), isTrue);
+
+      final (goal, expected) = _goals.saves.single;
+      expect(expected, isNull);
+      expect(goal.title.value, 'English');
+      expect(goal.description, 'Practice');
+      expect(goal.cadence, GoalCadence.week);
+      expect(goal.startDate, _today);
+      expect(goal.state, GoalState.active);
+      expect(goal.tasks.single.taskId, _study);
+      expect(_targets(goal), [('2027-01-17', 9000.0)]);
+    });
+
+    test(
+      'keeps the draft and saves nothing while fields are invalid',
+      () async {
+        final model = await _open();
+        model.setDescription('Kept');
+
+        expect(await model.save(), isFalse);
+
+        expect(model.errors, {
+          'title': 'invalid',
+          'tasks': 'required',
+          'target': 'required',
+        });
+        expect(model.showErrors, isTrue);
+        expect(model.draft.description, 'Kept');
+        expect(_goals.saves, isEmpty);
+      },
+    );
+
+    test('rejects targets that are not positive or not whole', () async {
+      final model = await _filled();
+      model
+        ..setHours('0')
+        ..setMinutes('0');
+      expect(model.errors['target'], 'invalid');
+      model.setMinutes('1.5');
+      expect(model.errors['target'], 'invalid');
+
+      model
+        ..setMeasure(GoalMeasureKind.sessions)
+        ..setAmount('1.5');
+      expect(model.errors['target'], 'notWhole');
+      model.setAmount('3');
+      expect(model.errors, isEmpty);
+    });
+
+    test('offers an end date to fixed goals only', () async {
+      final model = await _filled();
+      model
+        ..setCadence(GoalCadence.fixed)
+        ..setEndDate(_today);
+      expect(model.errors['endDate'], 'notAfterStart');
+
+      model.setCadence(GoalCadence.month);
+
+      expect(model.errors, isEmpty);
+      expect(await model.save(), isTrue);
+      expect(_goals.saves.single.$1.endDate, isNull);
+    });
+  });
+
+  group('compatible tasks', () {
+    test('a time goal refuses a task without Duration', () async {
+      final model = await _open();
+
+      expect(_option(model, 'walk').refusal, GoalTaskRefusal.needsDuration);
+      expect(_option(model, 'walk').enabled, isFalse);
+      model.toggleTask(TaskId('walk'), true);
+      expect(_option(model, 'walk').selected, isFalse);
+    });
+
+    test('a measure change drops tasks that cannot provide it', () async {
+      final model = await _open();
+      model
+        ..setMeasure(GoalMeasureKind.sessions)
+        ..toggleTask(TaskId('walk'), true)
+        ..toggleTask(_study, true)
+        ..setMeasure(GoalMeasureKind.time);
+
+      expect(model.draft.links.keys, [_study]);
+    });
+
+    test(
+      'a pages goal refuses a task measured in páginas (AC-GOL-018)',
+      () async {
+        _logs.setups.addAll({
+          'en': _pagesIn('pages'),
+          'pt': _pagesIn('páginas'),
+        });
+        final model = await _open();
+        model.setMeasure(GoalMeasureKind.metric);
+        // Duration is a numeric field too, recorded in seconds.
+        expect(model.units, ['pages', 'páginas', 'seconds']);
+        expect(_option(model, 'en').needsUnit, isTrue);
+        expect(_option(model, 'en').enabled, isFalse);
+
+        model.setUnit('pages');
+
+        expect(_option(model, 'pt').refusal, GoalTaskRefusal.unitMismatch);
+        expect(_option(model, 'pt').otherUnits, ['páginas']);
+        expect(_option(model, 'walk').refusal, GoalTaskRefusal.noMetric);
+        model
+          ..toggleTask(TaskId('pt'), true)
+          ..toggleTask(TaskId('en'), true)
+          ..setTitle('Pages')
+          ..setAmount('12,5');
+        expect(await model.save(), isTrue);
+        final goal = _goals.saves.single.$1;
+        expect(goal.measure.unit, 'pages');
+        expect(goal.tasks.single.metricId, 'pages-pages');
+        expect(goal.targets.single.target, 12.5);
+      },
+    );
+
+    test('metrics without unit text can be chosen', () async {
+      _logs.setups['plain'] = _pagesIn('');
+      final model = await _open();
+      model
+        ..setMeasure(GoalMeasureKind.metric)
+        ..setUnit('')
+        ..toggleTask(TaskId('plain'), true)
+        ..setTitle('Count')
+        ..setAmount('4');
+
+      expect(await model.save(), isTrue);
+      expect(_goals.saves.single.$1.measure.unit, '');
+    });
+
+    test('a unit change drops tasks without a metric in it', () async {
+      _logs.setups.addAll({'en': _pagesIn('pages'), 'pt': _pagesIn('páginas')});
+      final model = await _open();
+      model
+        ..setMeasure(GoalMeasureKind.metric)
+        ..setUnit('pages')
+        ..toggleTask(TaskId('en'), true)
+        ..setUnit('páginas');
+
+      expect(model.draft.links, isEmpty);
+    });
+
+    test('saving checks the tasks as they are then', () async {
+      final model = await _filled();
+      _logs.setups['study'] = TrackingSetup();
+
+      expect(await model.save(), isFalse);
+
+      expect(model.errors['tasks'], 'incompatible');
+      expect(_goals.saves, isEmpty);
+    });
+  });
+
+  group('editing', () {
+    setUp(() {
+      _goals.goals.add(
+        testGoal('g').copyWith(
+          breaks: [
+            GoalBreak(
+              id: 'pause',
+              kind: GoalBreakKind.pause,
+              from: LocalDate(2027, 1, 18),
+            ),
+          ],
+          state: GoalState.paused,
+        ),
+      );
+    });
+
+    test('saving keeps targets, state, and pauses it did not change', () async {
+      final model = await _open('g');
+      expect(model.draft.hours, '10');
+      expect(model.draft.minutes, '0');
+      expect(model.draft.breaks, isEmpty);
+      model.setTitle('Renamed');
+
+      expect(await model.save(), isTrue);
+
+      final (goal, expected) = _goals.saves.single;
+      expect(expected, 0);
+      expect(goal.state, GoalState.paused);
+      expect(goal.breaks.single.id, 'pause');
+      expect(goal.breaks.single.until, isNull);
+      expect(_targets(goal), [('2027-01-03', 36000.0)]);
+    });
+
+    test('a changed target applies from the current period', () async {
+      final model = await _open('g');
+      model.setHours('12');
+
+      expect(await model.save(), isTrue);
+
+      expect(_targets(_goals.saves.single.$1), [
+        ('2027-01-03', 36000.0),
+        ('2027-01-17', 43200.0),
+      ]);
+    });
+
+    test('an earlier start moves the first target back with it', () async {
+      final model = await _open('g');
+      model.setStartDate(LocalDate(2026, 12, 15));
+
+      expect(await model.save(), isTrue);
+
+      expect(_targets(_goals.saves.single.$1), [('2026-12-13', 36000.0)]);
+    });
+
+    test('a longer cadence keeps the latest target of each period', () async {
+      _goals.goals[0] = _goals.goals.single.reviseTarget(7200, _today);
+      final model = await _open('g');
+      expect(model.draft.hours, '2');
+      model.setCadence(GoalCadence.month);
+
+      expect(model.errors, isEmpty);
+      expect(await model.save(), isTrue);
+      expect(_targets(_goals.saves.single.$1), [('2027-01-01', 7200.0)]);
+    });
+
+    test('keeps the measure of a stored goal', () async {
+      final model = await _open('g');
+
+      model.setMeasure(GoalMeasureKind.sessions);
+
+      expect(model.draft.measure, GoalMeasureKind.time);
+    });
+
+    test('keeps a link whose task no longer records the measure', () async {
+      _logs.setups['study'] = TrackingSetup();
+      final model = await _open('g');
+      final option = _option(model, 'study');
+      expect(option.selected, isTrue);
+      expect(option.enabled, isTrue);
+      expect(option.retained, isTrue);
+      expect(option.refusal, GoalTaskRefusal.needsDuration);
+      model.setTitle('Still linked');
+
+      expect(await model.save(), isTrue);
+      expect(_goals.saves.single.$1.tasks.single.taskId, _study);
+    });
+
+    test('keeps a chosen metric that is no longer recorded', () async {
+      _goals.goals.add(
+        testGoal(
+          'm',
+          kind: GoalMeasureKind.metric,
+          metric: 'retired',
+          target: 5,
+        ),
+      );
+      final model = await _open('m');
+      expect(_option(model, 'study').metricId, 'retired');
+      expect(_option(model, 'study').metricRetired, isTrue);
+      model.setTitle('Pages');
+
+      expect(await model.save(), isTrue);
+      expect(_goals.saves.single.$1.tasks.single.metricId, 'retired');
+    });
+
+    test('a goal without tasks needs one to be saved', () async {
+      _goals.goals.add(testGoal('lost', tasks: []));
+      final model = await _open('lost');
+
+      expect(await model.save(), isFalse);
+
+      expect(model.errors, {'tasks': 'required'});
+    });
+
+    test('adds, edits, and removes breaks, also past ones', () async {
+      final model = await _open('g');
+      model.addBreak();
+      final added = model.draft.breaks.single;
+      expect((added.from, added.until), (_today, _today));
+      model.editBreak(added.id, from: LocalDate(2027, 1, 21));
+      // A start after the end takes the end with it.
+      expect(model.draft.breaks.single.until, LocalDate(2027, 1, 21));
+      model.editBreak(added.id, until: LocalDate(2027, 1, 5));
+      expect(model.errors, {'breaks.${added.id}': 'endBeforeStart'});
+      model.editBreak(added.id, from: LocalDate(2027, 1, 4));
+      model.editBreak(added.id, until: LocalDate(2027, 1, 5));
+
+      expect(await model.save(), isTrue);
+
+      final saved = _goals.saves.single.$1.breaks;
+      expect([for (final b in saved) b.id], ['pause', added.id]);
+      final again = await _open('g');
+      again.removeBreak(added.id);
+      expect(await again.save(), isTrue);
+      expect(_goals.saves.last.$1.breaks.single.id, 'pause');
+    });
+
+    test('does not change the target of a fixed goal that has ended', () async {
+      _goals.goals.add(
+        testGoal(
+          'done',
+          cadence: GoalCadence.fixed,
+          end: LocalDate(2027, 1, 10),
+        ),
+      );
+      final model = await _open('done');
+      model.setHours('1');
+
+      expect(await model.save(), isFalse);
+      expect(model.errors, {'target': 'closed'});
+
+      model.setEndDate(LocalDate(2027, 2, 1));
+      expect(await model.save(), isTrue);
+      expect(_targets(_goals.saves.single.$1), [('2027-01-04', 3600.0)]);
+    });
+
+    test('cannot change an archived goal', () async {
+      _goals.goals.add(testGoal('old', state: GoalState.archived));
+      final model = await _open('old');
+
+      expect(model.canEdit, isFalse);
+      expect(await model.save(), isFalse);
+      expect(_goals.saves, isEmpty);
+    });
+  });
+
+  group('failures', () {
+    test('a stale save keeps the draft until reloaded', () async {
+      _goals.goals.add(testGoal('g'));
+      final model = await _open('g');
+      model.setTitle('Mine');
+      _goals.goals[0] = revised(_goals.goals.single, 1, title: 'Theirs');
+
+      expect(await model.save(), isFalse);
+
+      expect(model.failure, 'conflict');
+      expect(model.draft.title, 'Mine');
+      model.setTitle('Mine again');
+      expect(model.failure, 'conflict');
+
+      await model.reload();
+
+      expect(model.failure, isNull);
+      expect(model.draft.title, 'Theirs');
+      expect(model.dirty, isFalse);
+      model.setTitle('Merged');
+      expect(await model.save(), isTrue);
+      expect(_goals.saves.single.$2, 1);
+    });
+
+    test('a failed save can be retried without a second goal', () async {
+      final model = await _filled();
+      _goals.saveFailure = const GoalFailure('storageUnavailable');
+
+      expect(await model.save(), isFalse);
+      expect(model.failure, 'storageUnavailable');
+      expect(model.draft.title, 'English');
+
+      _goals.saveFailure = null;
+      expect(await model.save(), isTrue);
+      expect(_goals.goals.single.id, GoalId('new-1'));
+    });
+
+    test('reloading a new goal keeps the draft and drops lost tasks', () async {
+      final model = await _filled();
+      _logs.setups.remove('study');
+      _goals.saveFailure = const GoalFailure('validation', {
+        'tasks.0': 'notFound',
+      });
+
+      await model.reload();
+
+      expect(model.draft.title, 'English');
+      expect(model.draft.links, isEmpty);
+    });
+
+    test('reports a goal that cannot be loaded and loads it later', () async {
+      _goals.goals.add(testGoal('g'));
+      _logs.failure = const TrackingFailure('storageUnavailable');
+      final model = await _open('g');
+      expect(model.loadFailure, 'storageUnavailable');
+      expect(await model.save(), isFalse);
+
+      _logs.failure = null;
+      await model.load();
+
+      expect(model.loadFailure, isNull);
+      expect(model.draft.title, 'g');
+    });
+
+    test('reports a deleted goal', () async {
+      final model = await _open('gone');
+
+      expect(model.loadFailure, 'notFound');
+    });
+  });
+}

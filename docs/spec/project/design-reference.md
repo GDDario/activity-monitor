@@ -106,3 +106,17 @@ Avoid:
 **Build a productivity experience that feels like a thoughtfully designed journal enhanced by modern software.**
 
 Every screen should communicate calm, clarity, purpose, and quiet sophistication while remaining functional, accessible, and efficient.
+
+## 8. Progress and Goals (as built)
+
+The Progress destination and goal screens apply the system above. Screenshots in `.scratches/task27/` are reference only and are not part of the documentation.
+
+- **Goal card:** a rounded card with the goal title in the headline style, a wrapping row of status pills, the amount and percentage on one wrapping row, and a thin progress bar. Cards open the goal details. Archived goals show identity only.
+- **Totals row:** a muted rounded surface above the list, one row per cadence, measure and unit, with a label, the actual and target in the headline style, and an overlap note when goals share activity.
+- **Progress bar with text equivalent:** the bar is an 8px rounded linear indicator, capped at full width, hidden from assistive technology and replaced by one semantic label such as "title: 60 of 150 min, 40%". Meaning is never carried by the bar or color alone.
+- **Status pills:** pill-shaped badges using the neutral, selected and medium badge colors, with words (In progress, Met, Exceeded, Needs attention, Break, Paused, Archived). No red or alarm colors.
+- **Goal editor:** opens as a modal dialog that cannot be dismissed by tapping outside. It holds title, measure, cadence, dates, target, tasks, and breaks, shows incompatible tasks with the reason, and closes itself after saving. A failed save keeps the draft and offers retry or reload.
+- **Goal details:** a scrolling page with the current period (amount, percentage, result, pace, expected progress for yearly and fixed goals), period history with the consistency summary, linked tasks (at least 48px tall rows that open the task), and calm actions: edit, pause or resume, archive or restore, delete after confirmation.
+- **Today "This week" card:** a tappable card on Today, shown only while a weekly goal is active, giving a one-line summary of goals met and in progress and opening Progress.
+- **Calm wording:** a missed period is "Needs attention", an exceeded goal is "Exceeded", empty states invite ("Set your first goal", "Create a goal whenever you are ready for the next one"), and failures are plain ("Goals are unavailable right now.") with Try again. No streak pressure or urgency.
+- **Layouts:** lists and details use the full width on compact screens and remain readable at wide sizes. They are checked at 320px with doubled text, in light and dark themes, in English and Portuguese.

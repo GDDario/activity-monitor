@@ -40,29 +40,22 @@ deletes the database or retries until the app restarts.
 
 Migrations are registered in `lib/data/services/database/migrations.dart` and
 recorded by name and batch in the `migrations` table. SQLite `user_version` is
-kept in sync for compatibility; existing version-1 databases are recorded in
-the new history before pending migrations run. Add a new consecutive migration
-in its own file under `lib/data/services/database/migrations/`, using matching
-zero-padded numbers in the filename and class name, such as
-`migration_0001_create_calendar_tables.dart` and
-`Migration0001CreateCalendarTables`. Register it in numeric order. Do not edit
-an already-released migration or rename its recorded identifier. A migration can accept a
-seeder callback, which runs after its table operations in the same transaction.
-If either fails, schema, seed data, and migration history roll back together.
-Plan a data transformation and backup before any destructive schema change; a
-transaction rollback is not a downgrade of a committed database.
+kept in sync with that history. The pre-release migrations were consolidated
+into a single baseline, `migration_0001_baseline.dart`
+(`Migration0001Baseline`, recorded as `0001_baseline`), which creates the whole
+schema, installs the built-in task types, and adds no sample records. A database
+created before the baseline, including a version-1 database without migration
+history, is reported unavailable and left untouched; remove it manually as
+described under development reset below.
 
-Migration 2 inserts calendar examples, labeled `Example:`, in the local month
-when it first runs. It applies to both existing and fresh databases, including
-release builds. The examples include today, multiple cadences, and a participant.
-The migration runs once per database: opening the app in a later month does not
-regenerate the examples. Recreating the database runs it again for that month.
-
-Migration 3 adds a constrained completion flag. Existing entries and new
-entries without an explicit status are pending. The calendar counts pending and
-done entries for the selected day and active filters; changing completion status
-is outside the calendar feature. Downgrading requires a backup and table rebuild
-and would discard stored completion status.
+Add a new consecutive migration in its own file under
+`lib/data/services/database/migrations/`, using matching zero-padded numbers in
+the filename and class name, and register it in numeric order. Do not edit an
+already-released migration or rename its recorded identifier. Pending
+migrations run in one transaction: if one fails, schema, data, and migration
+history roll back together. Plan a data transformation and backup before any
+destructive schema change; a transaction rollback is not a downgrade of a
+committed database.
 
 ## Task cards, editor, and recurring schedules
 
@@ -71,14 +64,8 @@ use the same cards and actions. Today derives its filters, pending/done counts
 and progress from stored occurrences. Calendar retains its selected date, mode,
 cadence filter and participant filter when committed changes refresh its data.
 
-Migration 4 (`0004_create_task_tables`) replaces calendar entries with canonical
-`tasks` and `task_occurrences`, plus tag, checklist, participant-link and schedule
-history tables. Existing entry IDs, title text, dates, cadence labels, completion
-and participant links are preserved. Each legacy entry becomes an independent
-task with one occurrence. Its daily/weekly label does not silently enable new
-repeats: the editor offers explicit opt-in. Example records keep their labels
-and are not regenerated. Unknown historical creation/completion times stay
-unknown rather than receiving invented timestamps.
+Tasks are stored in canonical `tasks` and `task_occurrences` tables, with tag,
+checklist, participant-link and schedule history tables.
 
 New daily and weekly tasks materialize only requested date intervals. An
 occurrence keeps its original scheduled slot when postponed; its effective date
@@ -115,14 +102,13 @@ data. Conditional task/occurrence revisions prevent stale editors or Undo from
 overwriting newer changes.
 
 All aggregate writes and migrations are transactional. A failed write preserves
-the editor draft; a failed migration preserves the pre-upgrade schema, data and
-history. No startup error automatically resets the database. A successful
-version-4 database cannot be opened by an older app expecting calendar-entry
-tables. Before upgrading data that must be recoverable, stop the app and retain
-a consistent pre-upgrade database backup, including any WAL/SHM companions.
-Operational rollback requires restoring that backup with the matching older
-app while stopped; preserve/export post-upgrade data before any deliberate
-conversion. There is no automatic destructive down migration.
+the editor draft; a failed migration preserves the previous schema, data and
+history. No startup error automatically resets the database. Before upgrading
+data that must be recoverable, stop the app and retain a consistent
+pre-upgrade database backup, including any WAL/SHM companions. Operational
+rollback requires restoring that backup with the matching older app while
+stopped; preserve/export post-upgrade data before any deliberate conversion.
+There is no automatic destructive down migration.
 
 Feature contracts and verification checklists are in
 [`../docs/spec/features/FEATURE 3 - tasks/`](../docs/spec/features/FEATURE%203%20-%20tasks/).
@@ -135,9 +121,10 @@ that worktree's `.scratches/` directory.
 To recreate a development database, **stop the app first** and move
 `activity_monitor.db` and any `activity_monitor.db-wal` and
 `activity_monitor.db-shm` files out of the application-support directory to a
-backup location. Restarting the app creates a fresh database and reapplies all
-migrations. This resets all locally stored application data; restore the backup
-with the app stopped if it was needed. Never remove files from a running app.
+backup location. Restarting the app creates a fresh database and applies the
+registered migrations. This resets all locally stored application data; restore
+the backup with the app stopped if it was needed. Never remove files from a
+running app.
 
 On Linux the directory is normally
 `~/.local/share/com.example.app/` (or `$XDG_DATA_HOME/com.example.app/` when
@@ -156,14 +143,14 @@ Each field belongs to task setup or individual activity logs. Built-in types
 cannot be edited, but can be hidden from the picker and restored.
 
 Use **Task details** on a card to record sessions, inspect charts and summaries,
-correct logs, or start a duration timer. Progress logging and occurrence
-completion are independent. A desired finish date suggests a pace for additive
-progress; **Finish task** stops future occurrences while retaining history.
-Finished tasks remain accessible from Today and can be reopened.
+or correct logs. Progress logging and occurrence completion are independent. A
+desired finish date suggests a pace for additive progress; **Finish task** stops
+future occurrences while retaining history. Finished tasks remain accessible
+from Today and can be reopened.
 
-Migration 8 adds the catalog, tracking setup snapshots, activity logs, and a
-singleton durable timer. Field names, kinds, units, and values in historical
-logs remain readable after type changes. Replacing a field’s kind or unit creates
-another identity instead of converting historical values. Catalog additions in
-future migrations use `installBuiltinTaskTypes` to preserve visibility and
-notice-dismissal preferences. All tracking data stays local to this installation.
+The baseline schema holds the catalog, tracking setup snapshots, and activity
+logs. Field names, kinds, units, and values in historical logs remain readable
+after type changes. Replacing a field’s kind or unit creates another identity
+instead of converting historical values. Catalog additions in future migrations
+use `installBuiltinTaskTypes` to preserve visibility and notice-dismissal
+preferences. All tracking data stays local to this installation.

@@ -13,6 +13,7 @@ import 'package:app/ui/dashboard/widgets/home_header.dart';
 import 'package:app/ui/dashboard/widgets/home_summary.dart';
 import 'package:app/ui/focus/views/open_focus.dart';
 import 'package:app/ui/focus/widgets/focus_banner.dart';
+import 'package:app/ui/progress/widgets/week_goals_card.dart';
 import 'package:app/ui/tasks/task_localizations.dart';
 import 'package:app/ui/tasks/views/open_task_editor.dart';
 import 'package:app/ui/tasks/widgets/task_undo_banner.dart';
@@ -54,6 +55,7 @@ class DashboardView extends ConsumerWidget {
                   HomeHeader(now: state.now),
                   const FocusBanner(),
                   const TrackingHomeTools(),
+                  const WeekGoalsCard(),
                   const SizedBox(height: 16),
                   HomeFilters(
                     scope: state.scope,

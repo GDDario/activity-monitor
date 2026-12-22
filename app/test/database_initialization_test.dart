@@ -17,7 +17,7 @@ void main() {
       final path = '${directory.path}/activity_monitor.db';
       initializeDatabaseAtPath(path);
       final first = sqlite3.open(path);
-      expect(first.select('PRAGMA user_version').single.values.single, 9);
+      expect(first.select('PRAGMA user_version').single.values.single, 1);
       first.execute(
         "INSERT INTO tasks (id, title, start_date, cadence) VALUES ('id', 'Walk', '2024-02-29', 'daily')",
       );
@@ -77,6 +77,12 @@ void main() {
     addTearDown(db.close);
     db.execute('CREATE TABLE existing (value TEXT)');
     db.execute("INSERT INTO existing VALUES ('kept')");
+    db.execute(
+      'CREATE TABLE migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, migration TEXT NOT NULL UNIQUE, batch INTEGER NOT NULL CHECK(batch > 0))',
+    );
+    db.execute(
+      "INSERT INTO migrations (migration, batch) VALUES ('migration_0001', 1)",
+    );
     db.execute('PRAGMA user_version = 1');
     migrateDatabase(
       db,
@@ -96,6 +102,40 @@ void main() {
       'kept',
     );
     expect(db.select('SELECT added FROM existing').single['added'], 7);
+  });
+
+  test(
+    'rejects inconsistent migration history without changing existing records',
+    () {
+      final db = sqlite3.openInMemory();
+      addTearDown(db.close);
+      migrateDatabase(db);
+      db.execute(
+        "INSERT INTO tasks (id, title, start_date) VALUES ('kept', 'Walk', '2024-02-29')",
+      );
+      db.execute(
+        'DELETE FROM migrations WHERE id = (SELECT MIN(id) FROM migrations)',
+      );
+      expect(() => migrateDatabase(db), throwsStateError);
+      expect(db.select('SELECT title FROM tasks').single['title'], 'Walk');
+    },
+  );
+
+  test('an injected migration runs once', () {
+    final db = sqlite3.openInMemory();
+    addTearDown(db.close);
+    var runs = 0;
+    final migrations = [
+      DatabaseMigration(1, (database) {
+        runs++;
+        database.execute('CREATE TABLE added (value TEXT)');
+        database.execute("INSERT INTO added VALUES ('stored')");
+      }),
+    ];
+    migrateDatabase(db, migrations: migrations);
+    migrateDatabase(db, migrations: migrations);
+    expect(runs, 1);
+    expect(db.select('SELECT value FROM added').single['value'], 'stored');
   });
 
   test('rolls back schema and version when a migration fails', () {

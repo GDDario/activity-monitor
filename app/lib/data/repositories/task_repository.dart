@@ -1,5 +1,6 @@
 import 'package:app/domain/models/task.dart';
 import 'package:app/domain/models/task_result.dart';
+import 'package:app/domain/use_cases/measure_goal.dart';
 import 'package:app/domain/value_objects/task_id.dart';
 import 'package:app/domain/value_objects/occurrence_id.dart';
 import 'package:app/domain/value_objects/local_date.dart';
@@ -22,6 +23,13 @@ abstract class TaskRepository {
   Future<TaskResult<List<TaskStreakHistory>>> loadStreakHistory(
     Set<TaskId> taskIds,
     LocalDate throughDate,
+  );
+
+  /// The completed, non-deleted occurrences of [taskIds] whose effective date
+  /// is in [range], ordered by that date.
+  Future<TaskResult<List<CompletedOccurrence>>> loadCompletedOccurrences(
+    Set<TaskId> taskIds,
+    LocalDateRange range,
   );
   Future<TaskResult<TaskSaveResult>> saveTask(PreparedTaskSave change);
   Future<TaskResult<bool>> ensureOccurrences(

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/value_objects/local_date.dart';
+import 'package:app/domain/value_objects/time_segment.dart';
 
 Map<String, Object?> trackingMap(Object? v) =>
     Map<String, Object?>.from(v as Map);
@@ -100,6 +101,18 @@ TrackingSetup decodeTrackingSetup(Object? value) {
   );
 }
 
+Map<String, Object?> encodeTimeSegment(TimeSegment s) => {
+  'start': s.start.toIso8601String(),
+  'end': s.end.toIso8601String(),
+};
+TimeSegment decodeTimeSegment(Object? value) {
+  final m = trackingMap(value);
+  return TimeSegment(
+    DateTime.parse(m['start'] as String),
+    DateTime.parse(m['end'] as String),
+  );
+}
+
 Map<String, Object?> encodeActivityLog(ActivityLog l) => {
   'id': l.id,
   'taskId': l.taskId,
@@ -108,6 +121,7 @@ Map<String, Object?> encodeActivityLog(ActivityLog l) => {
   'type': encodeTaskType(l.type),
   'values': l.values,
   'revision': l.revision,
+  'segments': l.segments.map(encodeTimeSegment).toList(),
 };
 ActivityLog decodeActivityLog(Object? value) {
   final m = trackingMap(value);
@@ -119,23 +133,6 @@ ActivityLog decodeActivityLog(Object? value) {
     type: decodeTaskType(m['type']),
     values: trackingMap(m['values']),
     revision: m['revision'] as int? ?? 0,
-  );
-}
-
-Map<String, Object?> encodeTrackingTimer(TrackingTimer t) => {
-  'taskId': t.taskId,
-  'fieldId': t.fieldId,
-  'startedAt': t.startedAt.toUtc().toIso8601String(),
-  'stoppedSeconds': t.stoppedSeconds,
-  'revision': t.revision,
-};
-TrackingTimer decodeTrackingTimer(Object? value) {
-  final m = trackingMap(value);
-  return TrackingTimer(
-    taskId: m['taskId'] as String,
-    fieldId: m['fieldId'] as String,
-    startedAt: DateTime.parse(m['startedAt'] as String),
-    stoppedSeconds: (m['stoppedSeconds'] as num?)?.toDouble(),
-    revision: m['revision'] as int? ?? 0,
+    segments: (m['segments'] as List? ?? []).map(decodeTimeSegment).toList(),
   );
 }

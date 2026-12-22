@@ -5,10 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:app/app/dependencies/task_dependencies.dart';
 import 'package:app/app/dependencies/tracking_dependencies.dart';
 import 'package:app/domain/models/task.dart';
+import 'package:app/domain/value_objects/task_id.dart';
 import 'package:app/ui/focus/views/open_focus.dart';
+import 'package:app/ui/progress/widgets/task_goals_section.dart';
 import 'package:app/ui/tasks/task_localizations.dart';
 import 'package:app/ui/tasks/view_models/task_actions_view_model.dart';
 import 'package:app/ui/tracking/tracking_strings.dart';
+import 'package:app/ui/tracking/view_models/log_editor_model.dart';
+import 'package:app/ui/tracking/views/activity_log_view.dart';
 import 'package:app/ui/tracking/views/task_tracking_view.dart';
 import 'package:app/ui/tracking/views/type_manager_view.dart';
 import 'package:app/ui/tracking/widgets/tracking_surface.dart';
@@ -60,11 +64,23 @@ Future<void> openTaskTracking(
           model: model,
           onEdit: onEdit,
           aggregate: aggregate,
-          onFocus: aggregate == null || aggregate.occurrence.completed
+          goals: TaskGoalsSection(taskId: TaskId(id)),
+          // Focus is offered for any unfinished task: linked to the
+          // occurrence when opened from a card, else to the task (REQ-GOL-049).
+          onFocus:
+              model.detail!.setup.finished ||
+                  (aggregate != null && aggregate.occurrence.completed)
               ? null
               : () {
-                  if (context.mounted) {
+                  if (!context.mounted) return;
+                  if (aggregate != null) {
                     openFocus(context, ref, aggregate: aggregate);
+                  } else {
+                    openFocus(
+                      context,
+                      ref,
+                      task: (id: id, title: model.detail!.title),
+                    );
                   }
                 },
           completionAction: aggregate == null
@@ -118,6 +134,46 @@ Future<void> openTaskTracking(
         ),
       );
     }
+  }
+}
+
+/// Opens the editor of the log [logId] of a focus session: the log holding its
+/// focus time, or, when no focus time ran yet, a new log with that id
+/// (REQ-GOL-013).
+Future<void> openFocusLog(
+  BuildContext context,
+  WidgetRef ref,
+  String taskId,
+  String logId,
+) async {
+  try {
+    final model = await ref.read(trackingFactoryProvider)();
+    try {
+      await model.load(taskId);
+      if (!context.mounted) return;
+      if (model.detail == null) {
+        _unavailable(context);
+        return;
+      }
+      final editor = LogEditorModel(
+        model,
+        original: model.detail!.logs.where((l) => l.id == logId).firstOrNull,
+        id: logId,
+      );
+      try {
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => ActivityLogView(model: editor),
+        );
+      } finally {
+        editor.dispose();
+      }
+    } finally {
+      model.dispose();
+    }
+  } catch (_) {
+    if (context.mounted) _unavailable(context);
   }
 }
 

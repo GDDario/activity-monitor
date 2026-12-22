@@ -125,6 +125,8 @@ in this specification, rather than only basic fields in the task editor.)
 13. **REQ-CFL-013 — Logging:** Users MUST be able to create several sessions per
     task per day, record past sessions, and edit or delete mistaken entries.
     Each log MUST identify its task, session date/time, and recorded values.
+    _(The single "session date/time" instant is superseded by [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md)
+    REQ-GOL-005–010: time segments.)_
     (CF09, approved: Future session timestamps are rejected; session ordering
     uses recorded instants, with stable identity as a tie-breaker. Logs belong
     to the task and may optionally reference the occurrence from which they
@@ -181,7 +183,8 @@ in this specification, rather than only basic fields in the task editor.)
     to setup; each session begins with unchecked items. Session checklist
     progress is independent of existing occurrence subtasks and parent
     completion. Historical logs retain their checklist definitions and states.)
-22. **REQ-CFL-022 — Duration:** Duration fields MUST support start/stop timers
+22. _(Start/stop timers are removed and superseded by [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md)
+    REQ-GOL-005–010; manual entry remains.)_ **REQ-CFL-022 — Duration:** Duration fields MUST support start/stop timers
     and manual entry. At most one timer MUST run across the application. A
     running timer MUST survive closing and reopening the application. Users
     MUST be able to correct its recorded duration. (CF15, approved: Elapsed
@@ -214,7 +217,7 @@ in this specification, rather than only basic fields in the task editor.)
 ### Safety and presentation
 
 25. **REQ-CFL-025 — Durable changes:** Configuration, setup values, logs, timer
-    state, hidden types, dismissed notices, and lifecycle changes MUST survive
+    state _(timer state superseded by [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md) REQ-GOL-005–010)_, hidden types, dismissed notices, and lifecycle changes MUST survive
     restart. Each save MUST be all-or-nothing. Failure MUST retain the draft,
     show a safe error, and permit retry without duplicate logs or partial data.
 26. **REQ-CFL-026 — Concurrency and history:** Stale edits MUST NOT overwrite
@@ -272,7 +275,8 @@ navigation drawer; task detail layout follows Tasks REQ-TSK-029.
 
 1. **AC-CFL-001:** Given an existing installation, when upgrading and restarting
    twice, then existing task data is preserved, each task uses General, and each
-   default type exists once.
+   default type exists once. _(This upgrade criterion is superseded by
+   [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md) REQ-GOL-001–003.)_
 2. **AC-CFL-002:** Given a Book task, when opening setup and then recording a
    session, then the book icon and task fields appear in setup and session
    fields appear in logging, without changing occurrence completion.
@@ -306,6 +310,7 @@ navigation drawer; task detail layout follows Tasks REQ-TSK-029.
 12. **AC-CFL-012:** Given a running timer, when closing and reopening the app,
     then the same timer is restored; starting another requires an explicit
     resolution and saving a corrected duration preserves that correction.
+    _(Superseded by [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md) REQ-GOL-005–010: timers are removed.)_
 13. **AC-CFL-013:** Given a custom field with historical values, when renaming,
     retiring, or replacing its kind/unit, then old logs retain their original
     interpretation and incompatible summaries are not combined.

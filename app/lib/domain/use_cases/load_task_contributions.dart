@@ -1,0 +1,64 @@
+import 'package:app/data/repositories/goal_repository.dart';
+import 'package:app/data/repositories/task_repository.dart';
+import 'package:app/data/repositories/tracking_repository.dart';
+import 'package:app/domain/models/goal.dart';
+import 'package:app/domain/use_cases/allocate_log_time.dart';
+import 'package:app/domain/use_cases/load_goal_progress.dart';
+import 'package:app/domain/value_objects/task_id.dart';
+
+/// A goal fed by a task, and what the task adds to the goal's current period,
+/// in seconds for time goals. The contribution is `null` before the first
+/// period begins.
+typedef TaskContribution = ({Goal goal, double? contribution});
+
+/// The active and paused goals linked to one task (REQ-GOL-043).
+class LoadTaskContributions {
+  LoadTaskContributions(
+    this.goals,
+    this.tracking,
+    this.tasks, {
+    required this.clock,
+    this.startOfDay = deviceStartOfDay,
+    this.calculate = calculateInWorker,
+  });
+
+  final GoalRepository goals;
+  final TrackingRepository tracking;
+  final TaskRepository tasks;
+  final DateTime Function() clock;
+  final StartOfDay startOfDay;
+  final GoalCalculator calculate;
+
+  /// Goals oldest first. Throws a [GoalFailure] with `storageUnavailable` when
+  /// goals or activity cannot be read.
+  Future<List<TaskContribution>> execute(TaskId taskId) async {
+    final linked = await goals.loadGoalsForTask(taskId);
+    final today = localDateOf(clock(), startOfDay);
+    // Each goal narrowed to this task counts only what the task adds.
+    final own = [
+      for (final goal in linked)
+        goal.copyWith(
+          tasks: [...goal.tasks.where((link) => link.taskId == taskId)],
+        ),
+    ];
+    final activity = await loadGoalActivity(
+      own,
+      today,
+      tracking: tracking,
+      tasks: tasks,
+      startOfDay: startOfDay,
+    );
+    final result = await calculate(
+      GoalCalculation(
+        goals: own,
+        activity: activity,
+        today: today,
+        startOfDay: startOfDay,
+      ),
+    );
+    return [
+      for (final (i, goal) in linked.indexed)
+        (goal: goal, contribution: result.progress[i].current?.actual),
+    ];
+  }
+}

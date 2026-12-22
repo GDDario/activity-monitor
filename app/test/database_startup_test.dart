@@ -32,9 +32,9 @@ void main() {
       expect(await File(path).exists(), isTrue);
       final db = sqlite3.open(path);
       addTearDown(db.close);
-      expect(db.select('PRAGMA user_version').single.values.single, 9);
-      expect(db.select('SELECT * FROM migrations').length, 9);
-      expect(db.select('SELECT * FROM tasks'), isNotEmpty);
+      expect(db.select('PRAGMA user_version').single.values.single, 1);
+      expect(db.select('SELECT * FROM migrations').length, 1);
+      expect(db.select('SELECT * FROM tasks'), isEmpty);
     },
   );
   testWidgets(

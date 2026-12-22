@@ -26,16 +26,19 @@ class FocusRepository implements FocusStore {
   Future<FocusSession?> load() async {
     final row = (await _request({'operation': 'load'}))['session'] as Map?;
     if (row == null) return null;
-    final end = row['ends_at_ms'] as int?;
+    DateTime? instant(String column) => switch (row[column] as int?) {
+      null => null,
+      final ms => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true),
+    };
     return FocusSession(
       taskId: row['task_id'] as String,
-      occurrenceId: row['occurrence_id'] as String,
+      occurrenceId: row['occurrence_id'] as String?,
+      logId: row['log_id'] as String,
       phase: FocusPhase.values.byName(row['phase'] as String),
       interval: row['interval_number'] as int,
       remaining: Duration(milliseconds: row['remaining_ms'] as int),
-      endsAt: end == null
-          ? null
-          : DateTime.fromMillisecondsSinceEpoch(end, isUtc: true),
+      endsAt: instant('ends_at_ms'),
+      runningSince: instant('running_since_ms'),
     );
   }
 
@@ -45,10 +48,12 @@ class FocusRepository implements FocusStore {
       'operation': 'save',
       'taskId': session.taskId,
       'occurrenceId': session.occurrenceId,
+      'logId': session.logId,
       'phase': session.phase.name,
       'interval': session.interval,
       'remaining': session.pausedRemaining.inMilliseconds,
       'endsAt': session.endsAt?.millisecondsSinceEpoch,
+      'runningSince': session.runningSince?.millisecondsSinceEpoch,
     });
   }
 

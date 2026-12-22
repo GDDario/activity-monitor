@@ -17,8 +17,8 @@ class FocusView extends StatelessWidget {
     builder: (context, _) {
       final l = FocusStrings.of(context), theme = Theme.of(context);
       final palette = ActivityPalette.of(context);
-      final session = model.session, aggregate = model.aggregate;
-      if (session == null || aggregate == null) {
+      final session = model.session, title = model.title;
+      if (session == null || title == null) {
         return Scaffold(
           appBar: AppBar(leading: CloseButton(color: palette.primary)),
           body: Center(
@@ -49,7 +49,10 @@ class FocusView extends StatelessWidget {
                       children: [
                         IconButton(
                           tooltip: l.back,
-                          onPressed: () => Navigator.maybePop(context),
+                          onPressed: () async {
+                            await model.leave();
+                            if (context.mounted) Navigator.maybePop(context);
+                          },
                           icon: const Icon(Icons.keyboard_arrow_down),
                         ),
                         Expanded(
@@ -64,7 +67,7 @@ class FocusView extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                aggregate.task.title.value,
+                                title,
                                 textAlign: TextAlign.center,
                                 style: theme.textTheme.headlineSmall?.copyWith(
                                   color: palette.primary,
@@ -187,8 +190,13 @@ class FocusView extends StatelessWidget {
                         ),
                       ),
                     ],
+                    if (!model.countsTowardGoals) ...[
+                      const SizedBox(height: 12),
+                      _Advice(text: l.notCounted),
+                    ],
                     const SizedBox(height: 20),
-                    ..._steps(context, aggregate),
+                    if (model.aggregate case final aggregate?)
+                      ..._steps(context, aggregate),
                     Wrap(
                       alignment: WrapAlignment.center,
                       spacing: 8,
@@ -259,6 +267,50 @@ class FocusView extends StatelessWidget {
       ),
       const SizedBox(height: 12),
     ];
+  }
+}
+
+/// REQ-GOL-014: this task's focus time is not recorded.
+class _Advice extends StatelessWidget {
+  const _Advice({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ActivityPalette.of(context);
+    return Semantics(
+      liveRegion: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: palette.surfaceMuted,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: palette.border),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ExcludeSemantics(
+                child: Icon(
+                  Icons.info_outline,
+                  size: 20,
+                  color: palette.mutedInk,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  text,
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: palette.ink),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

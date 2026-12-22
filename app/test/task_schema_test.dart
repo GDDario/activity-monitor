@@ -2,23 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'package:app/data/services/database/migrations.dart';
-import 'package:app/data/services/database/migrations/migration_0004_create_task_tables.dart';
-
-import 'helpers/task_migration_fixture.dart';
 
 void main() {
   late Database db;
   setUp(() {
     db = sqlite3.openInMemory();
-    migrateDatabase(
-      db,
-      migrations: [
-        ...historicalTaskMigrations(),
-        const Migration0004CreateTaskTables(),
-      ],
-    );
-    db.execute('DELETE FROM tasks');
-    db.execute('DELETE FROM calendar_participants');
+    migrateDatabase(db);
   });
   tearDown(() => db.close());
 

@@ -212,6 +212,20 @@ List<TaskRow> readTaskStreakHistory(
   }
 }
 
+/// The completed, non-deleted occurrences of [ids] effective from [from]
+/// through [through].
+List<TaskRow> readCompletedOccurrences(
+  Database db,
+  List<String> ids,
+  String from,
+  String through,
+) => _rows(
+  db.select(
+    'SELECT task_id,effective_date FROM task_occurrences WHERE task_id IN (${_placeholders(ids.length)}) AND completed=1 AND deleted_at_utc IS NULL AND effective_date>=? AND effective_date<=? ORDER BY effective_date,task_id,id',
+    [...ids, from, through],
+  ),
+);
+
 class TaskDatabaseConflict implements Exception {
   const TaskDatabaseConflict(this.code);
   final String code;

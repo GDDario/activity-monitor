@@ -226,7 +226,17 @@ double? suggestedDailyPace({
       ).difference(DateTime.utc(today.year, today.month, today.day)).inDays +
       1;
   if (days <= 0) return null;
-  final pace = math.max(0, remaining) / days;
+  return paceOver(remaining: remaining, days: days, wholeUnits: wholeUnits);
+}
+
+/// What each of [days], which must be positive, has to add to cover
+/// [remaining], rounded up for whole units.
+double paceOver({
+  required double remaining,
+  required int days,
+  bool wholeUnits = false,
+}) {
+  final pace = math.max(0.0, remaining) / days;
   return wholeUnits ? pace.ceilToDouble() : pace;
 }
 

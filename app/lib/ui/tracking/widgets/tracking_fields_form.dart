@@ -77,7 +77,9 @@ class _TrackingFieldsFormState extends State<TrackingFieldsForm> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: _FieldInput(
-                  key: ValueKey('${field.id}:${model.type.revision}'),
+                  key: ValueKey(
+                    '${field.id}:${model.type.revision}:${model.fillsOf(field.id)}',
+                  ),
                   field: field,
                   focusNode: nodes.putIfAbsent(
                     field.id,
@@ -129,14 +131,22 @@ class _FieldInput extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = TrackingStrings.of(context), f = field;
     final label = '${l.field(f, builtin: builtin)}${f.required ? ' *' : ''}';
+    final unit = f.unit.isEmpty
+        ? null
+        : builtin
+        ? l.text(f.unit)
+        : f.unit;
+    // Beside large text on a narrow screen, the unit would clip the value.
+    final unitBelow =
+        MediaQuery.sizeOf(context).width <
+        MediaQuery.textScalerOf(context).scale(240);
     final decoration = InputDecoration(
       labelText: label,
-      suffixText: f.unit.isEmpty
-          ? null
-          : builtin
-          ? l.text(f.unit)
-          : f.unit,
+      suffixText: unitBelow ? null : unit,
+      helperText: unitBelow ? unit : null,
+      helperMaxLines: 2,
       errorText: error == null ? null : l.error(error),
+      errorMaxLines: 8,
       floatingLabelBehavior: FloatingLabelBehavior.always,
     );
     switch (f.kind) {

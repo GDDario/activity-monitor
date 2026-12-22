@@ -1,4 +1,6 @@
+import 'package:app/domain/models/session_time.dart';
 import 'package:app/domain/value_objects/local_date.dart';
+import 'package:app/domain/value_objects/time_segment.dart';
 
 enum FieldKind {
   text,
@@ -199,6 +201,13 @@ class TaskType {
   final bool builtin, hidden, notice;
   final int revision;
   final List<TrackingField> fields;
+
+  /// The field holding the session duration: the first session-level Duration
+  /// field in type order, or null if the type records none (REQ-GOL-005).
+  TrackingField? get sessionDurationField => fields
+      .where((f) => f.kind == FieldKind.duration && f.scope == FieldScope.log)
+      .firstOrNull;
+
   Map<String, String> validateValues(
     Map<String, Object?> values,
     FieldScope scope,
@@ -353,49 +362,43 @@ class ActivityLog {
     Map<String, Object?> values = const {},
     this.revision = 0,
     this.occurrenceId,
-  }) : recordedAt = recordedAt.toUtc(),
+    List<TimeSegment> segments = const [],
+  }) : segments = segments.isEmpty ? const [] : SessionTime(segments).segments,
+       recordedAt = segments.isEmpty
+           ? recordedAt.toUtc()
+           : segments.first.start,
        values = trackingValues(values) {
     if (id.isEmpty ||
         taskId.isEmpty ||
         revision < 0 ||
-        type.validateValues(values, FieldScope.log).isNotEmpty) {
+        // A focus log may leave required fields empty until the user saves it
+        // (REQ-GOL-011); see [missingRequiredValues].
+        type
+            .validateValues(values, FieldScope.log)
+            .values
+            .any((error) => error != 'required')) {
       throw ArgumentError('Invalid activity log');
     }
   }
   final String id, taskId;
   final String? occurrenceId;
+
+  /// The required fields of this log that have no value, by field id. Only a
+  /// focus log is stored in this state; saving requires them.
+  Map<String, String> get missingRequiredValues => {
+    for (final e in type.validateValues(values, FieldScope.log).entries)
+      if (e.value == 'required') e.key: e.value,
+  };
+
+  /// The session start: the first segment start when the log has [segments].
   final DateTime recordedAt;
+
+  /// When the logged time occurred, ordered and not overlapping; empty for a
+  /// log with only a session instant (REQ-GOL-010).
+  final List<TimeSegment> segments;
   final TaskType type;
   final Map<String, Object?> values;
   final int revision;
-}
-
-class TrackingTimer {
-  TrackingTimer({
-    required this.taskId,
-    required this.fieldId,
-    required DateTime startedAt,
-    this.stoppedSeconds,
-    this.revision = 0,
-  }) : startedAt = startedAt.toUtc() {
-    if (taskId.isEmpty ||
-        fieldId.isEmpty ||
-        revision < 0 ||
-        stoppedSeconds != null &&
-            (!stoppedSeconds!.isFinite || stoppedSeconds! < 0)) {
-      throw ArgumentError('Invalid timer');
-    }
-  }
-  final String taskId, fieldId;
-  final DateTime startedAt;
-  final double? stoppedSeconds;
-  final int revision;
-  double elapsed(DateTime now) =>
-      stoppedSeconds ??
-      (now.difference(startedAt).inMilliseconds / 1000).clamp(
-        0,
-        double.maxFinite,
-      );
 }
 
 TaskType generalTaskType() => TaskType(

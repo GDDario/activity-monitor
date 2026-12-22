@@ -12,26 +12,55 @@ import 'package:app/data/repositories/tracking_repository.dart';
 import 'package:app/data/services/tracking_database.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/value_objects/local_date.dart';
+import 'package:app/domain/value_objects/time_segment.dart';
 import 'package:app/ui/core/theme/activity_theme.dart';
 import 'package:app/ui/tracking/view_models/log_editor_model.dart';
 import 'package:app/ui/tracking/view_models/tracking_view_model.dart';
+import 'package:app/ui/tracking/views/activity_log_view.dart';
 import 'package:app/ui/tracking/views/task_tracking_view.dart';
 import 'package:app/ui/tracking/views/type_manager_view.dart';
 
+import '../helpers/timer_controls.dart';
+
 class _Repository extends TrackingRepository {
   _Repository() : super(const TrackingDatabase('unused'));
-  ActivityLog? saved;
+  final saved = <ActivityLog>[];
   @override
   Future<void> saveLog(
     ActivityLog log, {
     required int taskRevision,
     int? expected,
-    int? timerRevision,
     required DateTime now,
-  }) async {
-    saved = log;
+  }) async => saved.add(log);
+}
+
+/// The app fonts make the layout and the review images realistic.
+Future<void> _loadAppFonts() async {
+  var directory = File(Platform.resolvedExecutable).parent;
+  final files = <String, File>{
+    'Manrope': File('assets/fonts/Manrope.ttf'),
+    'Newsreader': File('assets/fonts/Newsreader.ttf'),
+    'Roboto': File('assets/fonts/Manrope.ttf'),
+  };
+  for (var i = 0; i < 6; i++, directory = directory.parent) {
+    final icons = File(
+      '${directory.path}/material_fonts/MaterialIcons-Regular.otf',
+    );
+    if (icons.existsSync()) {
+      files['MaterialIcons'] = icons;
+      break;
+    }
+  }
+  for (final MapEntry(key: family, value: file) in files.entries) {
+    if (!file.existsSync()) continue;
+    final bytes = file.readAsBytesSync();
+    await (FontLoader(
+      family,
+    )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
   }
 }
+
+const _delegates = GlobalMaterialLocalizations.delegates;
 
 void main() {
   setUpAll(() async {
@@ -112,7 +141,7 @@ void main() {
               theme: ActivityTheme.light(),
               locale: Locale(pt ? 'pt' : 'en', pt ? 'BR' : 'US'),
               supportedLocales: const [Locale('en', 'US'), Locale('pt', 'BR')],
-              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              localizationsDelegates: _delegates,
               builder: (c, child) => MediaQuery(
                 data: MediaQuery.of(c)
                     .copyWith(textScaler: TextScaler.linear(pt ? 2 : 1)),
@@ -164,6 +193,48 @@ void main() {
       );
     }
   }
+  for (final pt in [false, true]) {
+    testWidgets('task details offer no timer control Portuguese=$pt', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final study = builtinTaskTypes().firstWhere((t) => t.icon == 'study');
+      final repo = _Repository();
+      addTearDown(repo.dispose);
+      final model = TrackingViewModel(
+        repo,
+        newId: () => 'new',
+        clock: () => DateTime(2026, 11, 19, 12),
+      );
+      addTearDown(model.dispose);
+      model.detail = TrackingDetail(
+        id: 'study',
+        title: 'Algebra',
+        revision: 0,
+        setup: TrackingSetup(type: study),
+        logs: [],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ActivityTheme.light(),
+          locale: Locale(pt ? 'pt' : 'en', pt ? 'BR' : 'US'),
+          supportedLocales: const [Locale('en', 'US'), Locale('pt', 'BR')],
+          localizationsDelegates: _delegates,
+          home: TaskTrackingView(model: model),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text(pt ? 'Registrar progresso' : 'Record progress'),
+        findsOneWidget,
+      );
+      expectNoTimerControl();
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
   testWidgets('type manager renders immutable defaults and custom creation', (
     tester,
   ) async {
@@ -194,37 +265,298 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
   });
-  test(
-    'stopped timer becomes an editable log draft and is consumed on save',
-    () async {
-      final repo = _Repository();
-      addTearDown(repo.dispose);
-      final type = builtinTaskTypes().firstWhere((t) => t.icon == 'study');
-      final model = TrackingViewModel(
-        repo,
-        newId: () => 'new',
-        clock: () => DateTime.utc(2026, 11, 19),
-      );
+  group('log editor view', () {
+    setUpAll(_loadAppFonts);
+    final boundary = GlobalKey();
+    final now = DateTime(2026, 11, 20, 18, 0, 30);
+    DateTime at(int hour, [int minute = 0]) =>
+        DateTime(2026, 11, 20, hour, minute);
+    TimeSegment segment(DateTime start, DateTime end) =>
+        TimeSegment(start, end);
+    final study = builtinTaskTypes().singleWhere((t) => t.name == 'Study');
+    LogEditorModel editor(TrackingViewModel owner, [ActivityLog? original]) {
+      final model = LogEditorModel(owner, original: original);
       addTearDown(model.dispose);
-      model.detail = TrackingDetail(
-        id: 'study',
-        title: 'Study',
+      return model;
+    }
+
+    Future<(LogEditorModel, _Repository)> show(
+      WidgetTester tester, {
+      bool pt = false,
+      bool compact = true,
+      TaskType? type,
+      List<TimeSegment> stored = const [],
+    }) async {
+      tester.view.physicalSize = compact
+          ? const Size(320, 640)
+          : const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      type ??= study;
+      final repository = _Repository();
+      addTearDown(repository.dispose);
+      final owner = TrackingViewModel(
+        repository,
+        newId: () => 'new',
+        clock: () => now,
+      );
+      addTearDown(owner.dispose);
+      owner.detail = TrackingDetail(
+        id: 'task',
+        title: 'Algebra',
         revision: 0,
         setup: TrackingSetup(type: type),
-        logs: [],
-        timer: TrackingTimer(
-          taskId: 'study',
-          fieldId: 'duration',
-          startedAt: DateTime.utc(2026, 11, 18),
-          stoppedSeconds: 300,
+        logs: const [],
+      );
+      final model = editor(
+        owner,
+        stored.isEmpty
+            ? null
+            : ActivityLog(
+                id: 'old',
+                taskId: 'task',
+                recordedAt: stored.first.start,
+                type: type,
+                values: const {'duration': 1800},
+                segments: stored,
+              ),
+      );
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: boundary,
+          child: MaterialApp(
+            theme: ActivityTheme.light(),
+            locale: Locale(pt ? 'pt' : 'en', pt ? 'BR' : 'US'),
+            supportedLocales: const [Locale('en', 'US'), Locale('pt', 'BR')],
+            localizationsDelegates: _delegates,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(compact ? 2 : 1)),
+              child: child!,
+            ),
+            home: ActivityLogView(model: model),
+          ),
         ),
       );
-      final editor = LogEditorModel(model);
-      addTearDown(editor.dispose);
-      expect(editor.values['duration'], 300);
-      editor.set('duration', 240);
-      expect(await editor.save(), true);
-      expect(repo.saved!.values['duration'], 240);
-    },
-  );
+      await tester.pumpAndSettle();
+      return (model, repository);
+    }
+
+    Future<void> capture(WidgetTester tester, String name) =>
+        tester.runAsync(() async {
+          final render =
+              boundary.currentContext!.findRenderObject()
+                  as RenderRepaintBoundary;
+          final image = await render.toImage();
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          await Directory('../.scratches/task9').create(recursive: true);
+          await File('../.scratches/task9/$name.png')
+              .writeAsBytes(bytes!.buffer.asUint8List());
+          image.dispose();
+        });
+
+    Finder durationInput() => find.byType(TextFormField).first;
+
+    Future<void> reveal(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+    }
+
+    for (final pt in [false, true]) {
+      final locale = pt ? 'pt' : 'en';
+      testWidgets('time fields and errors fit 320 px doubled text $locale', (
+        tester,
+      ) async {
+        final (model, repository) = await show(tester, pt: pt);
+        String tr(String en, String br) => pt ? br : en;
+        final exceeds = find.text(
+          tr(
+            'The duration cannot be longer than the recorded time.',
+            'A duração não pode ser maior que o tempo registrado.',
+          ),
+        );
+        final order = find.text(
+          tr(
+            'The finish must be after the start.',
+            'O término deve ser depois do início.',
+          ),
+        );
+        final future = find.text(
+          tr(
+            'The session cannot end in the future. '
+                'Choose an earlier time or a shorter duration.',
+            'A atividade não pode terminar no futuro. '
+                'Escolha um horário anterior ou uma duração menor.',
+          ),
+        );
+        expect(
+          find.text(tr('Start date and time', 'Data e hora de início')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(tr('Add finish time', 'Adicionar término')),
+          findsOneWidget,
+        );
+        await capture(tester, 'new-$locale');
+
+        model
+          ..changeDate(at(14))
+          ..changeFinish(at(15));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(tr('Finish (optional)', 'Término (opcional)')),
+          findsOneWidget,
+        );
+        expect(
+          find.byTooltip(tr('Remove finish', 'Remover término')),
+          findsOneWidget,
+        );
+        expect(find.text('3600'), findsOneWidget);
+        await capture(tester, 'finish-$locale');
+        final input = tester
+            .state<EditableTextState>(find.byType(EditableText).first)
+            .renderEditable;
+        expect(
+          input.getMaxIntrinsicWidth(double.infinity),
+          lessThanOrEqualTo(input.size.width),
+          reason: 'the unit must not clip the duration',
+        );
+
+        await reveal(tester, durationInput());
+        await tester.enterText(durationInput(), '4200');
+        await tester.pumpAndSettle();
+        expect(exceeds, findsOneWidget);
+        expect(
+          tester.renderObject<RenderParagraph>(exceeds).didExceedMaxLines,
+          isFalse,
+        );
+        await tester.tap(find.byType(FilledButton));
+        await tester.pumpAndSettle();
+        expect(repository.saved, isEmpty);
+        await reveal(tester, exceeds);
+        await capture(tester, 'exceeds-$locale');
+
+        model.changeFinish(at(13));
+        await tester.pumpAndSettle();
+        await reveal(tester, order);
+        await capture(tester, 'order-$locale');
+
+        model
+          ..changeFinish(null)
+          ..changeDate(at(17, 30));
+        await tester.pumpAndSettle();
+        await reveal(tester, future);
+        await capture(tester, 'future-$locale');
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+    }
+
+    testWidgets('saving brings an off-screen time error into view', (
+      tester,
+    ) async {
+      final (model, repository) = await show(tester);
+      // A start picked 30 minutes ago, so an hour ends in the future.
+      model.changeDate(model.recordedAt.subtract(const Duration(minutes: 30)));
+      await reveal(tester, durationInput());
+      await tester.enterText(durationInput(), '3600');
+      await tester.drag(
+        find.byType(SingleChildScrollView),
+        const Offset(0, -2000),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(FilledButton));
+      await tester.pumpAndSettle();
+
+      final error = find.textContaining('cannot end in the future');
+      final view = tester.getRect(find.byType(SingleChildScrollView));
+      expect(view.overlaps(tester.getRect(error)), isTrue);
+      expect(repository.saved, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('a finish is added and removed with the pickers', (
+      tester,
+    ) async {
+      final (model, _) = await show(tester, compact: false);
+
+      await tester.tap(find.text('Add finish time'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      expect(model.finish, model.recordedAt);
+      expect(find.text('The finish must be after the start.'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Remove finish'));
+      await tester.pumpAndSettle();
+      expect(model.finish, isNull);
+      expect(find.text('Add finish time'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('a finish moved past today can still be corrected', (
+      tester,
+    ) async {
+      final (model, _) = await show(
+        tester,
+        compact: false,
+        stored: [segment(at(14), at(15))],
+      );
+      model.changeDate(at(23, 30));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.event_available_outlined));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    for (final pt in [false, true]) {
+      final locale = pt ? 'pt' : 'en';
+      testWidgets('a type without Duration shows only the start $locale', (
+        tester,
+      ) async {
+        await show(tester, pt: pt, type: generalTaskType());
+
+        expect(
+          find.text(pt ? 'Data e hora da atividade' : 'Session date and time'),
+          findsOneWidget,
+        );
+        expect(
+          find.text(pt ? 'Adicionar término' : 'Add finish time'),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets('several periods are explained, not editable $locale', (
+        tester,
+      ) async {
+        await show(
+          tester,
+          pt: pt,
+          stored: [segment(at(9), at(10)), segment(at(11), at(12))],
+        );
+
+        final note = find.textContaining(
+          pt ? 'Registrada em 2 períodos' : 'Recorded in 2 periods',
+        );
+        expect(note, findsOneWidget);
+        expect(
+          find.text(pt ? 'Adicionar término' : 'Add finish time'),
+          findsNothing,
+        );
+        await reveal(tester, note);
+        await capture(tester, 'periods-$locale');
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+    }
+  });
 }

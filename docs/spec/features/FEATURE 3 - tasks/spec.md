@@ -529,6 +529,9 @@ Then it reports a conflict and preserves the newer state
 
 ### Integration, upgrade, and presentation
 
+_The upgrade criteria AC-TSK-030 and AC-TSK-031 below are superseded by
+[FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md) REQ-GOL-001–003._
+
 ```text
 AC-TSK-029
 Given a calendar selection with cadence and participant filters
@@ -706,6 +709,9 @@ for cards and child summaries rather than one query per card.
 
 ### Migration, compatibility, and rollback
 
+_The migration `0004` upgrade path described in this section is superseded by
+[FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md) REQ-GOL-001–003._
+
 The current implementation has migrations `0001` through `0003`,
 `calendar_entries(id, title, date, cadence, completed)`,
 `calendar_participants`, and `calendar_entry_participants`. Migration history
@@ -810,7 +816,7 @@ section at the end of the task editor.
 
 1. **REQ-FOC-001 — Entry points:** Each incomplete task card on Today and
    Calendar, and its task details, MUST offer Start focus. Completed occurrences
-   MUST NOT.
+   MUST NOT. _(Entry points superseded by [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md) REQ-GOL-049.)_
 2. **REQ-FOC-002 — Intervals:** A session MUST count down a 25 minute focus
    interval, a 5 minute short break, or a 15 minute long break, over cycles of
    four focus intervals. Completing or skipping focus intervals 1–3 MUST select
@@ -823,7 +829,9 @@ section at the end of the task editor.
 4. **REQ-FOC-004 — One session:** At most one focus session MUST exist. Starting
    focus on another occurrence MUST require explicitly ending the current one.
    A running focus countdown and a running duration timer (REQ-CFL-022) MUST NOT
-   coexist; the refused action MUST explain why and change nothing.
+   coexist; the refused action MUST explain why and change nothing. _(The
+   duration-timer sentence is superseded by [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md) REQ-GOL-007; the focus
+   session is the only timer.)_
 5. **REQ-FOC-005 — Durability:** The session MUST survive leaving the screen and
    restarting the app. A running countdown includes time away; if it elapsed,
    the next interval MUST be shown, paused. Remaining time MUST never be
@@ -835,6 +843,7 @@ section at the end of the task editor.
    Focus card with its task and remaining time that reopens the session.
 8. **REQ-FOC-008 — Lifecycle:** A session whose occurrence is completed or
    deleted MUST end. Failures MUST be reported without losing the saved session.
+   _(Lifecycle superseded by [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md) REQ-GOL-011–015.)_
 9. **REQ-FOC-009 — Presentation:** The screen MUST use the existing palette
    (forest for focus, terracotta for breaks), editorial numerals, compact
    controls with at least 48 logical pixel targets, both supported languages,
@@ -846,6 +855,8 @@ section at the end of the task editor.
 
 Out of scope: configurable durations, alerts or notifications while the app is
 away, automatically recording focused time, and per-companion sessions.
+_(The exclusion of automatically recording focused time is superseded by
+[FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md) REQ-GOL-011–015.)_
 
 ### Focus acceptance criteria
 
@@ -858,6 +869,7 @@ away, automatically recording focused time, and per-companion sessions.
 - **AC-FOC-004:** Given a session for one task, when starting focus on another,
   then nothing changes unless the user confirms ending the first.
 - **AC-FOC-005:** Given a running duration timer, when starting focus (or the
-  reverse), then the second is refused with an explanation.
+  reverse), then the second is refused with an explanation. _(Superseded by
+  [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md) REQ-GOL-007.)_
 - **AC-FOC-006:** Given a new or existing task, when the editor opens, then
   Companions is last and folded; expanding shows the selector and keeps choices.
