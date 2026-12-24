@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 
 import 'package:app/data/services/goal_database.dart';
 import 'package:app/domain/models/goal.dart';
@@ -9,9 +10,16 @@ import 'package:app/domain/value_objects/task_id.dart';
 /// `validation` (with a code per field), `conflict`, `notFound`, or
 /// `storageUnavailable`.
 class GoalFailure implements Exception {
-  const GoalFailure(this.code, [this.fields = const {}]);
+  const GoalFailure(this.code, [this.fields = const {}, this.cause]);
   final String code;
   final Map<String, String> fields;
+
+  /// The technical cause, for diagnosis only: SQLite result codes or an error
+  /// type, never paths, SQL, or activity content.
+  final String? cause;
+
+  @override
+  String toString() => 'GoalFailure(${[code, ?cause].join(', ')})';
 }
 
 /// Stored goals. Every change names the revision it is based on, or is based
@@ -213,10 +221,13 @@ class GoalRepository {
   Future<Map<String, Object?>> _request(Map<String, Object?> data) async {
     final result = await database.request(data);
     if (result['failure'] case final String code) {
-      throw GoalFailure(
+      final failure = GoalFailure(
         code,
         Map<String, String>.from(result['fields'] as Map? ?? const {}),
+        result['cause'] as String?,
       );
+      if (code == 'storageUnavailable') _log(data['operation'], failure);
+      throw failure;
     }
     return result;
   }
@@ -225,11 +236,23 @@ class GoalRepository {
     final result = await _request({'operation': 'load', ...filter});
     try {
       return [for (final row in result['goals'] as List) _decode(row as Map)];
-    } catch (_) {
+    } catch (e) {
       // Stored rows that no longer form a valid goal cannot be presented.
-      throw const GoalFailure('storageUnavailable');
+      final failure = GoalFailure(
+        'storageUnavailable',
+        const {},
+        '${e.runtimeType}',
+      );
+      _log('load', failure);
+      throw failure;
     }
   }
+
+  void _log(Object? operation, GoalFailure failure) => developer.log(
+    'Goal database operation unavailable',
+    name: 'goal_repository',
+    error: '$operation:${failure.cause}',
+  );
 }
 
 Map<String, Object?> _encode(Goal goal) => {

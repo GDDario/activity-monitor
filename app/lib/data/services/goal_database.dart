@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
 
@@ -6,11 +8,18 @@ import 'package:sqlite3/sqlite3.dart';
 /// A goal travels as a map of its `goals` columns plus the `tasks`, `targets`,
 /// and `breaks` rows that belong to it.
 class GoalDatabase {
-  const GoalDatabase(this.path);
+  const GoalDatabase(
+    this.path, {
+    this.lockTimeout = const Duration(seconds: 5),
+  });
   final String path;
 
+  /// The limit for each wait for another connection's lock. One save can wait
+  /// twice: to start its transaction and to commit it.
+  final Duration lockTimeout;
+
   Future<Map<String, Object?>> request(Map<String, Object?> request) =>
-      compute(_worker, {...request, 'path': path});
+      compute(_worker, {...request, 'path': path, 'lockTimeout': lockTimeout});
 }
 
 class _Rejected implements Exception {
@@ -24,7 +33,7 @@ Map<String, Object?> _worker(Map<String, Object?> r) {
   try {
     db = sqlite3.open(r['path'] as String, mode: OpenMode.readWrite);
     db.execute('PRAGMA foreign_keys=ON');
-    db.execute('PRAGMA busy_timeout=5000');
+    _waitForLocks(db, r['lockTimeout'] as Duration);
     // One transaction keeps a goal and its parts consistent, read or written.
     db.execute(r['operation'] == 'load' ? 'BEGIN' : 'BEGIN IMMEDIATE');
     var result = const <String, Object?>{};
@@ -46,16 +55,32 @@ Map<String, Object?> _worker(Map<String, Object?> r) {
     return {'failure': e.code, 'fields': e.fields};
   } on SqliteException catch (e) {
     _rollback(db);
-    // 19 is SQLITE_CONSTRAINT.
+    // 19 is SQLITE_CONSTRAINT. Only the codes leave the worker: the message,
+    // statement, and parameters may hold paths or activity content.
     return {
       'failure': e.resultCode == 19 ? 'validation' : 'storageUnavailable',
+      'cause': 'SQLite ${e.resultCode}, extended ${e.extendedResultCode}',
     };
-  } catch (_) {
+  } catch (e) {
     _rollback(db);
-    return {'failure': 'storageUnavailable'};
+    return {'failure': 'storageUnavailable', 'cause': '${e.runtimeType}'};
   } finally {
     db?.close();
   }
+}
+
+/// Used instead of `PRAGMA busy_timeout`, which counts the sleeps it asked for
+/// rather than the time that passed. The Dart profiler, which `flutter run` and
+/// `flutter test` turn on, interrupts those sleeps with signals on Linux, so 5
+/// seconds ran out in about 60 ms.
+void _waitForLocks(Database db, Duration timeout) {
+  final waited = Stopwatch()..start();
+  db.busyHandler = (attempts) {
+    if (attempts == 0) waited.reset();
+    if (waited.elapsed >= timeout) return false;
+    sleep(const Duration(milliseconds: 5));
+    return true;
+  };
 }
 
 void _rollback(Database? db) {

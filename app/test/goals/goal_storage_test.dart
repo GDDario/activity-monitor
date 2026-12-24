@@ -108,6 +108,10 @@ Matcher _fails(String code, [Map<String, String> fields = const {}]) => throwsA(
       .having((e) => e.fields, 'fields', fields),
 );
 
+/// 'saved', or the text a [GoalFailure] shows in logs and test output.
+Future<String> _outcome(Future<void> operation) =>
+    operation.then((_) => 'saved').onError<GoalFailure>((e, _) => e.toString());
+
 List<String> _linked(Goal goal) => [for (final t in goal.tasks) t.taskId.value];
 
 List<(GoalBreakKind, LocalDate, LocalDate?)> _breaks(Goal goal) => [
@@ -259,6 +263,59 @@ void main() {
       await expectLater(repository.loadGoals(), _fails('storageUnavailable'));
     });
 
+    test('a storage failure names its SQLite codes and no path', () async {
+      final store = await _store();
+      final repository = GoalRepository(
+        GoalDatabase('${store.path}.missing'),
+        newId: () => 'id',
+        clock: () => store.now,
+      );
+      addTearDown(repository.dispose);
+
+      // 14 is SQLITE_CANTOPEN.
+      expect(
+        await _outcome(repository.loadGoals()),
+        'GoalFailure(storageUnavailable, SQLite 14, extended 14)',
+      );
+    });
+
+    test('an invalid stored goal reports an error type and no value', () async {
+      final store = await _store();
+      final repository = store.open();
+      await repository.saveGoal(_goal());
+      store.sql((db) {
+        db.execute('PRAGMA ignore_check_constraints=ON');
+        db.execute("UPDATE goals SET measure='private text'");
+      });
+
+      expect(
+        await _outcome(repository.loadGoals()),
+        'GoalFailure(storageUnavailable, ArgumentError)',
+      );
+    });
+
+    test(
+      'a constraint failure names its extended code and no content',
+      () async {
+        final repository = (await _store()).open();
+        GoalBreak shared() => GoalBreak(
+          id: 'shared',
+          kind: GoalBreakKind.manual,
+          from: _thursday,
+          until: _thursday,
+        );
+        await repository.saveGoal(_goal(id: 'first', breaks: [shared()]));
+
+        // 19 is SQLITE_CONSTRAINT and 1555 is SQLITE_CONSTRAINT_PRIMARYKEY.
+        expect(
+          await _outcome(
+            repository.saveGoal(_goal(id: 'second', breaks: [shared()])),
+          ),
+          'GoalFailure(validation, SQLite 19, extended 1555)',
+        );
+      },
+    );
+
     test('rejects a goal without tasks and stores nothing', () async {
       final store = await _store();
       final repository = store.open();
@@ -403,10 +460,46 @@ void main() {
           repository
               .saveGoal(_goal(title: title), expected: 0)
               .then((_) => 'saved')
-              .onError<GoalFailure>((e, _) => e.code),
+              .onError<GoalFailure>((e, _) => e.cause == null ? e.code : '$e'),
       ]);
 
       expect(results, unorderedEquals(['saved', 'conflict']));
+    });
+
+    test('a save waits for a change that takes a while to finish', () async {
+      final store = await _store();
+      final repository = store.open();
+      final other = sqlite3.open(store.path);
+      addTearDown(other.close);
+      other.execute('BEGIN IMMEDIATE');
+
+      final save = _outcome(repository.saveGoal(_goal()));
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      other.execute('COMMIT');
+
+      expect(await save, 'saved');
+    });
+
+    test('a save gives up on a change that does not finish', () async {
+      final store = await _store();
+      final repository = GoalRepository(
+        GoalDatabase(
+          store.path,
+          lockTimeout: const Duration(milliseconds: 200),
+        ),
+        newId: () => 'id',
+        clock: () => store.now,
+      );
+      addTearDown(repository.dispose);
+      final other = sqlite3.open(store.path);
+      addTearDown(other.close);
+      other.execute('BEGIN IMMEDIATE');
+
+      // 5 is SQLITE_BUSY.
+      expect(
+        await _outcome(repository.saveGoal(_goal())),
+        'GoalFailure(storageUnavailable, SQLite 5, extended 5)',
+      );
     });
   });
 
