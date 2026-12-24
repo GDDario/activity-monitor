@@ -55,7 +55,8 @@ final class RuntimeProfile {
     return directory;
   }
 
-  // Reserve ~ for encoded names so a literal slug cannot alias an escape.
+  // Reserve ~ for encoded names so a literal slug cannot alias an escape, and
+  // dev for the title of the unnamed profile.
   static String _component(String name) {
     if (RegExp(r'^[a-zA-Z0-9_-][a-zA-Z0-9._-]*$').hasMatch(name) &&
         (!(Platform.isWindows || Platform.isMacOS) ||
@@ -64,7 +65,8 @@ final class RuntimeProfile {
         !RegExp(
           r'^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)',
           caseSensitive: false,
-        ).hasMatch(name)) {
+        ).hasMatch(name) &&
+        name.toLowerCase() != 'dev') {
       return name;
     }
     final hex = utf8

@@ -95,6 +95,26 @@ void main() {
     expect(resolve().title, 'Activity Monitor - dev');
   });
 
+  test('names equal to the reserved dev are encoded', () {
+    final main = resolve();
+    for (final (name, encoded) in [
+      ('dev', '~646576'),
+      ('Dev', '~446576'),
+      ('DEV', '~444556'),
+    ]) {
+      marker.writeAsStringSync('gitdir: /repo/.git/worktrees/$name');
+      for (final profile in [resolve(), resolve(name: name)]) {
+        expect(profile.title, 'Activity Monitor - $encoded');
+        expect(profile.title, isNot(main.title));
+        expect(
+          profile.dataDirectory(root).path,
+          '${root.path}/dev/worktrees/$encoded',
+        );
+      }
+    }
+    expect(resolve(name: 'dev-2').title, 'Activity Monitor - dev-2');
+  });
+
   test('unsafe names have distinct stable single-component folders', () {
     final paths = <String>{};
     for (final name in [

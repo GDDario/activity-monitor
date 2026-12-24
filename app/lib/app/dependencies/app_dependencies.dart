@@ -78,7 +78,9 @@ class CalendarRangeRequest {
 
 final calendarRangeRequestProvider = Provider((ref) => CalendarRangeRequest());
 
-final calendarDataProvider = FutureProvider<CalendarData>((ref) async {
+final calendarDataProvider = FutureProvider<CalendarData>(retry: neverRetry, (
+  ref,
+) async {
   final path = await ref.watch(databaseInitializationProvider.future);
   final days = CalendarState(ref.read(taskClockProvider)()).visibleDays;
   LocalDate local(DateTime d) => LocalDate(d.year, d.month, d.day);

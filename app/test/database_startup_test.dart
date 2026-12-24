@@ -10,6 +10,7 @@ import 'helpers/profile_ready.dart';
 import 'package:app/app/activity_monitor_app.dart';
 import 'package:app/app/runtime_profile.dart';
 import 'package:app/app/dependencies/app_dependencies.dart';
+import 'package:app/data/services/database/app_database.dart';
 
 void main() {
   test(
@@ -65,6 +66,45 @@ void main() {
     },
   );
 
+  for (final hasRelease in [false, true]) {
+    final state = hasRelease ? 'existing' : 'missing';
+    test('a corrupt development database is reported and leaves the $state '
+        'release file as it was', () async {
+      final root = Directory('../.scratches')..createSync(recursive: true);
+      final directory = root.createTempSync('corrupt-');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final releaseFile = File('${directory.path}/activity_monitor.db');
+      // A usable release database, so that falling back to it would succeed.
+      if (hasRelease) initializeDatabaseAtPath(releaseFile.path);
+      final release = hasRelease ? releaseFile.readAsBytesSync() : null;
+      final corrupt = 'not a database ' * 100;
+      final development = File('${directory.path}/dev/activity_monitor.db')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(corrupt);
+      final container = ProviderContainer(
+        overrides: [
+          databaseDirectoryProvider.overrideWithValue(() async => directory),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await expectLater(
+        container.read(databaseInitializationProvider.future),
+        throwsA(isA<SqliteException>()),
+      );
+
+      expect(
+        directory
+            .listSync(recursive: true)
+            .whereType<File>()
+            .map((file) => file.path),
+        unorderedEquals([development.path, if (hasRelease) releaseFile.path]),
+      );
+      expect(development.readAsStringSync(), corrupt);
+      if (hasRelease) expect(releaseFile.readAsBytesSync(), release);
+    });
+  }
+
   testWidgets(
     'starts database initialization on Today without opening calendar',
     (tester) async {
@@ -110,6 +150,42 @@ void main() {
     );
   });
 
+  testWidgets('a corrupt development database is reported on the first screen, '
+      'and Retry opens it after a repair', (tester) async {
+    final root = Directory('../.scratches')..createSync(recursive: true);
+    final directory = root.createTempSync('corrupt-');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final development = File('${directory.path}/dev/activity_monitor.db')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('not a database ' * 100);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseDirectoryProvider.overrideWithValue(() async => directory),
+        ],
+        child: const ActivityMonitorApp(),
+      ),
+    );
+
+    // The database opens in an isolate, which needs real time. The clock of the
+    // app does not advance, so a failure that waits for a retry stays hidden.
+    Future<void> waitFor(Finder finder) async {
+      for (var i = 0; i < 100 && finder.evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump();
+      }
+      expect(finder, findsOneWidget);
+    }
+
+    await waitFor(find.text('Your profile is unavailable. Please try again.'));
+
+    development.deleteSync();
+    await tester.tap(find.text('Retry'));
+    await waitFor(find.text('Welcome to your rhythm'));
+  });
+
   testWidgets('calendar shows unavailable when startup initialization fails', (
     tester,
   ) async {
@@ -118,7 +194,11 @@ void main() {
         overrides: [
           ...profileReadyOverrides(),
           databaseInitializationProvider.overrideWith(
-            (ref) async => throw StateError('private database detail'),
+            // Riverpod retries exceptions by default, but not errors.
+            (ref) async => throw SqliteException(
+              extendedResultCode: SqlError.SQLITE_NOTADB,
+              message: 'private database detail',
+            ),
           ),
         ],
         child: const ActivityMonitorApp(),

@@ -15,7 +15,16 @@ final runtimeProfileProvider = Provider<RuntimeProfile>(
 final databaseDirectoryProvider = Provider<Future<Directory> Function()>(
   (ref) => getApplicationSupportDirectory,
 );
-final databaseInitializationProvider = FutureProvider<String>((ref) async {
+
+/// Keeps Riverpod from retrying a provider that reports a startup failure.
+///
+/// By default it retries exceptions for about 38 seconds, and the failure stays
+/// hidden meanwhile, or forever when nothing listens to the provider.
+Duration? neverRetry(int retryCount, Object error) => null;
+
+final databaseInitializationProvider = FutureProvider<String>(retry: neverRetry, (
+  ref,
+) async {
   try {
     final profile = ref.watch(runtimeProfileProvider);
     final support = await ref.watch(databaseDirectoryProvider)();

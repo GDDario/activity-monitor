@@ -8,20 +8,27 @@ import 'package:app/data/services/profile_database.dart';
 import 'package:app/domain/models/local_profile.dart';
 import 'package:app/ui/profile/view_models/profile_view_model.dart';
 
-final profileRepositoryProvider = FutureProvider<ProfileRepository>((
-  ref,
-) async {
-  final path = await ref.watch(databaseInitializationProvider.future);
-  final repo = LocalProfileRepository(ProfileDatabase(path: path));
-  ref.onDispose(() => unawaited(repo.dispose()));
-  return repo;
-});
+final profileRepositoryProvider = FutureProvider<ProfileRepository>(
+  retry: neverRetry,
+  (ref) async {
+    final path = await ref.watch(databaseInitializationProvider.future);
+    final repo = LocalProfileRepository(ProfileDatabase(path: path));
+    ref.onDispose(() => unawaited(repo.dispose()));
+    return repo;
+  },
+);
 final avatarRepositoryProvider = Provider<AvatarRepository>(
   (ref) => LocalAvatarRepository(),
 );
 final profileSessionProvider = Provider<ProfileSessionViewModel>((ref) {
   final model = ProfileSessionViewModel(
-    load: () async => (await ref.read(profileRepositoryProvider.future)).load(),
+    load: () async {
+      // A failed startup is not retried by itself, so Retry must start it again.
+      if (ref.read(databaseInitializationProvider).hasError) {
+        ref.invalidate(databaseInitializationProvider);
+      }
+      return (await ref.read(profileRepositoryProvider.future)).load();
+    },
   );
   ref.onDispose(model.dispose);
   return model;
