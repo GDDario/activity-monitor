@@ -1,5 +1,5 @@
 import 'package:app/ui/core/theme/activity_palette.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:app/domain/models/task.dart';
 import 'package:app/domain/use_cases/build_people_directory.dart';
 import 'package:app/ui/people/people_localizations.dart';

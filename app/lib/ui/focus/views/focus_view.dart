@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:app/domain/models/focus_session.dart';
 import 'package:app/domain/models/task.dart';

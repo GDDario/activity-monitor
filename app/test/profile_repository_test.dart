@@ -19,8 +19,9 @@ void main() {
   late String path;
   late ProfileRepository repo;
   setUp(() {
-    dir = Directory('../.scratches/profile-validation')
-        .createTempSync('storage-');
+    dir = (Directory(
+      '../.scratches/profile-validation',
+    )..createSync(recursive: true)).createTempSync('storage-');
     path = '${dir.path}/test.db';
     initializeDatabaseAtPath(path);
     repo = LocalProfileRepository(ProfileDatabase(path: path));

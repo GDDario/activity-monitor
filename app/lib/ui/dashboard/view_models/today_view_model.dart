@@ -43,12 +43,9 @@ class TodayViewModel extends ChangeNotifier {
     required Future<TaskResult<List<TaskAggregate>>> Function(LocalDateRange)
     load,
     Stream<TaskChange>? changes,
-    Future<TaskResult<Map<TaskId, int>>> Function(Set<TaskId>, LocalDate)?
-    loadStreaks,
-    BuildDailyOverview overview = const BuildDailyOverview(),
-  }) : _loadRange = load,
-       _loadStreaks = loadStreaks,
-       _overview = overview {
+    this._loadStreaks,
+    this._overview = const BuildDailyOverview(),
+  }) : _loadRange = load {
     _state = TodayState(now: clock().toLocal());
     _subscription = changes?.listen((_) => unawaited(this.load()));
     _scheduleMinute();

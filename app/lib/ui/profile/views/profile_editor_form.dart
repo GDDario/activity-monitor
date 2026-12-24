@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:app/domain/models/local_profile.dart';
 import 'package:app/ui/profile/profile_localizations.dart';
 import 'package:app/ui/profile/widgets/profile_avatar.dart';

@@ -17,8 +17,9 @@ void main() {
   test(
     'large saved history returns only selected page and uses participant index',
     () async {
-      final dir = Directory('../.scratches/people-validation')
-          .createTempSync('scale-');
+      final dir = (Directory(
+        '../.scratches/people-validation',
+      )..createSync(recursive: true)).createTempSync('scale-');
       addTearDown(() => dir.deleteSync(recursive: true));
       final path = '${dir.path}/test.db';
       initializeDatabaseAtPath(path);
