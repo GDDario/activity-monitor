@@ -40,8 +40,34 @@ updated plugins; Flutter's dependency validation should remain enabled.
 
 ## Local database and development reset
 
-On native platforms the app creates `activity_monitor.db` in the platform's
-application-support directory when the app starts. Startup applies pending
+The native app selects one database at startup. Paths below are relative to
+the platform's application-support directory.
+
+| Build and checkout | Database |
+| --- | --- |
+| Release, including linked checkouts and overrides | `activity_monitor.db` |
+| Debug or profile, main checkout or no Git metadata | `dev/activity_monitor.db` |
+| Debug or profile, linked checkout or explicit name | `dev/worktrees/<name>/activity_monitor.db` |
+
+Existing data stays at the release location. Development starts fresh and
+shows only records from its selected database, including avatars and preferences.
+SQLite journal files live alongside that database.
+
+Start from the checkout's `app/` directory. The nearest `.git` file supplies
+the final identifier in `gitdir: .../worktrees/<name>`. A directory marker,
+missing or malformed metadata, or a device without Git (such as Android)
+selects `dev`. To override detection, use a process environment variable,
+for example `ACTIVITY_MONITOR_PROFILE=demo flutter run -d linux`. Blank values
+are ignored. Runs with the same name share a database within one support root.
+
+Linux shows `Activity Monitor - dev` or `Activity Monitor - <name>` during
+development. Simple names like `feature-calendar` keep their spelling.
+Unsafe names use `~` followed by the original UTF-8 bytes in hexadecimal
+so `a/b`, `a-b` and `a\\b` select distinct folders. Use the exact suffix
+shown in the title for a named folder. Choose a shorter override if the
+encoded name exceeds the filesystem's component limit.
+
+Startup applies pending
 SQLite migrations before calendar data can be read. Web persistence is not yet
 configured. If initialization fails, the app keeps the existing database and
 the calendar reports that its data is unavailable; it never automatically
@@ -54,8 +80,8 @@ into a single baseline, `migration_0001_baseline.dart`
 (`Migration0001Baseline`, recorded as `0001_baseline`), which creates the whole
 schema, installs the built-in task types, and adds no sample records. A database
 created before the baseline, including a version-1 database without migration
-history, is reported unavailable and left untouched; remove it manually as
-described under development reset below.
+history, is reported unavailable and left untouched. The development reset
+below applies only to databases inside `dev/`.
 
 Add a new consecutive migration in its own file under
 `lib/data/services/database/migrations/`, using matching zero-padded numbers in
@@ -127,21 +153,20 @@ the repository's `.opencode/skills/git-worktree/scripts/run_flutter.sh` helper
 allocates isolated runtime ports. Screenshots and working artifacts belong in
 that worktree's `.scratches/` directory.
 
-To recreate a development database, **stop the app first** and move
-`activity_monitor.db` and any `activity_monitor.db-wal` and
-`activity_monitor.db-shm` files out of the application-support directory to a
-backup location. Restarting the app creates a fresh database and applies the
-registered migrations. This resets all locally stored application data; restore
-the backup with the app stopped if it was needed. Never remove files from a
-running app.
+### Reset one development database
 
-On Linux the directory is normally
+**Stop every instance using that profile.** Locate the application-support
+root. On Linux it is normally
 `~/.local/share/com.example.app/` (or `$XDG_DATA_HOME/com.example.app/` when
 `XDG_DATA_HOME` is set). The path provider may use a legacy executable-named
 directory if it already exists. Other platforms use their own application
-support directory; locate it through the platform's app-container tools. On a
-disposable Android emulator, clearing the app's storage is another option, but
-it removes all app data, not just the database.
+support directory accessible through the platform's app-container tools.
+
+Open only `dev/` for unnamed development or `dev/worktrees/<name>/` for
+a named run. Move `activity_monitor.db` and its existing `-wal`, `-shm` and
+`-journal` companions together to a separate backup directory. Leave the
+support root's files and all other profiles in place. Restart the same
+development profile to create a fresh database.
 
 ## Task types, custom fields, and activity metrics
 

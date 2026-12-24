@@ -43,6 +43,26 @@ Use the repository script to ensure the default destination is respected. When
 using OpenCode, move the active session with `opencode.session_move` only after
 the user asks to work there.
 
+## Select and reset development data
+
+Debug and profile runs discover the Git identifier at the end of the checkout's
+`.git` file (`gitdir: .../worktrees/<name>`). Under application support they
+use `dev/worktrees/<name>/activity_monitor.db`. The main checkout and runs
+without usable Git metadata use `dev/activity_monitor.db`. Existing records
+stay at the release location, `activity_monitor.db` directly under application
+support, and do not appear in development.
+
+Check for an inherited `ACTIVITY_MONITOR_PROFILE` before starting. A nonblank
+value overrides Git in development. Reusing a name shares its database.
+For an explicit profile, prefix the helper command with
+`ACTIVITY_MONITOR_PROFILE=demo`. On Linux the title shows the selected name
+or `dev`. Use the encoded folder name shown for unsafe input.
+
+To reset one development database, stop all runs using that profile. Move
+only its `activity_monitor.db` and any matching `-wal`, `-shm` and `-journal`
+files from that specific development folder to a backup. Restart the same
+profile. See the [database paths and reset instructions](../../../app/README.md#local-database-and-development-reset).
+
 ## Run Flutter without port collisions
 
 Run the helper **from the target worktree root**. It derives a worktree-specific

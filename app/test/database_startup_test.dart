@@ -8,16 +8,18 @@ import 'package:sqlite3/sqlite3.dart';
 import 'helpers/profile_ready.dart';
 
 import 'package:app/app/activity_monitor_app.dart';
+import 'package:app/app/runtime_profile.dart';
 import 'package:app/app/dependencies/app_dependencies.dart';
 
 void main() {
   test(
-    'startup provider creates the database in the app support directory',
+    'startup defaults to development and leaves the release file intact',
     () async {
       Directory('../.scratches').createSync(recursive: true);
       final directory = await Directory('../.scratches')
           .createTemp('activity_boot_');
       addTearDown(() => directory.delete(recursive: true));
+      final release = File('${directory.path}/activity_monitor.db');
       final container = ProviderContainer(
         overrides: [
           ...profileReadyOverrides(),
@@ -26,7 +28,8 @@ void main() {
       );
       addTearDown(container.dispose);
       final path = await container.read(databaseInitializationProvider.future);
-      expect(path, '${directory.path}/activity_monitor.db');
+      expect(path, '${directory.path}/dev/activity_monitor.db');
+      expect(release.existsSync(), isFalse);
       expect(await File(path).exists(), isTrue);
       final db = sqlite3.open(path);
       addTearDown(db.close);
@@ -35,6 +38,33 @@ void main() {
       expect(db.select('SELECT * FROM tasks'), isEmpty);
     },
   );
+  test(
+    'named development startup migrates only the selected database',
+    () async {
+      final root = Directory('../.scratches')..createSync(recursive: true);
+      final directory = root.createTempSync('named-');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final release = File('${directory.path}/activity_monitor.db')
+        ..writeAsStringSync('release');
+      final profile = RuntimeProfile.detect(
+        isRelease: false,
+        environment: const {'ACTIVITY_MONITOR_PROFILE': 'demo'},
+        start: null,
+      );
+      final container = ProviderContainer(
+        overrides: [
+          runtimeProfileProvider.overrideWithValue(profile),
+          databaseDirectoryProvider.overrideWithValue(() async => directory),
+        ],
+      );
+      addTearDown(container.dispose);
+      final path = await container.read(databaseInitializationProvider.future);
+      expect(path, '${directory.path}/dev/worktrees/demo/activity_monitor.db');
+      expect(File(path).existsSync(), isTrue);
+      expect(release.readAsStringSync(), 'release');
+    },
+  );
+
   testWidgets(
     'starts database initialization on Today without opening calendar',
     (tester) async {
@@ -53,6 +83,10 @@ void main() {
       );
       await tester.pump();
       expect(calls, 1);
+      expect(
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).title,
+        'Activity Monitor - dev',
+      );
       expect(
         find.textContaining(RegExp('Good (morning|afternoon|evening)')),
         findsOneWidget,
