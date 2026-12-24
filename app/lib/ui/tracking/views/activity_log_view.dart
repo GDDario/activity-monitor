@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:app/ui/tracking/tracking_strings.dart';
 import 'package:app/ui/tracking/view_models/log_editor_model.dart';

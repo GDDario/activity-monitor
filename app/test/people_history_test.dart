@@ -16,8 +16,9 @@ import 'package:app/domain/value_objects/time_window.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test('history pages stable saved occurrences and metrics exclude deleted/future completions', () async {
-    final dir = Directory('../.scratches/people-validation')
-        .createTempSync('history-');
+    final dir = (Directory(
+      '../.scratches/people-validation',
+    )..createSync(recursive: true)).createTempSync('history-');
     addTearDown(() => dir.deleteSync(recursive: true));
     final path = '${dir.path}/test.db';
     initializeDatabaseAtPath(path);

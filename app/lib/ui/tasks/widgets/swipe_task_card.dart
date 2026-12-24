@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:app/domain/models/task.dart';
 import 'package:app/ui/tasks/view_models/task_actions_view_model.dart';

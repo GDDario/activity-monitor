@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart' hide DayPeriod;
+import 'package:material_ui/material_ui.dart' hide DayPeriod;
 import 'package:flutter/services.dart';
 
 import 'package:app/domain/models/task.dart';

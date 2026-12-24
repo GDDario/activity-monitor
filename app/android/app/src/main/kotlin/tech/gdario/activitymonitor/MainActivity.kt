@@ -1,4 +1,4 @@
-package com.example.app
+package tech.gdario.activitymonitor
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -5,7 +5,7 @@ import 'package:app/domain/value_objects/occurrence_id.dart';
 import 'package:app/domain/value_objects/time_window.dart';
 import 'package:app/ui/tasks/view_models/task_editor_view_model.dart';
 import 'package:app/ui/tasks/views/task_editor_sheet.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

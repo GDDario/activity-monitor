@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/tracking/tracking_strings.dart';

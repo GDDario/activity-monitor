@@ -9,7 +9,7 @@ import 'package:app/domain/value_objects/time_window.dart';
 import 'package:app/domain/value_objects/reminder_preference.dart';
 import 'package:app/ui/tasks/view_models/task_actions_view_model.dart';
 import 'package:app/ui/tasks/widgets/task_card.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

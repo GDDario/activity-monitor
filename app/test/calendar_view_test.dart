@@ -1,8 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:app/ui/calendar/views/calendar_view.dart';
 import 'package:app/app/dependencies/app_dependencies.dart';
 import 'package:app/domain/models/calendar_data.dart';

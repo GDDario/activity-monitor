@@ -14,8 +14,9 @@ import 'package:app/domain/value_objects/local_date.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test('task assignment persists and stale or missing people cannot partially save', () async {
-    final dir = Directory('../.scratches/people-validation')
-        .createTempSync('assignment-');
+    final dir = (Directory(
+      '../.scratches/people-validation',
+    )..createSync(recursive: true)).createTempSync('assignment-');
     addTearDown(() => dir.deleteSync(recursive: true));
     final path = '${dir.path}/test.db';
     initializeDatabaseAtPath(path);
