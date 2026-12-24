@@ -14,6 +14,25 @@ struct _MyApplication {
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
+static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
+                             gpointer user_data) {
+  FlValue* args = fl_method_call_get_args(call);
+  if (g_strcmp0(fl_method_call_get_name(call), "setTitle") != 0 ||
+      fl_value_get_type(args) != FL_VALUE_TYPE_STRING) {
+    fl_method_call_respond_not_implemented(call, nullptr);
+    return;
+  }
+
+  GtkWindow* window = GTK_WINDOW(user_data);
+  const gchar* title = fl_value_get_string(args);
+  gtk_window_set_title(window, title);
+  GtkWidget* header = gtk_window_get_titlebar(window);
+  if (GTK_IS_HEADER_BAR(header)) {
+    gtk_header_bar_set_title(GTK_HEADER_BAR(header), title);
+  }
+  fl_method_call_respond_success(call, nullptr, nullptr);
+}
+
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
@@ -59,6 +78,12 @@ static void my_application_activate(GApplication* application) {
       project, self->dart_entrypoint_arguments);
 
   FlView* view = fl_view_new(project);
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  g_autoptr(FlMethodChannel) channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "activity_monitor/window", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(channel, window_method_cb, window,
+                                            nullptr);
   GdkRGBA background_color;
   // Background defaults to black, override it here if necessary, e.g. #00000000
   // for transparent.

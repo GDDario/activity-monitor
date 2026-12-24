@@ -39,7 +39,7 @@ class _ActivityMonitorAppState extends ConsumerState<ActivityMonitorApp> {
         if (p != null) ref.watch(notificationViewModelProvider);
         return ToastificationWrapper(
           child: MaterialApp.router(
-            title: 'Activity Monitor',
+            title: ref.watch(runtimeProfileProvider).title,
             debugShowCheckedModeBanner: false,
             theme: ActivityTheme.light(),
             darkTheme: ActivityTheme.dark(),
