@@ -16,6 +16,15 @@ For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
 
+## CI and versioning
+
+On pull requests and pushes to `main`, CI runs `flutter pub get`, checks Dart
+formatting, runs `flutter analyze` and `flutter test`, and builds the Linux app
+and a debug Android APK.
+
+Keep the app version in `app/pubspec.yaml` as `MAJOR.MINOR.PATCH+BUILD`.
+Follow semantic versioning and stay on `0.x` until the first stable release.
+
 ## Android build toolchain
 
 The Android build uses Gradle 9.5.0, Android Gradle Plugin 9.3.1, and Kotlin
