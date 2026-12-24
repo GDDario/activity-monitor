@@ -152,38 +152,49 @@ void main() {
 
   testWidgets('a corrupt development database is reported on the first screen, '
       'and Retry opens it after a repair', (tester) async {
-    final root = Directory('../.scratches')..createSync(recursive: true);
-    final directory = root.createTempSync('corrupt-');
-    addTearDown(() => directory.deleteSync(recursive: true));
-    final development = File('${directory.path}/dev/activity_monitor.db')
-      ..createSync(recursive: true)
-      ..writeAsStringSync('not a database ' * 100);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          databaseDirectoryProvider.overrideWithValue(() async => directory),
-        ],
-        child: const ActivityMonitorApp(),
-      ),
-    );
-
-    // The database opens in an isolate, which needs real time. The clock of the
-    // app does not advance, so a failure that waits for a retry stays hidden.
-    Future<void> waitFor(Finder finder) async {
-      for (var i = 0; i < 100 && finder.evaluate().isEmpty; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
-        await tester.pump();
-      }
-      expect(finder, findsOneWidget);
-    }
-
-    await waitFor(find.text('Your profile is unavailable. Please try again.'));
+    final development = _developmentDatabase(corrupt: true);
+    await _startApp(tester, development);
+    await _waitFor(tester, _unavailable);
 
     development.deleteSync();
     await tester.tap(find.text('Retry'));
-    await waitFor(find.text('Welcome to your rhythm'));
+    await _waitFor(tester, _welcome);
+  });
+
+  testWidgets('selecting Retry twice at once starts the database once', (
+    tester,
+  ) async {
+    var starts = 0;
+    final development = _developmentDatabase(corrupt: true);
+    await _startApp(tester, development, onStart: () => starts++);
+    await _waitFor(tester, _unavailable);
+    expect(starts, 1);
+
+    development.deleteSync();
+    await tester.tap(find.text('Retry'));
+    await tester.tap(find.text('Retry'));
+    await _waitFor(tester, _welcome);
+
+    expect(starts, 2);
+  });
+
+  testWidgets('startup waits for a short lock and shows no error', (
+    tester,
+  ) async {
+    final development = _developmentDatabase();
+    final other = sqlite3.open(development.path);
+    addTearDown(other.close);
+    other.execute('BEGIN IMMEDIATE');
+
+    await _startApp(tester, development);
+    for (var i = 0; i < 10; i++) {
+      await _pumpRealTime(tester);
+      expect(_unavailable, findsNothing);
+    }
+    expect(_welcome, findsNothing);
+
+    other.execute('COMMIT');
+    await _waitFor(tester, _welcome);
   });
 
   testWidgets('calendar shows unavailable when startup initialization fails', (
@@ -228,4 +239,56 @@ void main() {
     );
     expect(find.textContaining('private database detail'), findsNothing);
   });
+}
+
+final _unavailable = find.text(
+  'Your profile is unavailable. Please try again.',
+);
+final _welcome = find.text('Welcome to your rhythm');
+
+/// The database that an unnamed development run opens, in a temporary directory.
+File _developmentDatabase({bool corrupt = false}) {
+  final root = Directory('../.scratches')..createSync(recursive: true);
+  final directory = root.createTempSync('startup-');
+  addTearDown(() => directory.deleteSync(recursive: true));
+  final file = File('${directory.path}/dev/activity_monitor.db');
+  file.parent.createSync();
+  if (corrupt) {
+    file.writeAsStringSync('not a database ' * 100);
+  } else {
+    initializeDatabaseAtPath(file.path);
+  }
+  return file;
+}
+
+Future<void> _startApp(
+  WidgetTester tester,
+  File development, {
+  void Function()? onStart,
+}) => tester.pumpWidget(
+  ProviderScope(
+    overrides: [
+      databaseDirectoryProvider.overrideWithValue(() async {
+        onStart?.call();
+        return development.parent.parent;
+      }),
+    ],
+    child: const ActivityMonitorApp(),
+  ),
+);
+
+/// The database opens in an isolate, which needs real time. The clock of the app
+/// does not advance, so a failure that waits for a retry stays hidden.
+Future<void> _pumpRealTime(WidgetTester tester) async {
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 50)),
+  );
+  await tester.pump();
+}
+
+Future<void> _waitFor(WidgetTester tester, Finder finder) async {
+  for (var i = 0; i < 100 && finder.evaluate().isEmpty; i++) {
+    await _pumpRealTime(tester);
+  }
+  expect(finder, findsOneWidget);
 }

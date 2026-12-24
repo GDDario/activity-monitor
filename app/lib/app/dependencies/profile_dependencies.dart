@@ -24,7 +24,9 @@ final profileSessionProvider = Provider<ProfileSessionViewModel>((ref) {
   final model = ProfileSessionViewModel(
     load: () async {
       // A failed startup is not retried by itself, so Retry must start it again.
-      if (ref.read(databaseInitializationProvider).hasError) {
+      // While it starts, the previous error is still there.
+      final startup = ref.read(databaseInitializationProvider);
+      if (startup.hasError && !startup.isLoading) {
         ref.invalidate(databaseInitializationProvider);
       }
       return (await ref.read(profileRepositoryProvider.future)).load();

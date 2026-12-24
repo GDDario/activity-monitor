@@ -109,22 +109,33 @@ AC-DEV-008
 ## Task 6: Report a database that cannot be opened
 
 **What to build:** A visible message as soon as startup fails, a Retry button that
-works, and a destination that `CDPATH` cannot change.
+works, a wait for short database locks, and a destination that `CDPATH` cannot
+change.
 **Files:** `app/lib/app/dependencies/database_dependencies.dart`,
 `app/lib/app/dependencies/profile_dependencies.dart`,
 `app/lib/app/dependencies/app_dependencies.dart`,
-`app/test/database_startup_test.dart`, `app/test/worktree_scripts_test.dart`,
+`app/lib/data/services/database/app_database.dart`,
+`app/lib/data/services/database/wait_for_locks.dart`,
+`app/lib/data/services/goal_database.dart`,
+`app/test/database_startup_test.dart`, `app/test/database_initialization_test.dart`,
+`app/test/worktree_scripts_test.dart`,
 `.agents/skills/git-worktree/scripts/create_worktree.sh`, `app/README.md`,
 [spec.md](spec.md)
 **Acceptance criteria:** AC-DEV-001 and AC-DEV-007
 **Dependencies:** Task 5
 
 - [x] With the default retry settings, see tests fail for a corrupt database on the
-      first screen and for a database exception in the calendar.
+      first screen and for a database exception while the calendar data loads.
 - [x] Turn off automatic retry for the database, the profile repository and the
-      calendar data, and see both messages appear.
+      calendar data, and see both tests pass. After a failed startup, the user can
+      reach only the first screen.
 - [x] See a test fail in which Retry does not open a repaired database, and make
       Retry start the database again.
+- [x] See a test fail in which selecting Retry twice at once starts the database
+      twice, and start it only when it is not already starting.
+- [x] See tests fail for a lock that another connection holds briefly during startup
+      and for one that is never released. Wait up to 5 seconds of elapsed time, with
+      the same code as the goals, and then report the failure.
 - [x] Resolve a relative destination in the current directory when `CDPATH` is set,
       with a test that was seen failing.
 - [x] Describe the failure message, retries and the old `dev` folder in

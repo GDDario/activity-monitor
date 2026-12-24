@@ -72,6 +72,33 @@ void main() {
     },
   );
 
+  test('reports a lock that is never released after the time limit', () {
+    final root = Directory('../.scratches')..createSync(recursive: true);
+    final directory = root.createTempSync('activity_lock_');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final path = '${directory.path}/activity_monitor.db';
+    initializeDatabaseAtPath(path);
+    final other = sqlite3.open(path);
+    addTearDown(other.close);
+    other.execute('BEGIN IMMEDIATE');
+
+    const limit = Duration(milliseconds: 300);
+    final waited = Stopwatch()..start();
+    expect(
+      () => initializeDatabaseAtPath(path, lockTimeout: limit),
+      throwsA(
+        isA<SqliteException>().having(
+          (e) => e.resultCode,
+          'resultCode',
+          SqlError.SQLITE_BUSY,
+        ),
+      ),
+    );
+    expect(waited.elapsed, greaterThanOrEqualTo(limit));
+    // Well below the default limit of 5 seconds.
+    expect(waited.elapsed, lessThan(const Duration(seconds: 3)));
+  });
+
   test('applies only pending migrations to an existing database', () {
     final db = sqlite3.openInMemory();
     addTearDown(db.close);

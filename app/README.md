@@ -72,9 +72,9 @@ the filesystem's component limit. Data of a profile or worktree already called
 Startup applies pending
 SQLite migrations before calendar data can be read. Web persistence is not yet
 configured. If initialization fails, the app keeps the existing database and
-opens on a message that the profile is unavailable; the calendar reports the
-same about its data. The app never deletes the database or retries by itself.
-After correcting the cause, select **Retry** or restart the app.
+opens on a message that the profile is unavailable. It never deletes the database
+or retries by itself. After correcting the cause, select **Retry** or restart the
+app.
 
 Migrations are registered in `lib/data/services/database/migrations.dart` and
 recorded by name and batch in the `migrations` table. SQLite `user_version` is

@@ -1,7 +1,7 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
+
+import 'package:app/data/services/database/wait_for_locks.dart';
 
 /// Goal rows in the application database, read and written in a worker.
 ///
@@ -33,7 +33,7 @@ Map<String, Object?> _worker(Map<String, Object?> r) {
   try {
     db = sqlite3.open(r['path'] as String, mode: OpenMode.readWrite);
     db.execute('PRAGMA foreign_keys=ON');
-    _waitForLocks(db, r['lockTimeout'] as Duration);
+    waitForLocks(db, r['lockTimeout'] as Duration);
     // One transaction keeps a goal and its parts consistent, read or written.
     db.execute(r['operation'] == 'load' ? 'BEGIN' : 'BEGIN IMMEDIATE');
     var result = const <String, Object?>{};
@@ -67,20 +67,6 @@ Map<String, Object?> _worker(Map<String, Object?> r) {
   } finally {
     db?.close();
   }
-}
-
-/// Used instead of `PRAGMA busy_timeout`, which counts the sleeps it asked for
-/// rather than the time that passed. The Dart profiler, which `flutter run` and
-/// `flutter test` turn on, interrupts those sleeps with signals on Linux, so 5
-/// seconds ran out in about 60 ms.
-void _waitForLocks(Database db, Duration timeout) {
-  final waited = Stopwatch()..start();
-  db.busyHandler = (attempts) {
-    if (attempts == 0) waited.reset();
-    if (waited.elapsed >= timeout) return false;
-    sleep(const Duration(milliseconds: 5));
-    return true;
-  };
 }
 
 void _rollback(Database? db) {

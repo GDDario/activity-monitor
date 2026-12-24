@@ -22,7 +22,8 @@ the composition boundary. No Use Case is needed.
 |---|---|
 | Profile detection, safe names, data directory and title | `app/lib/app/runtime_profile.dart` |
 | Provider and database startup | `app/lib/app/dependencies/database_dependencies.dart` |
-| Failure message and Retry on the first screen, and in the calendar | `app/lib/app/dependencies/profile_dependencies.dart`, `app/lib/app/dependencies/app_dependencies.dart` |
+| Failure message and Retry on the first screen | `app/lib/app/dependencies/profile_dependencies.dart` |
+| Wait for a database lock, shared with the goals | `app/lib/data/services/database/wait_for_locks.dart` |
 | Startup and window title | `app/lib/main.dart`, `app/lib/app/activity_monitor_app.dart`, `app/linux/runner/my_application.cc` |
 | Worktree creation and launch | `.agents/skills/git-worktree/scripts/` |
 
@@ -56,8 +57,12 @@ Rollback needs no data migration, because no existing file is moved.
   another path.
 - The providers of the database, the profile repository and the calendar data turn
   off Riverpod's automatic retry, which hid a startup failure for 38 seconds or
-  more. The first screen then reports the failure at once. Its Retry button starts
-  the database again, on the same path.
+  more. The first screen, which is the only one that the user can reach then,
+  reports the failure at once. Its Retry button starts the database again, on the
+  same path, unless it is already starting.
+- Startup waits up to 5 seconds of elapsed time for a lock of another connection,
+  and then reports the failure. It does not use `PRAGMA busy_timeout`, which can
+  end much earlier; `wait_for_locks.dart` explains why.
 
 Unsafe names are encoded as `~` plus the hexadecimal bytes of the name. `~` is
 reserved, so an encoded name can never equal a literal one. `dev`, in any letter
@@ -87,7 +92,7 @@ temporary directories and synthetic Git metadata, never real application data.
 | Criterion | Evidence |
 |---|---|
 | AC-DEV-003, 005, 006 | `app/test/runtime_profile_test.dart` |
-| AC-DEV-004, 007 | `app/test/runtime_profile_test.dart`, `app/test/database_startup_test.dart`, which also opens a corrupt development database and checks the messages on the first screen and in the calendar |
+| AC-DEV-004, 007 | `app/test/runtime_profile_test.dart`, `app/test/database_startup_test.dart`, which also opens a corrupt and a locked development database and checks the first screen; `app/test/database_initialization_test.dart` for a lock that is never released |
 | AC-DEV-008 | Title values in `app/test/runtime_profile_test.dart`; the native title is checked by hand |
 | AC-DEV-001, 002 | `app/test/worktree_scripts_test.dart`; two checkouts running together are checked by hand |
 | AC-DEV-009 | By hand, following `app/README.md` |
