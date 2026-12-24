@@ -6,11 +6,12 @@ usage() {
 Usage: run_flutter.sh [--device <id>] [-- <flutter-run arguments>]
 
 Runs this worktree's Flutter app with isolated local ports and --print-dtd.
-The default device is Chrome.
+The default device is linux. A browser is used only when chosen explicitly, for
+example with --device chrome, and the app does not support running in one.
 EOF
 }
 
-device=chrome
+device=linux
 while (( $# > 0 )); do
   case $1 in
     --device|-d)
@@ -79,9 +80,19 @@ arguments=(
   run
   --print-dtd
   --device-id "$device"
-  --host-vmservice-port "$vm_service_port"
   --dds-port "$dds_port"
 )
+
+# A desktop application listens on the device port. Flutter uses the host port
+# only for connections that it forwards.
+case $device in
+  linux|macos|windows)
+    arguments+=(--device-vmservice-port "$vm_service_port")
+    ;;
+  *)
+    arguments+=(--host-vmservice-port "$vm_service_port")
+    ;;
+esac
 
 if [[ "$device" == chrome || "$device" == web-server ]]; then
   arguments+=(
