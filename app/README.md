@@ -157,8 +157,10 @@ that worktree's `.scratches/` directory.
 
 **Stop every instance using that profile.** Locate the application-support
 root. On Linux it is normally
-`~/.local/share/com.example.app/` (or `$XDG_DATA_HOME/com.example.app/` when
-`XDG_DATA_HOME` is set). The path provider may use a legacy executable-named
+`~/.local/share/tech.gdario.activitymonitor/` (or
+`$XDG_DATA_HOME/tech.gdario.activitymonitor/` when `XDG_DATA_HOME` is set).
+Builds before this application ID used `com.example.app`; that folder is left in
+place and is not read. The path provider may use a legacy executable-named
 directory if it already exists. Other platforms use their own application
 support directory accessible through the platform's app-container tools.
 
