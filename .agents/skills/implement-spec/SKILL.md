@@ -162,12 +162,11 @@ parallel mode, commit `tasks.md` updates on the integration branch.
 
 ## 7. Review
 
-When the selected tasks are done, review the whole change (the integration
-branch against its base, or the uncommitted diff) with the `code-review` skill
-if available, otherwise a fresh reviewer subagent. The review covers
-correctness, spec acceptance criteria, architectural boundaries and, for UI,
-the design reference. Send all accepted findings to one fresh implementer, then
-rerun the gates. Report findings left unfixed and why.
+When the selected tasks are done, have a fresh reviewer subagent review the
+whole change (the integration branch against its base, or the uncommitted diff)
+with the `reviewer` skill. Give it the scope and the feature, not the
+implementers' conclusions. Send all accepted findings to one fresh implementer,
+then rerun the gates. Report findings left unfixed and why.
 
 ## 8. Finish
 
