@@ -1,7 +1,8 @@
 # SECTION 3: TASKS
 
 From the [spec](spec.md) and the [plan](plan.md). The original tasks, 1 to 4, and
-the revision with Tasks 5 and 6 were approved by the user on 2026-12-24.
+the revision with Tasks 5 and 6 were approved by the user on 2026-12-24. The lock
+wait and the double Retry guard in Task 6 were approved on 2026-12-25.
 
 ## Required context
 

@@ -1,7 +1,8 @@
 # SECTION 2: PLAN
 
 From the [spec](spec.md). The original plan and this revision were
-approved by the user on 2026-12-24. It records the design as it is
+approved by the user on 2026-12-24, and the wait for a locked database and the
+guard against two Retry presses on 2026-12-25. It records the design as it is
 implemented; the [tasks](tasks.md) record how it was verified.
 
 ## Required context
@@ -102,7 +103,7 @@ Gates: `dart format .`, `flutter analyze`, `flutter test`, and
 
 ## Remaining work
 
-The [tasks](tasks.md) are complete. This revision awaits confirmation.
+The [tasks](tasks.md) are complete.
 
 The launch helper checks that its ports are free and releases them before Flutter
 takes them, so two starts from one checkout at almost the same time can get the

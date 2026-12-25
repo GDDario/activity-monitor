@@ -9,7 +9,8 @@ application.
 ## Status
 
 Approved by the user on 2026-12-24, including the reviewed assumptions below and
-the revision that limits each checkout to one run at a time.
+the revision that limits each checkout to one run at a time. The wait for a locked
+database was approved on 2026-12-25.
 The behavior was implemented before this approval; see the [plan](plan.md) and
 [tasks](tasks.md).
 
@@ -90,6 +91,7 @@ The behavior was implemented before this approval; see the [plan](plan.md) and
 | The worktree cannot be identified | The shared development database is used |
 | The profile name has unsafe characters, or is too similar to a reserved name | It is encoded into a safe and distinct name |
 | The development data location is a symbolic link | The run reports a failure and opens nothing |
+| Another connection holds the database during startup | Startup waits up to 5 seconds for each lock, then reports the failure |
 | The application is started from outside the repository in development | The shared development database is used |
 
 ## Acceptance criteria
