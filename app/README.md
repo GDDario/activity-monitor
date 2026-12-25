@@ -62,16 +62,19 @@ are ignored. Runs with the same name share a database within one support root.
 
 Linux shows `Activity Monitor - dev` or `Activity Monitor - <name>` during
 development. Simple names like `feature-calendar` keep their spelling.
-Unsafe names use `~` followed by the original UTF-8 bytes in hexadecimal
-so `a/b`, `a-b` and `a\\b` select distinct folders. Use the exact suffix
-shown in the title for a named folder. Choose a shorter override if the
-encoded name exceeds the filesystem's component limit.
+Unsafe names, and `dev` in any letter case because it identifies the unnamed
+profile, use `~` followed by the original UTF-8 bytes in hexadecimal so `a/b`,
+`a-b` and `a\\b` select distinct folders. Use the exact suffix shown in the
+title for a named folder. Choose a shorter override if the encoded name exceeds
+the filesystem's component limit. Data of a profile or worktree already called
+`dev` stays in its old folder, `dev/worktrees/dev/`, and is no longer opened.
 
 Startup applies pending
 SQLite migrations before calendar data can be read. Web persistence is not yet
 configured. If initialization fails, the app keeps the existing database and
-the calendar reports that its data is unavailable; it never automatically
-deletes the database or retries until the app restarts.
+opens on a message that the profile is unavailable. It never deletes the database
+or retries by itself. After correcting the cause, select **Retry** or restart the
+app.
 
 Migrations are registered in `lib/data/services/database/migrations.dart` and
 recorded by name and batch in the `migrations` table. SQLite `user_version` is
@@ -149,9 +152,10 @@ Feature contracts and verification checklists are in
 [`../docs/spec/features/FEATURE 3 - tasks/`](../docs/spec/features/FEATURE%203%20-%20tasks/).
 Run `dart format .`, `flutter analyze`, and `flutter test` from this directory.
 For runtime inspection start Flutter with `--print-dtd`; from a worktree root,
-the repository's `.opencode/skills/git-worktree/scripts/run_flutter.sh` helper
-allocates isolated runtime ports. Screenshots and working artifacts belong in
-that worktree's `.scratches/` directory.
+the repository's `.agents/skills/git-worktree/scripts/run_flutter.sh` helper
+allocates isolated runtime ports and starts the Linux application unless another
+device is given. Running in a browser is not supported. Screenshots and working
+artifacts belong in that worktree's `.scratches/` directory.
 
 ### Reset one development database
 
