@@ -148,3 +148,10 @@ emulator; enlarged text is covered by widget tests only.
 - [x] `dart format`, `flutter analyze` (info notices only), `flutter test`
 - [x] Android emulator check at default text size; dark theme and enlarged text
   are covered by widget tests only
+
+## Immediate screen changes (2026-12-27)
+
+- [x] Failing test for opening, replacing and leaving a screen, on every platform,
+  compact and wide, light and dark (REQ-NAV-011)
+- [x] One theme-wide page transition without animation
+- [x] `dart format`, `flutter analyze`, `flutter test`

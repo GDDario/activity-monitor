@@ -398,15 +398,25 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
             borderRadius: BorderRadius.circular(12),
           ),
           contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-          title: Text(l.text('date')),
+          title: Text(
+            l.text(switch (d) {
+              TaskDraft(cadence: TaskCadence.oneTime) => 'date',
+              TaskDraft(isNew: true) => 'startsOn',
+              _ => 'occurrenceDate',
+            }),
+          ),
           subtitle: Text(localizations.formatFullDate(date)),
           trailing: const Icon(Icons.calendar_today),
           onTap: () => pickDate(),
         ),
+        if (d.isNew && d.cadence != TaskCadence.oneTime)
+          Text(
+            l.text(d.cadence == TaskCadence.daily ? 'dailyFrom' : 'weeklyFrom'),
+          ),
         if (!d.isNew && d.cadence != TaskCadence.oneTime)
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text(l.text('defaultSchedule')),
+            title: Text(l.text('repetitionStart')),
             subtitle: Text(
               localizations.formatFullDate(
                 DateTime(d.startDate.year, d.startDate.month, d.startDate.day),
@@ -568,6 +578,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
           ),
           DropdownButtonFormField<DayPeriod?>(
             initialValue: d.dayPeriod,
+            isExpanded: true,
             decoration: InputDecoration(labelText: l.text('dayPeriod')),
             items: [
               DropdownMenuItem(

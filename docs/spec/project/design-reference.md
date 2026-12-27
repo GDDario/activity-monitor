@@ -59,6 +59,7 @@ Support both **solo productivity and lightweight collaboration** as first-class 
 - Favor predictable, low-friction interactions.
 - Use progressive disclosure to prevent unnecessary complexity.
 - Provide clear feedback without excessive animations or notifications.
+- Change screens at once, without a transition animation (REQ-NAV-011).
 - Make primary actions obvious while keeping secondary actions visually restrained.
 
 ## 4. Content and Brand Voice
