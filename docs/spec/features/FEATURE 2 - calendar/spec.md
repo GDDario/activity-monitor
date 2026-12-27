@@ -14,6 +14,9 @@ Let users explore their scheduled activities by date, cadence, and participant.
 4. REQ-CAL-004: The grid MUST indicate matching solo/habit, collaborative, and recurring entries with legible indicators and a localized, readable legend. Solo and collaborative indicators MUST use equally sized filled circular bullets in their respective colors; cadence MUST use a separate recurring icon. Indicators on the selected date MUST be slightly larger and separated from the date marker. Dates MUST expose the corresponding category names to assistive technology.
 5. REQ-CAL-005: The calendar MUST offer All Tasks, Daily Habits, Weekly, One-Time, and available participant filters. One cadence and at most one participant may be selected; cadence and participant criteria combine with AND; All Tasks resets cadence and selecting an active participant clears it.
 6. REQ-CAL-006: The calendar MUST show matching entries for the selected day in cards with their available title, cadence and participant names, and an informative empty or unavailable state; counts MUST be derived from matching data. Task creation, task details and task actions are out of scope.
+   _(Wide windows ([FEATURE
+   11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): day cells show titles
+   and the selected day is listed in a pane beside the grid (REQ-DSK-012).)_
 7. REQ-CAL-007: Date labels and controls MUST support en-US and pt-BR, accessible names and selected states, keyboard focus, compact and wide layouts, and increased text size. Date and control touch targets MUST be at least 48 by 48 logical pixels; on a viewport too narrow to fit seven date targets, the date grid MUST remain horizontally scrollable and reveal the selected date.
 8. REQ-CAL-008: Entries and participant filters MUST come from durable local data when available; counts MUST reflect stored data. Initial example entries MUST be clearly identifiable as examples. _(The preceding example-entry sentence is superseded by [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md) REQ-GOL-001–003.)_ Only explicitly stored occurrences are displayed; recurrence expansion and collaboration synchronization belong to later features.
 9. REQ-CAL-009: Application startup MUST initialize local storage and apply pending schema migrations without requiring calendar navigation. A storage failure MUST NOT be treated as an empty calendar, and MUST NOT erase existing data.
@@ -24,6 +27,9 @@ Let users explore their scheduled activities by date, cadence, and participant.
 REQ-CAL-013 (revised 2026-12-03): Month/Week MUST sit directly under the title.
 The floating action is the only create control. Collaborative markers MUST differ
 from solo markers by shape as well as color.
+_(Wide windows ([FEATURE 11](../FEATURE%2011%20-%20desktop%20layout/spec.md)):
+Month/Week sits in the header with the period controls (REQ-DSK-012) and New
+task is a labeled button there, not a floating action (REQ-DSK-003).)_
 
 ## Business rules
 - A calendar entry belongs to one local date and one cadence: daily, weekly, or one-time. Recurring means daily or weekly.

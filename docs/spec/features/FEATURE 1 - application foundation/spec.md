@@ -39,6 +39,9 @@ screens.
    Calendar is reached from bottom navigation or the drawer; the title area
    carries no calendar shortcut. Notifications access MUST either be
    visibly unavailable or display a safe unavailable message.
+    _(Wide windows ([FEATURE
+    11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): replaced by the one
+    header row of REQ-DSK-003.)_
 8. `REQ-NAV-003`: The Today destination MUST retain its existing dashboard
    presentation while base routing is introduced.
 9. `REQ-NAV-004`: People, Calendar, and Profile MUST initially provide a blank,
@@ -50,6 +53,9 @@ screens.
     current primary destination: Today, People, Calendar, and Profile.
     _(The destination list is superseded by [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md)
     REQ-GOL-040.)_
+    _(Wide windows ([FEATURE
+    11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): there is no menu
+    button or drawer; the sidebar of REQ-DSK-001 and 002 replaces them.)_
 12. `REQ-NAV-007`: People and Profile MUST NOT appear in bottom navigation.
     Compact windows MUST retain Today and Calendar in bottom navigation.
     _(The preceding compact bottom navigation sentence is superseded by
@@ -59,12 +65,17 @@ screens.
     Dismissing the drawer without selecting a destination MUST preserve the
     current destination. Menu controls and destination labels MUST support
     both application languages and accessible interaction.
+    _(Wide windows ([FEATURE
+    11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): replaced by the
+    sidebar of REQ-DSK-001 and 002.)_
 
 [ASSUMPTION: “all the other menus” means all four existing primary destinations;
 it does not introduce new screens.]
 
 [ASSUMPTION: wide windows retain their existing navigation rail and also expose
 the togglable drawer; the bottom-navigation change applies to compact windows.]
+_(Wide windows ([FEATURE 11](../FEATURE%2011%20-%20desktop%20layout/spec.md)):
+the rail and the drawer are replaced by the sidebar of REQ-DSK-001 and 002.)_
 
 ### Interface revision (2026-12-03)
 
@@ -80,9 +91,15 @@ Requested by the user from the design canvas "Activity Monitor Refresh".
   layouts MUST remain free of overflow with content reachable.
 - **REQ-NAV-009:** The menu button, a small phrase over a serif title,
   notifications and avatar MUST share one row when width allows.
+  _(Wide windows ([FEATURE
+  11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): replaced by the header
+  of REQ-DSK-003.)_
 - **REQ-NAV-010:** The drawer MUST show the saved identity, the four
   destinations, then Task types and Finished tasks. _(The count of four
   destinations is superseded by [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md) REQ-GOL-040.)_
+  _(Wide windows ([FEATURE
+  11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): replaced by the
+  sidebar of REQ-DSK-001 and 002.)_
 
 ## Business rules
 
