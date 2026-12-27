@@ -373,6 +373,9 @@ on 2026-12-05 at the user's direction: one migration and one database version
 - [x] Write a failing widget test for choosing a unit and reading the guidance without tasks (both languages, enlarged text at 320 px); implement; verify.
 - [x] `dart format .`, `flutter analyze`, `flutter test` pass.
 - [x] Check the editor in the Linux application without tasks.
+  - 2026-12-27: debug build with an empty database, at 1280×800 and 400×850, in English and the dark theme. Not run on Android.
+
+Added after Task 27, which does not cover it.
 
 ## Task 27: Final validation
 
@@ -427,3 +430,9 @@ before Task 3 removes the old migrations.
 
 11. Assumption: Goal progress is recomputed on every load, without caching, until measured slow (plan). — Impact: LOW
     Assumption answer: Accepted.
+
+12. Assumption: Hidden task types add no units to a new numeric goal, because no new task can have them (REQ-GOL-019, Task 29). — Impact: LOW
+    Assumption answer: Pending.
+
+13. Assumption: Units that only exist once logged, such as `kg` of exercise sets, are not offered before a log has them, because a new task could not be linked in them yet (REQ-GOL-019, Task 29). — Impact: MEDIUM
+    Assumption answer: Pending.

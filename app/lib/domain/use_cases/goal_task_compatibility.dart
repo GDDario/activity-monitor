@@ -23,7 +23,8 @@ List<TrackingMetric> goalMetricChoices(
   ];
 }
 
-/// The units a new task of [type] could provide to a numeric goal.
+/// The units a new task of [type] could provide to a numeric goal before
+/// anything is logged.
 Set<String> goalTypeUnits(TaskType type) => {
   for (final metric in goalMetricChoices(TrackingSetup(type: type), const []))
     metric.unit,

@@ -159,7 +159,7 @@ class GoalEditorViewModel extends ChangeNotifier {
   List<TrackedTask> _tasks = const [];
   Map<TaskId, List<TrackingMetric>> _metrics = const {};
 
-  /// The types a new task can have, with the units each records.
+  /// The types a new task can have, with the units each provides.
   Map<TaskType, Set<String>> _typeUnits = const {};
   bool _loading = true, _saving = false, _dirty = false, _showErrors = false;
   bool _disposed = false;
@@ -195,7 +195,7 @@ class GoalEditorViewModel extends ChangeNotifier {
   bool get hasTasks => _tasks.isNotEmpty;
 
   /// The units a numeric goal can be measured in: those of the tasks, and those
-  /// a task created later could record (REQ-GOL-019).
+  /// a new task could provide (REQ-GOL-019).
   List<String> get units => {
     ?_draft.unit,
     for (final metrics in _metrics.values)
@@ -203,7 +203,8 @@ class GoalEditorViewModel extends ChangeNotifier {
     for (final units in _typeUnits.values) ...units,
   }.toList()..sort();
 
-  /// The types that record the chosen unit, while no task can provide it.
+  /// The types whose new tasks could provide the chosen unit, while no task
+  /// can.
   List<TaskType> get typesToCreate =>
       _draft.measure != GoalMeasureKind.metric || options.any((o) => o.enabled)
       ? const []

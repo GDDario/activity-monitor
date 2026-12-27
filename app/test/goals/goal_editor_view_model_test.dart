@@ -257,6 +257,30 @@ void main() {
         expect(model.units, isNot(contains('pages')));
       });
 
+      test('leave out types whose values only exist once logged', () async {
+        final model = await _open();
+        model.setMeasure(GoalMeasureKind.metric);
+
+        expect(model.units, isNot(contains('kg')));
+        model.setUnit('');
+        expect(model.typesToCreate.map((t) => t.name), [
+          'Book',
+          'Comic',
+          'Watching series',
+        ]);
+      });
+
+      test('name their types while the tasks use other units', () async {
+        _logs.setups['study'] = TrackingSetup(type: studyType());
+        final model = await _open();
+        model
+          ..setMeasure(GoalMeasureKind.metric)
+          ..setUnit('pages');
+
+        expect(_option(model, 'study').refusal, GoalTaskRefusal.unitMismatch);
+        expect(model.typesToCreate.map((t) => t.name), ['Book']);
+      });
+
       test('name their types until a task provides the unit', () async {
         final model = await _open();
         expect(model.typesToCreate, isEmpty);

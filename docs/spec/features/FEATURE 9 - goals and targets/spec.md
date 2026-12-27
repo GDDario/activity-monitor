@@ -167,10 +167,12 @@ updated to point here:
     metric per linked task. All chosen metrics MUST share the same unit text;
     units MUST NOT be converted (G33). Metrics without unit text MAY be
     chosen; a blank unit matches only a blank unit (revised 2026-12-05).
-    A new goal MUST offer every unit its tasks record and every unit that a
-    task type that is not hidden can record, even when no task exists. While no
-    task can provide the chosen unit, the editor MUST name the task types that
-    record it (revised 2026-12-27).
+    A new goal MUST offer every unit the existing tasks record and, even when no
+    task exists, every unit in which a new task of a type that is not hidden
+    could be linked before anything is logged. Units that only exist once
+    logged, such as those of exercise sets and checklists, are offered from then
+    on. While no task can provide the chosen unit, the editor MUST name the task
+    types whose new tasks could (revised 2026-12-27).
 20. **REQ-GOL-020 — Cadence:** A goal MUST be recurring (weekly, monthly,
     quarterly, yearly) or fixed (a start date and an optional end date). Daily
     goals MUST NOT be offered (G26).
@@ -367,7 +369,7 @@ updated to point here:
 | Target met mid-period | Shown as met/exceeded; remaining 0; no pace; task unaffected. |
 | Task type changed so it no longer records Duration | Past time still counts; the goal shows that the task no longer records time. |
 | Numeric metric field retired or replaced | Past values count; the goal shows the metric is no longer recorded. |
-| Numeric goal started before any task exists | The units of the task types are offered; the editor names the types that record the chosen unit. Saving still requires a linked task. |
+| Numeric goal started before any task exists | The units of the task types are offered; the editor names the types that provide the chosen unit. Saving still requires a linked task. |
 | Two tasks' logs overlap in time | Both count. |
 | Leap year / DST week | Calendar dates decide periods; a 23- or 25-hour day is still one day. |
 | Device time zone changes | Instants are re-read in the current zone; days may shift. No error. |
@@ -460,7 +462,7 @@ updated to point here:
     equivalents for bars.
 27. **AC-GOL-027:** Given no tasks, when a new goal measures the total of a
     number, then "pages" is offered as a unit; when it is chosen, then the
-    editor names Book as a type that records it. Given a hidden type and no
+    editor names Book as a type that provides it. Given a hidden type and no
     task of that type, then the units only it records are not offered.
 
 ## Out of scope
