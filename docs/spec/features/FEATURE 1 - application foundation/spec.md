@@ -100,6 +100,10 @@ Requested by the user from the design canvas "Activity Monitor Refresh".
   _(Wide windows ([FEATURE
   11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): replaced by the
   sidebar of REQ-DSK-001 and 002.)_
+- **REQ-NAV-011 (2026-12-27):** Changing screens MUST be immediate, without a
+  transition animation, on every platform and at every window size, both for
+  destinations and for screens opened over another one, and when going back.
+  Dialogs, sheets, the drawer and popovers are not screens and keep theirs.
 
 ## Business rules
 
@@ -189,6 +193,10 @@ Then foundation-owned text falls back to United States English
 Given a primary destination title area is displayed
 When the user selects Notifications
 Then Notifications is visibly unavailable or displays a safe unavailable message, respectively
+
+Given any screen is displayed
+When the user opens another screen or goes back
+Then the new screen replaces it at once, without a transition animation
 
 Given an unknown location is requested
 When the router resolves it
