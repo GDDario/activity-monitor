@@ -167,6 +167,21 @@ void main() {
     expect(find.text('0 of 150 min'), findsNWidgets(2));
   });
 
+  testWidgets('saves the supplied pages unit selected in Portuguese', (
+    tester,
+  ) async {
+    _logs.setups['en'] = _pagesIn('pages');
+    await _open(tester, pt: true);
+    await _enter(tester, 'Título', 'Leitura');
+    await _choose(tester, 'measure', 'Total de um valor numérico');
+    await _choose(tester, 'unit', 'páginas');
+    await _enter(tester, 'Quantidade', '10');
+    await _tap(tester, _task('en'));
+    await _tap(tester, find.widgetWithText(FilledButton, 'Salvar'));
+    expect(_goals.saves.single.$1.measure.unit, 'pages');
+    expect(_goals.goals.single.measure.unit, 'pages');
+  });
+
   for (final pt in [false, true]) {
     testWidgets('explains why a task cannot be picked Portuguese=$pt', (
       tester,
@@ -194,13 +209,13 @@ void main() {
         _task('en'),
         pt ? 'Escolha uma unidade primeiro.' : 'Choose a unit first.',
       );
-      await _choose(tester, 'unit', 'pages');
+      await _choose(tester, 'unit', pt ? 'páginas (pages)' : 'pages');
 
       await tester.ensureVisible(_task('br'));
       _expectIn(
         _task('br'),
         pt
-            ? 'Os valores usam outra unidade: páginas.'
+            ? 'Os valores usam outra unidade: páginas (a meta usa pages).'
             : 'Its values use another unit: páginas.',
       );
       expect(_tile(tester, 'br').onChanged, isNull);
@@ -224,7 +239,11 @@ void main() {
         'measure',
         pt ? 'Total de um valor numérico' : 'Total of a number',
       );
-      await _choose(tester, 'unit', 'pages');
+      await _choose(tester, 'unit', pt ? 'páginas' : 'pages');
+      final target = tester.widget<TextField>(
+        find.widgetWithText(TextField, pt ? 'Quantidade' : 'Amount'),
+      );
+      expect(target.decoration!.suffixText, pt ? 'páginas' : 'pages');
 
       final guidance = find.text(
         pt

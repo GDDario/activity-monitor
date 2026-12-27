@@ -31,6 +31,7 @@ IndicatorReading _reading({
   IndicatorStatus status = IndicatorStatus.ready,
   GoalStanding? goal,
   String? sourceName,
+  String? unit,
   bool fieldRemoved = false,
 }) => IndicatorReading(
   indicator: Indicator(
@@ -54,6 +55,7 @@ IndicatorReading _reading({
   status: status,
   goal: goal,
   sourceName: sourceName,
+  unit: unit,
   fieldRemoved: fieldRemoved,
 );
 
@@ -330,6 +332,20 @@ void main() {
       ),
     ),
   );
+
+  test('a goal reading localizes its unit', () {
+    const strings = IndicatorStrings(
+      ProgressStrings(true, DefaultMaterialLocalizations()),
+    );
+    final reading = _reading(
+      measure: IndicatorMeasure.goal,
+      source: const IndicatorSource.goal('goal'),
+      goal: goal,
+      view: IndicatorView.progress,
+      unit: 'pages',
+    );
+    expect(strings.amount(reading, 2, withUnit: true), '2 páginas');
+  });
 
   testWidgets('the goals list names the result and amount of each goal', (
     tester,

@@ -217,9 +217,7 @@ class _Form extends StatelessWidget {
           key: const ValueKey('unit'),
           label: strings.unitLabel,
           value: draft.unit,
-          options: {
-            for (final u in model.units) u: u.isEmpty ? strings.noUnit : u,
-          },
+          options: strings.unitNames(model.units),
           onChanged: model.creating ? model.setUnit : null,
         ),
         ...problemOf('unit'),
@@ -283,7 +281,9 @@ class _Form extends StatelessWidget {
           label: strings.targetAmount,
           value: draft.amount,
           decimal: draft.measure == GoalMeasureKind.metric,
-          suffix: draft.unit,
+          suffix: draft.unit == null || draft.unit!.isEmpty
+              ? draft.unit
+              : strings.unitName(draft.unit),
           onChanged: model.setAmount,
         ),
       ...problemOf('target'),
@@ -402,7 +402,10 @@ class _TaskChoice extends StatelessWidget {
     return switch (refusal) {
       GoalTaskRefusal.needsDuration => strings.needsDuration,
       GoalTaskRefusal.noMetric => strings.noMetric,
-      GoalTaskRefusal.unitMismatch => strings.unitMismatch(option.otherUnits),
+      GoalTaskRefusal.unitMismatch => strings.unitMismatch(
+        option.otherUnits,
+        model.draft.unit,
+      ),
       null => option.needsUnit ? strings.chooseUnitFirst : null,
     };
   }

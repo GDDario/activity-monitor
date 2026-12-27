@@ -109,9 +109,11 @@ class DesktopProgress extends StatelessWidget {
             if (!hasRoom) open!(id);
           };
     bool? chosen(GoalId id) => hasRoom ? id == selection.id : null;
-    String total(GoalTotal t) =>
-        '${strings.total(t.measure, t.unit)}: '
-        '${strings.amount(t.measure, t.unit, t.actual, t.target)}';
+    String total(GoalTotal t, String name) {
+      final amount = strings.amount(t.measure, t.unit, t.actual, t.target);
+      return '$name: $amount${t.overlaps ? '. ${strings.overlap}' : ''}';
+    }
+
     final archived = model.archived;
     return [
       for (final notice in notices)
@@ -142,13 +144,9 @@ class DesktopProgress extends StatelessWidget {
                         ),
                       ),
                     ),
-                    for (final t in group.totals)
-                      Text(
-                        t.overlaps
-                            ? '${total(t)}. ${strings.overlap}'
-                            : total(t),
-                        style: muted,
-                      ),
+                    for (final MapEntry(key: t, value: name)
+                        in strings.totalNames(group.totals).entries)
+                      Text(total(t, name), style: muted),
                   ],
                 ),
               ),

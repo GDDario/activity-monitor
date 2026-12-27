@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/use_cases/goal_progress.dart';
+import 'package:app/domain/use_cases/goal_task_compatibility.dart';
 import 'package:app/domain/value_objects/local_date.dart';
+import 'package:app/ui/tracking/tracking_strings.dart';
 
 class ProgressStrings {
   const ProgressStrings(this.pt, this.material);
@@ -71,7 +73,46 @@ class ProgressStrings {
     GoalResult.onBreak => tr('Break', 'Intervalo'),
   };
 
-  String total(GoalMeasureKind measure, String? unit) {
+  /// The name of a goal's [unit]. What the user wrote is not translated.
+  String unitName(String? unit) => unit == null || unit.isEmpty
+      ? noUnit
+      : suppliedGoalUnits.contains(unit)
+      ? TrackingStrings(pt).text(unit)
+      : unit;
+
+  /// Names [units] listed together. A translated one that reads like another
+  /// also shows its stored text, and one the user named like the blank unit is
+  /// quoted.
+  Map<String, String> unitNames(Iterable<String> units) {
+    final names = {for (final u in units) u: unitName(u)};
+    return {
+      for (final MapEntry(key: unit, value: name) in names.entries)
+        unit: unit == noUnit && names.containsKey('')
+            ? '“$unit”'
+            : unit.isNotEmpty &&
+                  name != unit &&
+                  names.entries.any((e) => e.key != unit && e.value == name)
+            ? '$name ($unit)'
+            : name,
+    };
+  }
+
+  /// The headings of the [totals] of one cadence, in their order.
+  Map<GoalTotal, String> totalNames(Iterable<GoalTotal> totals) {
+    final names = unitNames([
+      for (final total in totals)
+        if (total.measure == GoalMeasureKind.metric &&
+            total.unit != null &&
+            total.unit!.isNotEmpty)
+          total.unit!,
+    ]);
+    return {
+      for (final item in totals)
+        item: total(item.measure, item.unit, namedUnit: names[item.unit]),
+    };
+  }
+
+  String total(GoalMeasureKind measure, String? unit, {String? namedUnit}) {
     final counted = switch (measure) {
       GoalMeasureKind.time => tr('Time', 'Tempo'),
       GoalMeasureKind.sessions => tr('Sessions', 'Sessões'),
@@ -83,7 +124,7 @@ class ProgressStrings {
       GoalMeasureKind.metric =>
         unit == null || unit.isEmpty
             ? tr('Numeric values', 'Valores numéricos')
-            : unit,
+            : namedUnit ?? unitName(unit),
     };
     return 'Total · $counted';
   }
@@ -110,7 +151,8 @@ class ProgressStrings {
         one ? tr('active day', 'dia ativo') : tr('active days', 'dias ativos'),
       GoalMeasureKind.occurrences =>
         one ? tr('occurrence', 'ocorrência') : tr('occurrences', 'ocorrências'),
-      GoalMeasureKind.metric => unit ?? '',
+      GoalMeasureKind.metric =>
+        unit == null || unit.isEmpty ? '' : unitName(unit),
     };
     return noun.isEmpty ? counted : '$counted $noun';
   }
@@ -191,8 +233,18 @@ class ProgressStrings {
     'Has no numeric value to add up.',
     'Não tem valor numérico para somar.',
   );
-  String unitMismatch(List<String> units) {
-    final listed = units.map((u) => u.isEmpty ? noUnit : u).join(', ');
+
+  /// The [units] of a task's values, none of which is [goalUnit]. The goal's own
+  /// is named when it is the translated one of two that read the same.
+  String unitMismatch(List<String> units, String? goalUnit) {
+    final names = unitNames({...units, ?goalUnit});
+    final goal =
+        goalUnit != null &&
+            suppliedGoalUnits.contains(goalUnit) &&
+            names[goalUnit] != unitName(goalUnit)
+        ? tr(' (the goal uses $goalUnit)', ' (a meta usa $goalUnit)')
+        : '';
+    final listed = '${units.map((u) => names[u]).join(', ')}$goal';
     return tr(
       'Its values use another unit: $listed.',
       'Os valores usam outra unidade: $listed.',

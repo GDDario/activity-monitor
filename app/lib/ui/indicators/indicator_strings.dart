@@ -491,7 +491,9 @@ class IndicatorStrings {
     }
     final unit = reading.unit;
     if (!withUnit || unit == null || unit.isEmpty) return number(value);
-    final localizedUnit = reading.builtinField
+    final localizedUnit = reading.goal != null
+        ? progress.unitName(unit)
+        : reading.builtinField
         ? TrackingStrings(progress.pt).text(unit)
         : unit;
     return '${number(value)} $localizedUnit';
