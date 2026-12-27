@@ -15,6 +15,7 @@ const _entries = [
   'Today',
   'Calendar',
   'Progress',
+  'Indicators',
   'People',
   'Task types',
   'Finished tasks',
@@ -24,12 +25,20 @@ const _entriesPt = [
   'Hoje',
   'Calendário',
   'Progresso',
+  'Indicadores',
   'Pessoas',
   'Tipos de tarefa',
   'Tarefas finalizadas',
   'Perfil',
 ];
-const _paths = ['/', '/calendar', '/progress', '/people', '/profile'];
+const _paths = [
+  '/',
+  '/calendar',
+  '/progress',
+  '/indicators',
+  '/people',
+  '/profile',
+];
 
 Finder _inSidebar(Finder finder) =>
     find.descendant(of: find.byType(DesktopSidebar), matching: finder);
@@ -74,14 +83,19 @@ void main() {
           entries[2],
           pt ? 'Seu ritmo ao longo do tempo' : 'Your rhythm over time',
         ),
+        '/indicators': (
+          entries[3],
+          entries[3],
+          pt ? 'Seu trabalho à vista' : 'Your work in sight',
+        ),
         '/people': (
-          entries[3],
-          entries[3],
+          entries[4],
+          entries[4],
           pt ? 'Ritmos compartilhados' : 'Shared rhythms',
         ),
         '/profile': (
-          entries[6],
-          entries[6],
+          entries[7],
+          entries[7],
           pt ? 'Um espaço com a sua identidade' : 'Make this space yours',
         ),
       };
@@ -298,6 +312,7 @@ void main() {
       for (final (label, path) in [
         ('Profile', '/profile'),
         ('People', '/people'),
+        ('Indicators', '/indicators'),
         ('Progress', '/progress'),
         ('Calendar', '/calendar'),
         ('Today', '/'),

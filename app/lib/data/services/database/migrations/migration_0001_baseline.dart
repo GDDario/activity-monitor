@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'package:app/data/services/database/database_migration.dart';
+import 'package:app/data/services/database/migrations/text_constraints.dart';
 import 'package:app/data/services/tracking_codec.dart';
 import 'package:app/domain/models/task_tracking.dart';
 
@@ -20,14 +21,6 @@ class Migration0001Baseline extends DatabaseMigration {
     _createFocusTable(db);
     _createGoalTables(db);
   }
-
-  // SQLite's default trim only removes ASCII spaces. Match Dart String.trim.
-  static const _whitespace =
-      'char(9,10,11,12,13,32,133,160,5760,8192,8193,8194,8195,8196,8197,8198,8199,8200,8201,8202,8232,8233,8239,8287,12288,65279)';
-
-  static String _text(String name, int maximum, {bool blank = false}) =>
-      'instr($name, char(0)) = 0 AND length($name) <= $maximum'
-      '${blank ? '' : ' AND length(trim($name, $_whitespace)) > 0'}';
 
   static String _date(String name) =>
       "instr($name, char(0)) = 0 AND length($name) = 10 AND $name GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' "
@@ -61,8 +54,8 @@ class Migration0001Baseline extends DatabaseMigration {
   static void _createTaskTables(Database db) {
     db.execute('''CREATE TABLE tasks (
       id TEXT PRIMARY KEY NOT NULL,
-      title TEXT NOT NULL CHECK (${_text('title', 200)}),
-      notes TEXT CHECK (notes IS NULL OR (${_text('notes', 10000, blank: true)})),
+      title TEXT NOT NULL CHECK (${boundedTextCheck('title', 200)}),
+      notes TEXT CHECK (notes IS NULL OR (${boundedTextCheck('notes', 10000, blank: true)})),
       priority TEXT NOT NULL DEFAULT 'low' CHECK (priority IN ('low', 'medium', 'high')),
       cadence TEXT NOT NULL DEFAULT 'one-time' CHECK ($_cadence),
       recurrence_enabled INTEGER NOT NULL DEFAULT 0 CHECK (recurrence_enabled IN (0, 1)),
@@ -101,7 +94,7 @@ class Migration0001Baseline extends DatabaseMigration {
     db.execute('''CREATE TABLE task_subtasks (
       id TEXT PRIMARY KEY NOT NULL,
       task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-      title TEXT NOT NULL CHECK (${_text('title', 200)}),
+      title TEXT NOT NULL CHECK (${boundedTextCheck('title', 200)}),
       position INTEGER NOT NULL CHECK (typeof(position) = 'integer' AND position >= 0),
       active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
       UNIQUE (task_id, id)
@@ -116,8 +109,8 @@ class Migration0001Baseline extends DatabaseMigration {
     )''');
     db.execute('''CREATE TABLE tags (
       id TEXT PRIMARY KEY NOT NULL,
-      name TEXT NOT NULL CHECK (${_text('name', 32)}),
-      normalized_name TEXT NOT NULL UNIQUE CHECK (${_text('normalized_name', 32)} AND normalized_name = trim(normalized_name, $_whitespace))
+      name TEXT NOT NULL CHECK (${boundedTextCheck('name', 32)}),
+      normalized_name TEXT NOT NULL UNIQUE CHECK (${boundedTextCheck('normalized_name', 32)} AND normalized_name = trim(normalized_name, $sqlWhitespace))
     )''');
     db.execute('''CREATE TABLE task_tags (
       task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -238,10 +231,10 @@ class Migration0001Baseline extends DatabaseMigration {
   static void _createGoalTables(Database db) {
     db.execute('''CREATE TABLE goals (
       id TEXT PRIMARY KEY NOT NULL,
-      title TEXT NOT NULL CHECK (${_text('title', 200)}),
-      description TEXT CHECK (description IS NULL OR (${_text('description', 10000, blank: true)})),
+      title TEXT NOT NULL CHECK (${boundedTextCheck('title', 200)}),
+      description TEXT CHECK (description IS NULL OR (${boundedTextCheck('description', 10000, blank: true)})),
       measure TEXT NOT NULL CHECK (measure IN ('time', 'sessions', 'activeDays', 'occurrences', 'metric')),
-      unit TEXT CHECK (unit IS NULL OR (${_text('unit', 32, blank: true)})),
+      unit TEXT CHECK (unit IS NULL OR (${boundedTextCheck('unit', 32, blank: true)})),
       cadence TEXT NOT NULL CHECK (cadence IN ('week', 'month', 'quarter', 'year', 'fixed')),
       start_date TEXT NOT NULL CHECK (${_date('start_date')}),
       end_date TEXT CHECK (end_date IS NULL OR (${_date('end_date')})),
@@ -257,7 +250,7 @@ class Migration0001Baseline extends DatabaseMigration {
     db.execute('''CREATE TABLE goal_tasks (
       goal_id TEXT NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
       task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-      metric_id TEXT CHECK (metric_id IS NULL OR length(trim(metric_id, $_whitespace)) > 0),
+      metric_id TEXT CHECK (metric_id IS NULL OR length(trim(metric_id, $sqlWhitespace)) > 0),
       PRIMARY KEY (goal_id, task_id)
     )''');
     db.execute(

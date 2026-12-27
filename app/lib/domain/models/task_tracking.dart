@@ -2,6 +2,9 @@ import 'package:app/domain/models/session_time.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/time_segment.dart';
 
+/// A task and its current tracking setup.
+typedef TrackedTask = ({String id, String title, TrackingSetup setup});
+
 enum FieldKind {
   text,
   number,
@@ -407,6 +410,10 @@ TaskType generalTaskType() => TaskType(
   icon: 'task',
   builtin: true,
 );
+const builtinBookTypeId = '01900000-0000-7000-8000-000000000001';
+const builtinStudyTypeId = '01900000-0000-7000-8000-000000000005';
+const builtinBookCurrentPageFieldId = 'currentPage';
+
 List<TaskType> builtinTaskTypes() {
   TrackingField number(
     String id,
@@ -442,7 +449,11 @@ List<TaskType> builtinTaskTypes() {
     List<TrackingField> fields, {
     String? group,
   }) => TaskType(
-    id: '01900000-0000-7000-8000-${n.toString().padLeft(12, '0')}',
+    id: switch (n) {
+      1 => builtinBookTypeId,
+      5 => builtinStudyTypeId,
+      _ => '01900000-0000-7000-8000-${n.toString().padLeft(12, '0')}',
+    },
     name: name,
     icon: icon,
     group: group,
@@ -471,7 +482,12 @@ List<TaskType> builtinTaskTypes() {
     type(1, 'Book', 'book', [
       number('totalPages', 'Total pages', FieldScope.setup, required: true),
       number('startingPage', 'Starting page', FieldScope.setup),
-      number('currentPage', 'Current page', FieldScope.log, required: true),
+      number(
+        builtinBookCurrentPageFieldId,
+        'Current page',
+        FieldScope.log,
+        required: true,
+      ),
       number('rereadPages', 'Reread pages', FieldScope.log),
       duration,
       notes,

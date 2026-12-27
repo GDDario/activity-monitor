@@ -27,7 +27,8 @@ Future<bool> confirm(
           shape: wide
               ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))
               : null,
-          scrollable: wide,
+          // Large text can make even a short question taller than the window.
+          scrollable: true,
           titleTextStyle: wide
               ? theme.headlineMedium?.copyWith(color: palette.primary)
               : null,

@@ -44,6 +44,23 @@ List<ActivityLog> orderedTrackingLogs(List<ActivityLog> logs) =>
       return d == 0 ? a.id.compareTo(b.id) : d;
     });
 
+bool _tracksCurrentPage(TaskType type, TrackingField field) =>
+    type.builtin &&
+    type.icon == 'book' &&
+    field.id == builtinBookCurrentPageFieldId;
+
+({String label, String unit}) trackingMetricName(
+  TaskType type,
+  TrackingField field,
+) => _tracksCurrentPage(type, field)
+    ? (label: 'Pages read', unit: 'pages')
+    : (label: field.label, unit: field.unit);
+
+bool trackingMetricIsWhole(TrackingField field) =>
+    field.whole ||
+    field.kind == FieldKind.episodes ||
+    field.kind == FieldKind.checklist;
+
 Map<String, String> validateTrackingHistory(
   TrackingSetup setup,
   List<ActivityLog> logs,
@@ -137,16 +154,15 @@ List<TrackingMetric> trackingMetrics(
     for (final f in log.type.fields.where((f) => f.scope == FieldScope.log)) {
       final v = log.values[f.id];
       if (f.numeric && v is num) {
-        if (log.type.builtin &&
-            log.type.icon == 'book' &&
-            f.id == 'currentPage') {
+        if (_tracksCurrentPage(log.type, f)) {
           final before = pageByType[log.type.id] ?? 0;
+          final name = trackingMetricName(log.type, f);
           add(
             f,
             log.recordedAt,
             math.max(0, v - before),
-            label: 'Pages read',
-            unit: 'pages',
+            label: name.label,
+            unit: name.unit,
           );
           pageByType[log.type.id] = v;
         } else {
@@ -203,10 +219,7 @@ List<TrackingMetric> trackingMetrics(
         additive:
             e.value.summary == MetricSummary.total &&
             !e.key.endsWith(':weight'),
-        whole:
-            e.value.whole ||
-            e.value.kind == FieldKind.episodes ||
-            e.value.kind == FieldKind.checklist,
+        whole: trackingMetricIsWhole(e.value),
         target: e.value.target,
       ),
   ];

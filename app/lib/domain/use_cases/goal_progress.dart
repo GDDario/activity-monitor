@@ -10,6 +10,9 @@ import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/local_date_range.dart';
 import 'package:app/domain/value_objects/task_id.dart';
 
+/// A goal and where it stands.
+typedef GoalStanding = ({Goal goal, GoalProgress progress});
+
 /// The calculated outcome of a period; never stored (REQ-GOL-025).
 enum GoalResult { inProgress, met, exceeded, notMet, onBreak }
 

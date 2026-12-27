@@ -28,8 +28,28 @@ List<TaskOccurrence> expandTaskOccurrences(
   LocalDateRange range,
   String Function() newId, {
   Set<LocalDate> excludedSlots = const {},
-}) {
-  final candidates = <TaskOccurrence>[];
+}) => [
+  for (final (date, schedule) in expandTaskSchedule(
+    snapshot,
+    range,
+    excludedSlots: excludedSlots,
+  ))
+    TaskOccurrence(
+      id: OccurrenceId(newId()),
+      taskId: snapshot.task.id,
+      scheduledDate: date,
+      effectiveDate: date,
+      timeWindow: schedule.timeWindow,
+      reminder: schedule.reminder,
+    ),
+];
+
+/// The unmaterialized dates of a task's schedule, with the rule for each.
+Iterable<(LocalDate, TaskSchedule)> expandTaskSchedule(
+  TaskScheduleSnapshot snapshot,
+  LocalDateRange range, {
+  Set<LocalDate> excludedSlots = const {},
+}) sync* {
   var date = range.start;
   while (true) {
     final schedule = scheduleAt(snapshot, date);
@@ -38,21 +58,11 @@ List<TaskOccurrence> expandTaskOccurrences(
         schedule.recurrenceEnabled &&
         schedule.matches(date) &&
         !excludedSlots.contains(date)) {
-      candidates.add(
-        TaskOccurrence(
-          id: OccurrenceId(newId()),
-          taskId: snapshot.task.id,
-          scheduledDate: date,
-          effectiveDate: date,
-          timeWindow: schedule.timeWindow,
-          reminder: schedule.reminder,
-        ),
-      );
+      yield (date, schedule);
     }
     if (date == range.end) break;
     date = date.addDays(1);
   }
-  return candidates;
 }
 
 class EnsureTaskOccurrences {

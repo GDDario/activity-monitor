@@ -1,0 +1,627 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'package:app/domain/models/goal.dart';
+import 'package:app/domain/models/indicator.dart';
+import 'package:app/domain/models/panel_template.dart';
+import 'package:app/domain/models/task_tracking.dart';
+import 'package:app/domain/use_cases/goal_progress.dart';
+import 'package:app/domain/use_cases/measure_indicators.dart';
+import 'package:app/domain/value_objects/local_date.dart';
+import 'package:app/domain/value_objects/local_date_range.dart';
+import 'package:app/ui/progress/progress_strings.dart';
+import 'package:app/ui/tracking/tracking_strings.dart';
+import 'package:app/ui/indicators/view_models/indicator_editor_view_model.dart';
+
+class IndicatorStrings {
+  const IndicatorStrings(this.progress);
+
+  static IndicatorStrings of(BuildContext context) =>
+      IndicatorStrings(ProgressStrings.of(context));
+
+  final ProgressStrings progress;
+  MaterialLocalizations get material => progress.material;
+  String tr(String en, String br) => progress.tr(en, br);
+
+  String get phrase => tr('Your work in sight', 'Seu trabalho à vista');
+  String get newPanel => tr('New panel', 'Novo painel');
+  String get display => tr('Display', 'Exibir');
+  String get customize => tr('Customize', 'Personalizar');
+  String get panelOptions => tr('Panel options', 'Opções do painel');
+  String get duplicate => tr('Duplicate', 'Duplicar');
+  String get moveLeft => tr('Move left', 'Mover para a esquerda');
+  String get moveRight => tr('Move right', 'Mover para a direita');
+  String get deletePanel => tr('Delete panel', 'Excluir painel');
+  String deleteTitle(String name) => tr('Delete “$name”?', 'Excluir “$name”?');
+  String get deleteBody => tr(
+    'The panel and its indicators are removed. Recorded activity, tasks and goals are not changed.',
+    'O painel e seus indicadores serão excluídos. As atividades registradas, tarefas e metas serão mantidas.',
+  );
+  String get cancel => progress.cancel;
+  String duplicateName(String name) {
+    final suffix = tr(' copy', ' (cópia)');
+    return String.fromCharCodes(name.runes.take(60 - suffix.length)) + suffix;
+  }
+
+  String get addIndicator => tr('Add indicator', 'Adicionar indicador');
+  String get indicatorOptions => tr('Indicator options', 'Opções do indicador');
+  String get editIndicator => tr('Edit indicator', 'Editar indicador');
+  String get removeIndicator => tr('Remove from panel', 'Remover do painel');
+  String get edit => tr('Edit', 'Editar');
+  String get remove => tr('Remove', 'Remover');
+  String get openProgress => tr('Open Progress', 'Abrir Progresso');
+  String get emptyTitle => tr('This panel is empty', 'Este painel está vazio');
+  String get emptyBody => tr(
+    'Add the first number you want to keep in sight.',
+    'Adicione o primeiro número que você quer ter à vista.',
+  );
+  String get noGoals =>
+      tr('No active goals yet.', 'Ainda não há metas ativas.');
+  String get nothingPlanned =>
+      tr('Nothing planned in this period.', 'Nada planejado neste período.');
+  String get nothingRecorded =>
+      tr('Nothing recorded in this period.', 'Nada registrado neste período.');
+  String missing(IndicatorReading reading) {
+    final reason =
+        reading.missingSource ??
+        switch (reading.indicator.source.kind) {
+          IndicatorSourceKind.task => IndicatorMissingSource.task,
+          IndicatorSourceKind.goal => IndicatorMissingSource.goal,
+          _ => IndicatorMissingSource.type,
+        };
+    return switch (reason) {
+      IndicatorMissingSource.task => tr(
+        'This task no longer exists.',
+        'Esta tarefa não existe mais.',
+      ),
+      IndicatorMissingSource.goal => tr(
+        'This goal no longer exists.',
+        'Esta meta não existe mais.',
+      ),
+      IndicatorMissingSource.field => tr(
+        'This field no longer exists.',
+        'Este campo não existe mais.',
+      ),
+      IndicatorMissingSource.type => tr(
+        'This task type no longer exists.',
+        'Este tipo de tarefa não existe mais.',
+      ),
+    };
+  }
+
+  String get fieldRemoved => tr(
+    'This field is no longer recorded.',
+    'Este campo não é mais registrado.',
+  );
+
+  String get retry => progress.retry;
+  String get loading => tr('Loading indicators', 'Carregando indicadores');
+  String unavailable({required bool hasValues}) => hasValues
+      ? tr(
+          'These numbers may be out of date. The latest update did not work.',
+          'Estes números podem estar desatualizados. A última atualização falhou.',
+        )
+      : tr(
+          'Indicators are unavailable right now.',
+          'Os indicadores não estão disponíveis agora.',
+        );
+
+  String actionFailure(String code) => switch (code) {
+    'conflict' || 'notFound' => tr(
+      'The panel changed elsewhere. The latest version is shown. Try again.',
+      'O painel mudou em outro lugar. A versão mais recente está à vista. Tente novamente.',
+    ),
+    'panelLimit' => tr(
+      'You can keep up to 30 panels.',
+      'Você pode manter até 30 painéis.',
+    ),
+    _ => tr(
+      'Could not save the change. Try again.',
+      'Não foi possível salvar a alteração. Tente novamente.',
+    ),
+  };
+
+  String get firstTitle =>
+      tr('Choose your first panel', 'Escolha seu primeiro painel');
+  String get firstBody => tr(
+    'Start from a ready-made panel and change whatever you like later. The numbers come from what you already record.',
+    'Comece com um painel pronto e personalize-o depois. Os números vêm das atividades que você já registra.',
+  );
+  String get usePanel => tr('Use this panel', 'Usar este painel');
+  String get emptyPanel => tr('Empty panel', 'Painel vazio');
+  String get emptyPurpose =>
+      tr('Choose every indicator yourself.', 'Escolha cada indicador.');
+  String get startEmpty => tr('Start empty', 'Começar do zero');
+
+  String get newPanelNote => tr(
+    'You can change everything after creating it.',
+    'Você pode mudar tudo depois de criar o painel.',
+  );
+  String get createPanel => tr('Create panel', 'Criar painel');
+  String get customizePanel => tr('Customize panel', 'Personalizar painel');
+  String get savePanel => tr('Save panel', 'Salvar painel');
+  String get panelName => tr('Panel name', 'Nome do painel');
+  String get templateIndicators =>
+      tr('Indicators in this panel', 'Indicadores neste painel');
+  String get orderedIndicators =>
+      tr('Indicators, in order', 'Indicadores, em ordem');
+  String get defaultPeriod => tr('Default period', 'Período padrão');
+  String get defaultPeriodHelp => tr(
+    'The panel opens with this period. Indicators with their own period keep it.',
+    'O painel abre neste período. Indicadores com período próprio mantêm o seu.',
+  );
+  String get nameError => tr(
+    'Enter a name with up to 60 characters.',
+    'Digite um nome com até 60 caracteres.',
+  );
+  String get moveUp => tr('Move up', 'Mover para cima');
+  String get moveDown => tr('Move down', 'Mover para baixo');
+  String get reorderIndicator =>
+      tr('Drag to reorder', 'Arraste para reordenar');
+  String get whatToShow => tr('What to show', 'O que mostrar');
+  String get from => tr('From', 'De');
+  String get showAs => tr('Show as', 'Mostrar como');
+  String get sameAsPanel => tr('Same as the panel', 'Igual ao painel');
+  String get size => tr('Size', 'Tamanho');
+  String get small => tr('Small', 'Pequeno');
+  String get wide => tr('Wide', 'Largo');
+  String get optionalName => tr('Name (optional)', 'Nome (opcional)');
+  String get preview => tr('Preview', 'Prévia');
+  String get previewLoading => tr('Loading preview', 'Carregando prévia');
+  String get previewUnavailable =>
+      tr('Preview is unavailable.', 'A prévia está indisponível.');
+  String get chooseSource => tr(
+    'Choose a source to see the preview.',
+    'Escolha uma origem para ver a prévia.',
+  );
+  String get noGoalChoices =>
+      tr('There are no goals to choose from.', 'Não há metas para escolher.');
+  String get dailyChart => tr(
+    'The saved chart shows a number for a day.',
+    'O gráfico salvo mostra um número para um dia.',
+  );
+  String get addToPanel => tr('Add to panel', 'Adicionar ao painel');
+  String get saveIndicator => tr('Save indicator', 'Salvar indicador');
+  String get reload => progress.reload;
+  String get panelGone =>
+      tr('This panel no longer exists.', 'Este painel não existe mais.');
+  String get indicatorGone =>
+      tr('This indicator no longer exists.', 'Este indicador não existe mais.');
+
+  String saveFailure(String code) => switch (code) {
+    'conflict' => tr(
+      'The panel changed elsewhere. Reload the panel to edit the latest version.',
+      'O painel mudou em outro lugar. Recarregue o painel para editar a versão mais recente.',
+    ),
+    'notFound' => panelGone,
+    _ => actionFailure(code),
+  };
+
+  String presentation(IndicatorView view, {bool short = false}) =>
+      switch (view) {
+        IndicatorView.number => tr('Number', 'Número'),
+        IndicatorView.overTime =>
+          short
+              ? tr('Bars', 'Barras')
+              : tr('Over the period', 'Ao longo do período'),
+        IndicatorView.ranking => tr('Ranking', 'Ranking'),
+        IndicatorView.progress => tr('Progress', 'Progresso'),
+        IndicatorView.list => tr('List', 'Lista'),
+      };
+
+  String measureChoice(
+    IndicatorMeasureChoice choice,
+    IndicatorChoices choices,
+  ) {
+    if (choice.measure != IndicatorMeasure.field) {
+      return measure(choice.measure);
+    }
+    final field = choices.fieldFor(choice);
+    if (field == null) return tr('Missing field', 'Campo indisponível');
+    return '${_trackingLabel(field.label, field.type.builtin)} '
+        '(${_trackingLabel(field.type.name, field.type.builtin)})';
+  }
+
+  String sourceChoice(
+    IndicatorSource source,
+    IndicatorMeasure measure,
+    IndicatorChoices? choices,
+  ) {
+    if (source.kind == IndicatorSourceKind.everything) {
+      return measure == IndicatorMeasure.goalsReached
+          ? tr('Active goals', 'Metas ativas')
+          : tr('Everything', 'Tudo');
+    }
+    final resolved = choices?.sourceName(source);
+    if (resolved?.name case final name?) {
+      if (measure == IndicatorMeasure.field &&
+          source.kind == IndicatorSourceKind.type) {
+        return source.id == builtinBookTypeId
+            ? tr('All books', 'Todos os livros')
+            : tr('All tasks of this type', 'Todas as tarefas deste tipo');
+      }
+      return _trackingLabel(name, resolved!.builtin);
+    }
+    return switch (source.kind) {
+      IndicatorSourceKind.type => tr('Missing task type', 'Tipo indisponível'),
+      IndicatorSourceKind.task => tr('Missing task', 'Tarefa indisponível'),
+      IndicatorSourceKind.goal => tr('Missing goal', 'Meta indisponível'),
+      IndicatorSourceKind.everything => tr('Everything', 'Tudo'),
+    };
+  }
+
+  String draftTitle(
+    Indicator indicator,
+    IndicatorPeriod panelPeriod,
+    IndicatorChoices? choices,
+  ) {
+    final source = choices?.sourceName(indicator.source);
+    final field = choices?.fields[(indicator.fieldTypeId, indicator.fieldId)];
+    return name(
+      indicator,
+      panelPeriod,
+      sourceName: source?.name,
+      builtinSource: source?.builtin ?? false,
+      fieldName: field?.label,
+      builtinField: field?.type.builtin ?? false,
+    );
+  }
+
+  String _trackingLabel(String name, bool builtin) =>
+      builtin ? TrackingStrings(progress.pt).text(name) : name;
+
+  String templateName(PanelTemplate template) => switch (template.key) {
+    'overview' => tr('Overview', 'Visão geral'),
+    'reading' => tr('Reading', 'Leitura'),
+    'focusAndStudy' => tr('Focus and study', 'Foco e estudo'),
+    'goals' => tr('Goals', 'Metas'),
+    'operations' => tr('Operations', 'Operações'),
+    _ => template.key,
+  };
+
+  String templatePurpose(PanelTemplate template) => switch (template.key) {
+    'overview' => tr('Your week at a glance.', 'Sua semana de relance.'),
+    'reading' => tr(
+      'Pages, time and constancy in your books.',
+      'Páginas, tempo e constância na leitura.',
+    ),
+    'focusAndStudy' => tr(
+      'Where your focused time goes.',
+      'Aonde vai seu tempo de foco.',
+    ),
+    'goals' => tr(
+      'How your goals are going, one by one.',
+      'Como vão suas metas, uma por uma.',
+    ),
+    'operations' => tr(
+      'The work of the day, for a screen everyone can see.',
+      'O trabalho do dia em uma tela que todos podem ver.',
+    ),
+    _ => '',
+  };
+
+  String templateIndicator(Indicator indicator, IndicatorPeriod period) {
+    if (indicator.view == IndicatorView.list) {
+      return tr('Each goal and its progress', 'Cada meta e seu progresso');
+    }
+    if (indicator.fieldId == builtinBookCurrentPageFieldId &&
+        indicator.fieldTypeId == builtinBookTypeId) {
+      if (indicator.view == IndicatorView.ranking) {
+        return tr('Pages by book', 'Páginas por livro');
+      }
+      if (indicator.view == IndicatorView.overTime) {
+        return overPeriod(tr('Pages', 'Páginas'), period);
+      }
+    }
+    final title = name(indicator, period);
+    final ownPeriod = indicator.period;
+    if (ownPeriod == null || indicator.view == IndicatorView.overTime) {
+      return title;
+    }
+    return '$title · ${currentPeriod(ownPeriod)}';
+  }
+
+  String measure(IndicatorMeasure measure) => switch (measure) {
+    IndicatorMeasure.completedTasks => tr(
+      'Completed tasks',
+      'Tarefas concluídas',
+    ),
+    IndicatorMeasure.completionRate => tr(
+      'Completion rate',
+      'Taxa de conclusão',
+    ),
+    IndicatorMeasure.trackedTime => tr('Tracked time', 'Tempo registrado'),
+    IndicatorMeasure.sessions => tr('Sessions', 'Sessões'),
+    IndicatorMeasure.activeDays => tr('Active days', 'Dias ativos'),
+    IndicatorMeasure.field => tr('Progress field', 'Campo de progresso'),
+    IndicatorMeasure.goalsReached => tr('Goals reached', 'Metas alcançadas'),
+    IndicatorMeasure.goal => tr('One goal', 'Uma meta'),
+  };
+
+  String name(
+    Indicator indicator,
+    IndicatorPeriod panelPeriod, {
+    String? sourceName,
+    String? fieldName,
+    bool builtinSource = false,
+    bool builtinField = false,
+  }) {
+    if (indicator.name case final name?) return name;
+    final kind = indicator.source.kind;
+    final book =
+        kind == IndicatorSourceKind.type &&
+        indicator.source.id == builtinBookTypeId;
+    final pages =
+        indicator.fieldTypeId == builtinBookTypeId &&
+        indicator.fieldId == builtinBookCurrentPageFieldId;
+    final tracking = TrackingStrings(progress.pt);
+    final source = sourceName == null
+        ? (indicator.source.id == builtinStudyTypeId
+              ? tr('Study', 'Estudo')
+              : null)
+        : builtinSource
+        ? tracking.text(sourceName)
+        : sourceName;
+    if (kind == IndicatorSourceKind.goal && source != null) return source;
+    final base = switch (indicator.measure) {
+      IndicatorMeasure.trackedTime when book => tr(
+        'Reading time',
+        'Tempo de leitura',
+      ),
+      IndicatorMeasure.sessions when book => tr(
+        'Reading sessions',
+        'Sessões de leitura',
+      ),
+      IndicatorMeasure.activeDays when book => tr(
+        'Reading days',
+        'Dias de leitura',
+      ),
+      IndicatorMeasure.field when pages => tr('Pages read', 'Páginas lidas'),
+      IndicatorMeasure.field when fieldName != null =>
+        builtinField ? tracking.text(fieldName) : fieldName,
+      _ => measure(indicator.measure),
+    };
+    String qualify(String name) =>
+        source == null || book ? name : '$name, $source';
+    final period = indicator.period ?? panelPeriod;
+    return switch (indicator.view) {
+      IndicatorView.ranking when book => tr('$base by book', '$base por livro'),
+      IndicatorView.ranking when kind == IndicatorSourceKind.everything => tr(
+        '$base by type',
+        '$base por tipo',
+      ),
+      IndicatorView.ranking => qualify(tr('$base by task', '$base por tarefa')),
+      IndicatorView.overTime when period != IndicatorPeriod.day => qualify(
+        overPeriod(base, period),
+      ),
+      _ => qualify(base),
+    };
+  }
+
+  String period(IndicatorPeriod value) => switch (value) {
+    IndicatorPeriod.day => tr('Day', 'Dia'),
+    IndicatorPeriod.week => tr('Week', 'Semana'),
+    IndicatorPeriod.month => tr('Month', 'Mês'),
+    IndicatorPeriod.quarter => tr('Quarter', 'Trimestre'),
+    IndicatorPeriod.year => tr('Year', 'Ano'),
+  };
+
+  String get periodLabel => tr('Period', 'Período');
+
+  String byPeriod(IndicatorPeriod value) => switch (value) {
+    IndicatorPeriod.day => tr('By day', 'Por dia'),
+    IndicatorPeriod.week => tr('By week', 'Por semana'),
+    IndicatorPeriod.month => tr('By month', 'Por mês'),
+    IndicatorPeriod.quarter => tr('By quarter', 'Por trimestre'),
+    IndicatorPeriod.year => tr('By year', 'Por ano'),
+  };
+
+  String currentPeriod(IndicatorPeriod value) => switch (value) {
+    IndicatorPeriod.day => tr('Today', 'Hoje'),
+    IndicatorPeriod.week => progress.thisWeek,
+    IndicatorPeriod.month => tr('This month', 'Este mês'),
+    IndicatorPeriod.quarter => tr('This quarter', 'Este trimestre'),
+    IndicatorPeriod.year => tr('This year', 'Este ano'),
+  };
+
+  String overPeriod(String name, IndicatorPeriod value) => switch (value) {
+    IndicatorPeriod.day => name,
+    IndicatorPeriod.week => tr(
+      '$name over the week',
+      '$name ao longo da semana',
+    ),
+    IndicatorPeriod.month => tr(
+      '$name over the month',
+      '$name ao longo do mês',
+    ),
+    IndicatorPeriod.quarter => tr(
+      '$name over the quarter',
+      '$name ao longo do trimestre',
+    ),
+    IndicatorPeriod.year => tr('$name over the year', '$name ao longo do ano'),
+  };
+
+  String comparison(String value, IndicatorPeriod period) => switch (period) {
+    IndicatorPeriod.day => tr('$value yesterday', '$value ontem'),
+    IndicatorPeriod.week => tr(
+      '$value at this point last week',
+      '$value neste ponto da semana passada',
+    ),
+    IndicatorPeriod.month => tr(
+      '$value at this point last month',
+      '$value neste ponto do mês passado',
+    ),
+    IndicatorPeriod.quarter => tr(
+      '$value at this point last quarter',
+      '$value neste ponto do trimestre passado',
+    ),
+    IndicatorPeriod.year => tr(
+      '$value at this point last year',
+      '$value neste ponto do ano passado',
+    ),
+  };
+
+  String noComparison(IndicatorPeriod period) =>
+      comparison(tr('Nothing planned', 'Nada planejado'), period);
+
+  String number(num value) =>
+      value < 0 ? '−${progress.number(-value)}' : progress.number(value);
+  String duration(num seconds) => seconds.floor() == 0
+      ? '0 min'
+      : TrackingStrings(progress.pt).duration(seconds);
+  String title(IndicatorReading reading) => name(
+    reading.indicator,
+    reading.span.period,
+    sourceName: reading.goal?.goal.title.value ?? reading.sourceName,
+    fieldName: reading.fieldName,
+    builtinSource: reading.builtinSource,
+    builtinField: reading.builtinField,
+  );
+
+  String amount(
+    IndicatorReading reading,
+    double value, {
+    bool withUnit = false,
+  }) {
+    final measure = reading.indicator.measure;
+    if (measure == IndicatorMeasure.trackedTime) return duration(value);
+    if (measure == IndicatorMeasure.completionRate) {
+      // Rounded down, also at 100, unlike a goal that passed its target. The
+      // margin absorbs binary fractions.
+      return '${number((value * 100 + 1e-9).floor())}%';
+    }
+    final unit = reading.unit;
+    if (!withUnit || unit == null || unit.isEmpty) return number(value);
+    final localizedUnit = reading.builtinField
+        ? TrackingStrings(progress.pt).text(unit)
+        : unit;
+    return '${number(value)} $localizedUnit';
+  }
+
+  String rankingName(IndicatorEntry entry) {
+    final title = entry.title;
+    if (title == null) return others;
+    return entry.builtinTitle
+        ? TrackingStrings(progress.pt).text(title)
+        : title;
+  }
+
+  String goalStatus(GoalStanding standing) => switch (standing.goal.state) {
+    GoalState.paused => progress.paused,
+    GoalState.archived => progress.archived,
+    GoalState.active => switch (standing.progress.current?.result) {
+      final result? => progress.result(result),
+      null => '',
+    },
+  };
+
+  String goalAmount(GoalStanding standing) {
+    final current = standing.progress.current;
+    if (current == null) return progress.noCurrentPeriod;
+    final measure = standing.goal.measure;
+    if (measure.kind == GoalMeasureKind.time) {
+      final actual = duration(current.actual);
+      final target = current.target;
+      return target == null
+          ? actual
+          : tr(
+              '$actual of ${duration(target)}',
+              '$actual de ${duration(target)}',
+            );
+    }
+    return progress.amount(
+      measure.kind,
+      measure.unit,
+      current.actual,
+      current.target,
+    );
+  }
+
+  String outOf(num value, num whole) => tr(
+    '${number(value)} of ${number(whole)}',
+    '${number(value)} de ${number(whole)}',
+  );
+  String planned(num value, num whole) =>
+      tr('${outOf(value, whole)} planned', '${outOf(value, whole)} planejadas');
+  String get eachOwnPeriod =>
+      tr('Each in its own period', 'Cada uma no seu período');
+  String get others => tr('Others', 'Outros');
+  String get upcoming => tr('Upcoming', 'Ainda por vir');
+
+  String updatedAt(DateTime instant, {required bool use24HourClock}) {
+    final time = material.formatTimeOfDay(
+      TimeOfDay.fromDateTime(instant.toLocal()),
+      alwaysUse24HourFormat: use24HourClock,
+    );
+    return tr('Updated at $time', 'Atualizado às $time');
+  }
+
+  String displayDate(DateTime today) {
+    final full = material.formatFullDate(today);
+    final suffix = tr(
+      ', ${material.formatYear(today)}',
+      ' de ${material.formatYear(today)}',
+    );
+    return full.endsWith(suffix)
+        ? full.substring(0, full.length - suffix.length)
+        : full;
+  }
+
+  DateTime date(LocalDate date) => DateTime(date.year, date.month, date.day);
+
+  String dateRange(LocalDateRange range) {
+    final start = date(range.start);
+    final end = date(range.end);
+    if (start == end) return material.formatShortDate(start);
+    final from = start.year == end.year
+        ? material.formatShortMonthDay(start)
+        : material.formatShortDate(start);
+    return '$from – ${material.formatShortDate(end)}';
+  }
+
+  String weekdayAxis(DateTime day, {required bool narrow}) {
+    final index = day.weekday % 7;
+    if (narrow) return material.narrowWeekdays[index];
+    return progress.pt
+        ? const ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][index]
+        : const ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][index];
+  }
+
+  String monthAxis(DateTime day) => progress.pt
+      ? const [
+          'Jan',
+          'Fev',
+          'Mar',
+          'Abr',
+          'Mai',
+          'Jun',
+          'Jul',
+          'Ago',
+          'Set',
+          'Out',
+          'Nov',
+          'Dez',
+        ][day.month - 1]
+      : const [
+          'Jan',
+          'Feb',
+          'Mar',
+          'Apr',
+          'May',
+          'Jun',
+          'Jul',
+          'Aug',
+          'Sep',
+          'Oct',
+          'Nov',
+          'Dec',
+        ][day.month - 1];
+
+  String partLabel(LocalDateRange range, IndicatorPeriod period) =>
+      switch (period) {
+        IndicatorPeriod.week ||
+        IndicatorPeriod.month => material.formatFullDate(date(range.start)),
+        IndicatorPeriod.quarter => dateRange(range),
+        IndicatorPeriod.year => material.formatMonthYear(date(range.start)),
+        IndicatorPeriod.day => material.formatFullDate(date(range.start)),
+      };
+}

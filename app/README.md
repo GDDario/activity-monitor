@@ -174,6 +174,14 @@ a named run. Move `activity_monitor.db` and its existing `-wal`, `-shm` and
 support root's files and all other profiles in place. Restart the same
 development profile to create a fresh database.
 
+## Indicators
+
+**Indicators** shows panels of chosen numbers: completed tasks, completion rate,
+tracked time, sessions, active days, progress fields such as pages read, and goals.
+Start from a template or an empty panel, and use **Customize** to add, order, size
+and remove indicators. **Display** fills the window with one panel and keeps it up
+to date. Values are calculated from recorded activity and are never stored.
+
 ## Task types, custom fields, and activity metrics
 
 Choose a task type in the task editor to reveal its setup fields. Today’s

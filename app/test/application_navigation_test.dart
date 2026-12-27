@@ -24,6 +24,7 @@ const _destinations = [
   ('People', 'Pessoas', '/people'),
   ('Calendar', 'Calendário', '/calendar'),
   ('Progress', 'Progresso', '/progress'),
+  ('Indicators', 'Indicadores', '/indicators'),
   ('Profile', 'Perfil', '/profile'),
 ];
 const _bottomPaths = ['/', '/calendar', '/progress'];
@@ -235,6 +236,23 @@ void main() {
       );
     }
   }
+  test('setup keeps a requested Indicators destination', () {
+    final policy = ProfileRoutePolicy();
+    expect(
+      policy.redirect(const ProfileSessionState(), '/indicators'),
+      '/profile',
+    );
+    expect(
+      policy.redirect(
+        ProfileSessionState(
+          status: ProfileStatus.ready,
+          profile: exampleProfile(),
+        ),
+        '/profile',
+      ),
+      '/indicators',
+    );
+  });
   test('setup keeps a requested Progress destination', () {
     final policy = ProfileRoutePolicy();
     expect(

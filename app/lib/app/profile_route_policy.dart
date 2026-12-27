@@ -8,6 +8,7 @@ class ProfileRoutePolicy {
       '/people',
       '/calendar',
       '/progress',
+      '/indicators',
       '/profile',
       '/task-types',
       '/finished-tasks',

@@ -163,6 +163,7 @@ class FakeGoals extends Fake implements GoalRepository {
 /// Answers like the stored repository, with days in UTC, and remembers what
 /// was asked for.
 class FakeLogs extends Fake implements TrackingRepository {
+  final List<TaskType> taskTypes = [];
   final List<ActivityLog> logs = [];
   final Map<String, TrackingSetup> setups = {};
 
@@ -177,6 +178,12 @@ class FakeLogs extends Fake implements TrackingRepository {
   Stream<String> get changes => changed.stream;
 
   @override
+  Future<List<TaskType>> loadTypes() async {
+    if (failure case final failure?) throw failure;
+    return taskTypes;
+  }
+
+  @override
   Future<List<ActivityLog>> loadLogs(
     Set<String> taskIds, {
     LocalDateRange? range,
@@ -188,7 +195,11 @@ class FakeLogs extends Fake implements TrackingRepository {
       for (final log in logs)
         if (taskIds.contains(log.taskId) &&
             (range == null ||
-                range.contains(localDateOf(log.recordedAt, startOfDay))))
+                range.contains(localDateOf(log.recordedAt, startOfDay)) ||
+                elapsedByDate(
+                  log.segments,
+                  startOfDay,
+                ).keys.any(range.contains)))
           log,
     ];
   }

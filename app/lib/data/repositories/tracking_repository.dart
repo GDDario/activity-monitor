@@ -9,6 +9,8 @@ import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/local_date_range.dart';
 import 'package:app/domain/value_objects/time_segment.dart';
 
+export 'package:app/domain/models/task_tracking.dart' show TrackedTask;
+
 class TrackingFailure implements Exception {
   const TrackingFailure(this.code, [this.fields = const {}]);
   final String code;
@@ -28,9 +30,6 @@ class TrackingDetail {
   final TrackingSetup setup;
   final List<ActivityLog> logs;
 }
-
-/// A task and its current setup.
-typedef TrackedTask = ({String id, String title, TrackingSetup setup});
 
 /// A finished task, with when its latest log was recorded, if it has any.
 typedef FinishedTask = ({
