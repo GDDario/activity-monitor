@@ -23,6 +23,13 @@ List<TrackingMetric> goalMetricChoices(
   ];
 }
 
+/// The units a new task of [type] could provide to a numeric goal before
+/// anything is logged.
+Set<String> goalTypeUnits(TaskType type) => {
+  for (final metric in goalMetricChoices(TrackingSetup(type: type), const []))
+    metric.unit,
+};
+
 /// Why a task with [setup] and the [metrics] of [goalMetricChoices] cannot
 /// provide [measure], or null if it can. Metric goals also need their [unit]; a
 /// blank unit matches only a blank one.

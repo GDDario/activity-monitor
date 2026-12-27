@@ -304,10 +304,18 @@ class _Form extends StatelessWidget {
           ),
       ],
     ];
+    final typesToCreate = model.typesToCreate;
     final tasks = <Widget>[
       _Heading(strings.tasks),
       ...problemOf('tasks'),
-      if (!model.hasTasks) Text(strings.noTasksToLink),
+      if (typesToCreate.isNotEmpty)
+        Text(
+          strings.createTaskOfType(
+            typesToCreate.map(TrackingStrings.of(context).type),
+          ),
+        )
+      else if (!model.hasTasks)
+        Text(strings.noTasksToLink),
       for (final option in model.options)
         _TaskChoice(model: model, option: option),
     ];

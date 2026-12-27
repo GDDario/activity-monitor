@@ -362,6 +362,21 @@ on 2026-12-05 at the user's direction: one migration and one database version
 - [x] (d) Write a failing test or measurement showing progress calculation runs off the calling isolate; implement; verify.
 - [x] Refactor; `dart format .`, `flutter analyze`.
 
+## Task 29: Units before any task exists
+
+**What to build:** The editor of a new numeric goal offers the units of the task types as well as those of existing tasks, and names the types that record the chosen unit while no task can provide it (issue #76).
+**Files likely affected:** `app/lib/domain/use_cases/goal_task_compatibility.dart`, `app/lib/ui/progress/view_models/goal_editor_view_model.dart`, `app/lib/ui/progress/views/goal_editor_sheet.dart`, `app/lib/ui/progress/progress_strings.dart`, matching tests
+**Acceptance criteria:** REQ-GOL-019 as revised on 2026-12-27; AC-GOL-027.
+**Dependencies:** Task 21
+
+- [x] Write failing view-model tests: units without tasks, custom types, hidden types, and the types that record the chosen unit; implement; verify.
+- [x] Write a failing widget test for choosing a unit and reading the guidance without tasks (both languages, enlarged text at 320 px); implement; verify.
+- [x] `dart format .`, `flutter analyze`, `flutter test` pass.
+- [x] Check the editor in the Linux application without tasks.
+  - 2026-12-27: debug build with an empty database, at 1280×800 and 400×850, in English and the dark theme. Not run on Android.
+
+Added after Task 27, which does not cover it.
+
 ## Task 27: Final validation
 
 **What to build:** Full verification against the spec.
@@ -415,3 +430,9 @@ before Task 3 removes the old migrations.
 
 11. Assumption: Goal progress is recomputed on every load, without caching, until measured slow (plan). — Impact: LOW
     Assumption answer: Accepted.
+
+12. Assumption: Hidden task types add no units to a new numeric goal, because no new task can have them (REQ-GOL-019, Task 29). — Impact: LOW
+    Assumption answer: Pending.
+
+13. Assumption: Units that only exist once logged, such as `kg` of exercise sets, are not offered before a log has them, because a new task could not be linked in them yet (REQ-GOL-019, Task 29). — Impact: MEDIUM
+    Assumption answer: Pending.

@@ -177,6 +177,10 @@ class ProgressStrings {
     'Create a task first, then link it here.',
     'Crie uma tarefa primeiro e depois vincule-a aqui.',
   );
+  String createTaskOfType(Iterable<String> types) => tr(
+    'No task records this unit yet. Create a task of one of these types, then link it here: ${types.join(', ')}.',
+    'Nenhuma tarefa registra esta unidade ainda. Crie uma tarefa de um destes tipos e depois vincule-a aqui: ${types.join(', ')}.',
+  );
   String get chooseUnitFirst =>
       tr('Choose a unit first.', 'Escolha uma unidade primeiro.');
   String get needsDuration => tr(
