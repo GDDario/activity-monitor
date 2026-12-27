@@ -6,6 +6,10 @@ import 'package:app/data/services/database/migrations.dart';
 /// shared by one companion, beside a table the app does not own.
 void createStoredTaskFixture(Database db) {
   migrateDatabase(db);
+  seedStoredTasks(db);
+}
+
+void seedStoredTasks(Database db) {
   db.execute(
     "INSERT INTO calendar_participants(id,name) VALUES ('person', '  Alex 👩🏽‍💻  ')",
   );

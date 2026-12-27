@@ -121,6 +121,8 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = ActivityPalette.of(context);
     final radius = BorderRadius.circular(10);
+    // Large text takes the room around it, so that a long word stays whole.
+    final tight = MediaQuery.textScalerOf(context).scale(14) > 21;
     return MergeSemantics(
       child: Semantics(
         button: true,
@@ -134,12 +136,12 @@ class _Row extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
+                padding: EdgeInsets.symmetric(
+                  horizontal: tight ? 6 : 12,
                   vertical: ActivitySpace.xs,
                 ),
                 child: Row(
-                  spacing: 12,
+                  spacing: tight ? 8 : 12,
                   children: [
                     ExcludeSemantics(child: leading),
                     Expanded(child: label),

@@ -9,6 +9,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'package:app/data/services/calendar_database.dart';
 import 'package:app/app/dependencies/database_dependencies.dart';
+import 'package:app/app/dependencies/indicator_dependencies.dart';
 import 'package:app/app/dependencies/task_dependencies.dart';
 import 'package:app/app/dependencies/profile_dependencies.dart';
 import 'package:app/app/dependencies/tracking_dependencies.dart';
@@ -22,6 +23,8 @@ import 'package:app/domain/models/calendar_data.dart';
 import 'package:app/ui/dashboard/views/dashboard_view.dart';
 import 'package:app/ui/calendar/views/calendar_view.dart';
 import 'package:app/ui/calendar/view_models/calendar_view_model.dart';
+import 'package:app/ui/indicators/views/indicators_view.dart';
+import 'package:app/ui/indicators/views/open_indicator_editors.dart';
 import 'package:app/ui/people/views/people_view.dart';
 import 'package:app/ui/profile/views/profile_view.dart';
 import 'package:app/ui/progress/views/goal_detail_view.dart';
@@ -53,6 +56,28 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             onCreateGoal: () => openGoalEditor(context, ref),
             onOpenGoal: (id) => openGoalDetails(context, ref, id),
           ),
+        ),
+      ),
+      GoRoute(
+        path: '/indicators',
+        builder: (context, state) => Consumer(
+          builder: (context, ref, _) {
+            final model = ref.watch(indicatorsViewModelProvider).value;
+            return IndicatorsView(
+              onNewPanel: model == null
+                  ? null
+                  : () => openNewIndicatorPanel(context, model),
+              onCustomize: model == null
+                  ? null
+                  : (panel) =>
+                        openCustomizeIndicatorPanel(context, model, panel),
+              onEditIndicator: model == null
+                  ? null
+                  : (indicator) =>
+                        openTileIndicatorEditor(context, model, indicator.id),
+              onOpenProgress: () => context.go('/progress'),
+            );
+          },
         ),
       ),
       GoRoute(

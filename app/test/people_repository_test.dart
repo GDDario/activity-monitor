@@ -80,7 +80,7 @@ void main() {
   test('reopening preserves participants and existing links; empty history is explicit', () async {
     const original = 'linked';
     final db = sqlite3.open(path);
-    expect(db.select('PRAGMA user_version').single.values.single, 1);
+    expect(db.select('PRAGMA user_version').single.values.single, 2);
     db.execute(
       "INSERT INTO calendar_participants(id,name) VALUES ('linked','Alex')",
     );

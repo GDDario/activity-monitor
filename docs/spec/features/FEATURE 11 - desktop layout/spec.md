@@ -46,6 +46,8 @@ is arranged on wide windows, and replaces the requirements listed under
    with the application mark and name, Today, Calendar, Progress, People, Task
    types and Finished tasks, and Profile at the bottom with the saved name and
    picture. The active destination MUST be identified by more than color.
+   _(Indicators, after Progress, is added by
+   [FEATURE 12](../FEATURE%2012%20-%20indicators/spec.md) REQ-IND-001.)_
 2. **REQ-DSK-002 — No phone controls:** Wide windows MUST NOT show bottom
    navigation, a floating button, a menu button or a navigation drawer.
 3. **REQ-DSK-003 — Header:** Each wide destination MUST have one header row with a

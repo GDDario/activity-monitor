@@ -31,11 +31,15 @@ ThemeData wideDialogTheme(ThemeData theme) => theme.copyWith(
 /// The body of a two-column editor: what it is on the left, and when it happens
 /// or how it is measured on a muted right column. Both scroll together.
 class EditorColumns extends StatelessWidget {
-  const EditorColumns({super.key, required this.left, required this.right});
-
-  static const _rightWidth = 340.0;
+  const EditorColumns({
+    super.key,
+    required this.left,
+    required this.right,
+    this.rightWidth = 340,
+  });
 
   final Widget left, right;
+  final double rightWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +52,7 @@ class EditorColumns extends StatelessWidget {
           top: 0,
           bottom: 0,
           right: 0,
-          width: _rightWidth,
+          width: rightWidth,
           child: ColoredBox(color: palette.surfaceMuted),
         ),
         SingleChildScrollView(
@@ -62,7 +66,7 @@ class EditorColumns extends StatelessWidget {
                 ),
               ),
               SizedBox(
-                width: _rightWidth,
+                width: rightWidth,
                 child: Material(
                   color: palette.surfaceMuted,
                   child: Theme(

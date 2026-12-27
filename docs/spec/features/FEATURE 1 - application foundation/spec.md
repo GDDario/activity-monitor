@@ -52,7 +52,7 @@ screens.
     navigation drawer opening from the left. The drawer MUST include every
     current primary destination: Today, People, Calendar, and Profile.
     _(The destination list is superseded by [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md)
-    REQ-GOL-040.)_
+    REQ-GOL-040, and Indicators is added by [FEATURE 12](../FEATURE%2012%20-%20indicators/spec.md) REQ-IND-001.)_
     _(Wide windows ([FEATURE
     11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): there is no menu
     button or drawer; the sidebar of REQ-DSK-001 and 002 replaces them.)_

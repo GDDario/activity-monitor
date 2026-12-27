@@ -1,0 +1,392 @@
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:app/domain/models/indicator.dart';
+import 'package:app/domain/use_cases/goal_progress.dart';
+import 'package:app/domain/use_cases/measure_indicators.dart';
+import 'package:app/domain/value_objects/indicator_span.dart';
+import 'package:app/ui/indicators/widgets/indicator_tile.dart';
+
+import '../desktop/fit_helpers.dart';
+import '../desktop/fonts.dart';
+import '../desktop/wide_app.dart';
+import '../helpers/fake_goal_sources.dart';
+import '../helpers/indicator_panel_fixture.dart';
+
+/// Two looks a size, each pair having both languages and both themes. Text is
+/// doubled in both languages where there is the least room.
+const _cases = [
+  (size: Size(320, 640), pt: false, dark: false, scale: 2.0),
+  (size: Size(320, 640), pt: true, dark: true, scale: 2.0),
+  (size: Size(390, 844), pt: false, dark: true, scale: 1.0),
+  (size: Size(390, 844), pt: true, dark: false, scale: 2.0),
+  (size: Size(840, 600), pt: false, dark: false, scale: 2.0),
+  (size: Size(840, 600), pt: true, dark: true, scale: 2.0),
+  (size: Size(1280, 720), pt: false, dark: true, scale: 2.0),
+  (size: Size(1280, 720), pt: true, dark: false, scale: 1.0),
+  (size: Size(1920, 1080), pt: false, dark: false, scale: 1.0),
+  (size: Size(1920, 1080), pt: true, dark: true, scale: 2.0),
+];
+
+/// As long as a name may be.
+const _long = 'A long name of sixty characters that has to wrap to be read';
+
+Indicator _indicator(
+  String id,
+  IndicatorMeasure measure,
+  IndicatorView view, {
+  IndicatorPeriod? period,
+  IndicatorSource source = const IndicatorSource.everything(),
+}) => Indicator(
+  id: id,
+  measure: measure,
+  view: view,
+  source: source,
+  period: period,
+  wide: requiresWideIndicator(view),
+  name: '$id: $_long'.substring(0, 60),
+);
+
+/// Every tile, its identity saying what it shows.
+final _everyKind = [
+  _indicator('number', IndicatorMeasure.trackedTime, IndicatorView.number),
+  for (final period in IndicatorPeriod.values.skip(1))
+    _indicator(
+      'bars by ${period.name}',
+      IndicatorMeasure.trackedTime,
+      IndicatorView.overTime,
+      period: period,
+    ),
+  _indicator('ranking', IndicatorMeasure.trackedTime, IndicatorView.ranking),
+  _indicator('rate', IndicatorMeasure.completionRate, IndicatorView.progress),
+  _indicator('reached', IndicatorMeasure.goalsReached, IndicatorView.progress),
+  _indicator(
+    'one goal',
+    IndicatorMeasure.goal,
+    IndicatorView.progress,
+    source: const IndicatorSource.goal('weekly'),
+  ),
+  _indicator('list', IndicatorMeasure.goalsReached, IndicatorView.list),
+  _indicator(
+    'nothing planned',
+    IndicatorMeasure.completionRate,
+    IndicatorView.number,
+  ),
+  _indicator('no goals', IndicatorMeasure.goalsReached, IndicatorView.number),
+  _indicator(
+    'missing source',
+    IndicatorMeasure.completedTasks,
+    IndicatorView.number,
+    source: const IndicatorSource.task('gone'),
+  ),
+];
+
+GoalStanding _standing(IndicatorSpan span) => (
+  goal: testGoal(_long, target: 360000),
+  progress: GoalProgress(
+    current: GoalPeriodResult(
+      start: span.range.start,
+      end: span.range.end,
+      target: 360000,
+      actual: 265800,
+      result: GoalResult.inProgress,
+    ),
+  ),
+);
+
+Future<List<IndicatorReading>> _readings(IndicatorCalculation input) async {
+  final examples = await examplePanelReadings(input);
+  return [
+    for (final (index, indicator) in input.indicators.indexed)
+      _reading(input, indicator) ?? examples[index],
+  ];
+}
+
+/// Large figures and each status; `null` leaves the example's reading.
+IndicatorReading? _reading(IndicatorCalculation input, Indicator indicator) {
+  final span = IndicatorSpan(indicator.period ?? input.viewed, input.today);
+  IndicatorReading reading({
+    double? value,
+    double? whole,
+    List<double> parts = const [],
+    List<IndicatorEntry> entries = const [],
+    IndicatorStatus status = IndicatorStatus.ready,
+    GoalStanding? goal,
+  }) => IndicatorReading(
+    indicator: indicator,
+    span: span,
+    value: value,
+    previous: value,
+    whole: whole,
+    parts: parts,
+    entries: entries,
+    status: status,
+    goal: goal,
+  );
+  return switch (indicator.id) {
+    'number' => reading(value: 4452000),
+    'ranking' => reading(
+      value: 90000,
+      entries: const [
+        IndicatorEntry(title: _long, value: 45600),
+        IndicatorEntry(title: 'Work', value: 22000, builtinTitle: true),
+        IndicatorEntry(title: 'Study', value: 15600, builtinTitle: true),
+        IndicatorEntry(value: 6800),
+      ],
+    ),
+    'one goal' => reading(goal: _standing(span)),
+    'nothing planned' => reading(status: IndicatorStatus.nothingPlanned),
+    'no goals' => reading(status: IndicatorStatus.noGoals),
+    'missing source' => reading(status: IndicatorStatus.sourceMissing),
+    final id when id.startsWith('bars') => reading(
+      value: 4452000,
+      parts: List.generate(span.parts.length, (i) => 15600.0 * (i % 5)),
+    ),
+    _ => null,
+  };
+}
+
+WideApp _app(List<Indicator>? indicators) {
+  final app = WideApp()..indicatorCalculator = _readings;
+  app.goals.goals.add(testGoal(_long));
+  if (indicators != null) {
+    app.panels.items.add(
+      IndicatorPanel(
+        id: 'panel',
+        name: _long,
+        period: IndicatorPeriod.week,
+        indicators: indicators,
+      ),
+    );
+  }
+  return app;
+}
+
+Future<WideApp> _open(
+  WidgetTester tester,
+  FitConfig c, [
+  List<Indicator>? indicators,
+]) async {
+  final app = _app(indicators);
+  await app.pump(tester, size: c.size, pt: c.pt, dark: c.dark, scale: c.scale);
+  await app.go(tester, '/indicators');
+  return app;
+}
+
+/// No text is truncated, clipped or broken in the middle of a word.
+void _expectReadable(WidgetTester tester) {
+  expect(tester.takeException(), isNull);
+  for (final paragraph in tester.renderObjectList<RenderParagraph>(
+    find.byType(RichText),
+  )) {
+    final text = paragraph.text.toPlainText();
+    expect(paragraph.didExceedMaxLines, isFalse, reason: 'truncated: $text');
+    expect(
+      paragraph.size.height + .5,
+      greaterThanOrEqualTo(
+        paragraph.getMaxIntrinsicHeight(paragraph.size.width),
+      ),
+      reason: 'clipped: $text',
+    );
+    for (final word in RegExp(r'[^\s\-–/￼]+').allMatches(text)) {
+      final lines = paragraph
+          .getBoxesForSelection(
+            TextSelection(baseOffset: word.start, extentOffset: word.end),
+          )
+          .map((box) => box.top.round())
+          .toSet();
+      expect(
+        lines.length,
+        lessThan(2),
+        reason: 'broken word "${word[0]}" of: $text',
+      );
+    }
+  }
+}
+
+bool _compact(FitConfig c) => c.size.width < 840;
+
+/// Chooses [en] in the panel's menu, or its button where wide windows have one.
+Future<void> _panelAction(
+  WidgetTester tester,
+  FitConfig c,
+  String en,
+  String pt,
+) async {
+  final label = inLanguage(c, en, pt);
+  if (_compact(c) || en == 'Delete panel') {
+    await tapVisible(
+      tester,
+      find.byTooltip(inLanguage(c, 'Panel options', 'Opções do painel')),
+    );
+    await tapVisible(tester, find.text(label));
+  } else {
+    await tapVisible(tester, buttonLabelled(label));
+  }
+}
+
+Finder _inDialog(Finder matching) =>
+    find.descendant(of: find.byType(Dialog).last, matching: matching);
+
+final _screens = <String, Future<void> Function(WidgetTester, FitConfig)>{
+  'Indicators panel': (tester, c) async {
+    final app = await _open(tester, c, _everyKind);
+    _expectReadable(tester);
+    final list = find
+        .descendant(
+          of: find.byKey(const PageStorageKey('indicators-panel')),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    Finder title(int i) => find.text(_everyKind[i].name!);
+    for (final i in [0, _everyKind.length - 1]) {
+      await tester.scrollUntilVisible(title(i), 250, scrollable: list);
+      await reach(tester, [title(i)]);
+    }
+    _expectReadable(tester);
+    final menu = find.descendant(
+      of: find.byType(IndicatorTile).last,
+      matching: find.byTooltip(
+        inLanguage(c, 'Indicator options', 'Opções do indicador'),
+      ),
+    );
+    await tapVisible(tester, menu);
+    await reach(tester, [
+      find.text(inLanguage(c, 'Remove from panel', 'Remover do painel')),
+    ]);
+    await tester.tapAt(const Offset(2, 2));
+    await tester.pumpAndSettle();
+    tester.state<ScrollableState>(list).position.jumpTo(0);
+    app.panels.failure = 'storageUnavailable';
+    app.panels.changed.add('panel');
+    await tester.pumpAndSettle();
+    _expectReadable(tester);
+    final retry = find.text(inLanguage(c, 'Try again', 'Tentar novamente'));
+    await tester.scrollUntilVisible(retry, 200, scrollable: list);
+    await reach(tester, [retry]);
+    tester.state<ScrollableState>(list).position.jumpTo(0);
+    await tester.pumpAndSettle();
+    await _panelAction(tester, c, 'Delete panel', 'Excluir painel');
+    _expectReadable(tester);
+    await reach(tester, [
+      buttonLabelled(inLanguage(c, 'Cancel', 'Cancelar')),
+      buttonLabelled(inLanguage(c, 'Delete panel', 'Excluir painel')),
+    ]);
+  },
+  'Indicators first visit': (tester, c) async {
+    await _open(tester, c);
+    _expectReadable(tester);
+    await tester.scrollUntilVisible(
+      find.text(inLanguage(c, 'Start empty', 'Começar do zero')),
+      250,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const ValueKey('indicators-templates')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await reach(tester, [
+      buttonLabelled(inLanguage(c, 'Start empty', 'Começar do zero')),
+    ]);
+    _expectReadable(tester);
+  },
+  'New panel': (tester, c) async {
+    await _open(tester, c, []);
+    if (_compact(c)) {
+      await _panelAction(tester, c, 'New panel', 'Novo painel');
+    } else {
+      await tapVisible(
+        tester,
+        buttonLabelled(inLanguage(c, 'New panel', 'Novo painel')),
+      );
+    }
+    _expectReadable(tester);
+    await reach(tester, [
+      _inDialog(find.byType(TextFormField)),
+      _inDialog(find.text(inLanguage(c, 'Empty panel', 'Painel vazio'))),
+      buttonLabelled(inLanguage(c, 'Create panel', 'Criar painel')),
+      _inDialog(find.byIcon(Icons.close)),
+    ]);
+  },
+  'Customize panel': (tester, c) async {
+    await _open(tester, c, [
+      for (var i = 0; i < IndicatorPanel.indicatorLimit; i++)
+        _indicator(
+          'row $i',
+          IndicatorMeasure.completedTasks,
+          IndicatorView.number,
+          period: IndicatorPeriod.quarter,
+        ),
+    ]);
+    await _panelAction(tester, c, 'Customize', 'Personalizar');
+    _expectReadable(tester);
+    final remove = _inDialog(
+      find.byTooltip(inLanguage(c, 'Remove', 'Remover')),
+    );
+    await reach(tester, [
+      _inDialog(find.byType(TextFormField)),
+      remove.first,
+      remove.last,
+      buttonLabelled(inLanguage(c, 'Add indicator', 'Adicionar indicador')),
+      buttonLabelled(inLanguage(c, 'Save panel', 'Salvar painel')),
+    ]);
+    await tapVisible(tester, remove.last);
+    await tapVisible(tester, _inDialog(find.byIcon(Icons.close)));
+    _expectReadable(tester);
+    await reach(tester, [
+      buttonLabelled(inLanguage(c, 'Keep editing', 'Continuar editando')),
+      buttonLabelled(inLanguage(c, 'Discard', 'Descartar')),
+    ]);
+  },
+  'Add indicator': (tester, c) async {
+    await _open(tester, c, []);
+    await _panelAction(tester, c, 'Customize', 'Personalizar');
+    await tapVisible(
+      tester,
+      _inDialog(
+        buttonLabelled(inLanguage(c, 'Add indicator', 'Adicionar indicador')),
+      ),
+    );
+    _expectReadable(tester);
+    await reach(tester, [
+      _inDialog(find.byType(TextFormField)),
+      _inDialog(find.byType(IndicatorTile)),
+      buttonLabelled(inLanguage(c, 'Add to panel', 'Adicionar ao painel')),
+    ]);
+    // The longest choices, in the open menu.
+    await tapVisible(
+      tester,
+      _inDialog(
+        find.text(inLanguage(c, 'Same as the panel', 'Igual ao painel')),
+      ),
+    );
+    _expectReadable(tester);
+  },
+  'Indicators display mode': (tester, c) async {
+    await _open(tester, c, _everyKind);
+    await tapVisible(tester, find.byKey(const ValueKey('display-indicators')));
+    _expectReadable(tester);
+    final close = find.byTooltip(inLanguage(c, 'Close', 'Fechar'));
+    await reach(tester, [close]);
+    await tester.scrollUntilVisible(
+      find.text(_everyKind.last.name!),
+      400,
+      scrollable: find.byType(Scrollable).last,
+      maxScrolls: 100,
+    );
+    _expectReadable(tester);
+    await reach(tester, [close]);
+  },
+};
+
+void main() {
+  setUpAll(loadAppFonts);
+
+  for (final MapEntry(key: name, value: check) in _screens.entries) {
+    for (final config in _cases) {
+      testWidgets(fitName(name, config), (tester) => check(tester, config));
+    }
+  }
+}

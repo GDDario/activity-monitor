@@ -10,6 +10,24 @@ import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/local_date_range.dart';
 
 class FakeTaskRepository implements TaskRepository {
+  @override
+  Future<TaskResult<List<OccurrenceSlot>>> loadOccurrenceSlots(
+    LocalDateRange range,
+  ) async =>
+      _failure<List<OccurrenceSlot>>() ??
+      TaskSuccess([
+        for (final o in occurrences.values)
+          if (range.contains(o.scheduledDate) ||
+              range.contains(o.effectiveDate))
+            (
+              taskId: o.taskId,
+              scheduledDate: o.scheduledDate,
+              effectiveDate: o.effectiveDate,
+              completed: o.completed,
+              deleted: o.isDeleted,
+            ),
+      ]);
+
   /// Holds back every reading of a range until it completes.
   Completer<void>? heldRange;
   final Map<TaskId, Task> tasks = {};

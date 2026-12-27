@@ -53,6 +53,7 @@ class TrackingSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 600;
+    final narrow = MediaQuery.sizeOf(context).width < 360;
     final editor = maxWidth != null && isWideWindow(context);
     final palette = ActivityPalette.of(context);
     final theme = Theme.of(context);
@@ -102,10 +103,14 @@ class TrackingSurface extends StatelessWidget {
                                     letterSpacing: .8,
                                   ),
                                 ),
-                              Text(
-                                title,
-                                style: theme.textTheme.headlineMedium?.copyWith(
-                                  color: palette.primary,
+                              // Large text on a narrow window would break
+                              // a long word of the title.
+                              MediaQuery.withClampedTextScaling(
+                                maxScaleFactor: narrow ? 1.7 : double.infinity,
+                                child: Text(
+                                  title,
+                                  style: theme.textTheme.headlineMedium
+                                      ?.copyWith(color: palette.primary),
                                 ),
                               ),
                               if (subtitle != null)
@@ -130,16 +135,19 @@ class TrackingSurface extends StatelessWidget {
                     const Divider(height: 1),
                   Flexible(
                     fit: editor ? FlexFit.loose : FlexFit.tight,
-                    child: AbsorbPointer(
-                      absorbing: busy,
-                      child: editor && fillsBody
-                          ? child
-                          : SingleChildScrollView(
-                              padding: editor
-                                  ? const EdgeInsets.fromLTRB(28, 16, 28, 24)
-                                  : const EdgeInsets.all(20),
-                              child: child,
-                            ),
+                    // Tab finishes the form before it goes to the footer.
+                    child: FocusTraversalGroup(
+                      child: AbsorbPointer(
+                        absorbing: busy,
+                        child: editor && fillsBody
+                            ? child
+                            : SingleChildScrollView(
+                                padding: editor
+                                    ? const EdgeInsets.fromLTRB(28, 16, 28, 24)
+                                    : const EdgeInsets.all(20),
+                                child: child,
+                              ),
+                      ),
                     ),
                   ),
                   if (editor)

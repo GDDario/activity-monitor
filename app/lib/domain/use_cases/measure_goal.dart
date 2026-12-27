@@ -85,11 +85,7 @@ Map<Object, double> goalContributions(
     case GoalMeasureKind.activeDays:
       return {
         for (final log in logs)
-          // Time zero or not yet entered still happened on its dates.
-          for (final date
-              in log.segments.isEmpty
-                  ? [localDateOf(log.recordedAt, startOfDay)]
-                  : elapsedByDate(log.segments, startOfDay).keys)
+          for (final date in logActivityDates(log, startOfDay))
             if (counts(date)) date: 1,
       };
     case GoalMeasureKind.occurrences:

@@ -24,6 +24,7 @@ enum AppDestination {
   people('/people', 'People', Icons.group_outlined),
   calendar('/calendar', 'Calendar', Icons.calendar_month_outlined),
   progress('/progress', 'Progress', Icons.insights_outlined),
+  indicators('/indicators', 'Indicators', Icons.dashboard_outlined),
   profile('/profile', 'Profile', Icons.person_outline),
   // Compact windows open these two from the drawer, as dialogs.
   taskTypes('/task-types', 'Task types', Icons.tune),
@@ -31,8 +32,16 @@ enum AppDestination {
 
   const AppDestination(this.path, this.label, this.icon);
 
-  /// The destinations of compact navigation, in drawer order.
-  static const compact = [today, people, calendar, progress, profile];
+  /// The destinations of the compact drawer and bottom bar, in order.
+  static const compact = [
+    today,
+    people,
+    calendar,
+    progress,
+    indicators,
+    profile,
+  ];
+  static const bottom = [today, calendar, progress];
 
   final String path;
   final String label;
@@ -45,6 +54,7 @@ enum AppDestination {
       AppDestination.people => 'Pessoas',
       AppDestination.calendar => 'Calendário',
       AppDestination.progress => 'Progresso',
+      AppDestination.indicators => 'Indicadores',
       AppDestination.profile => 'Perfil',
       AppDestination.taskTypes => 'Tipos de tarefa',
       AppDestination.finishedTasks => 'Tarefas finalizadas',
@@ -214,6 +224,7 @@ class _ApplicationShellState extends ConsumerState<ApplicationShell> {
         AppDestination.today,
         AppDestination.calendar,
         AppDestination.progress,
+        AppDestination.indicators,
         AppDestination.people,
       ])
         _entry(context, item),
@@ -257,11 +268,7 @@ class _BottomNavigation extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: ActivitySpace.xs),
       child: Row(
         children: [
-          for (final item in [
-            AppDestination.today,
-            AppDestination.calendar,
-            AppDestination.progress,
-          ])
+          for (final item in AppDestination.bottom)
             Expanded(
               child: Semantics(
                 selected: destination == item,

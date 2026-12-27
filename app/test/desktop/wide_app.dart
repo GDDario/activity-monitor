@@ -6,6 +6,9 @@ import 'package:app/app/activity_monitor_app.dart';
 import 'package:app/app/dependencies/app_dependencies.dart';
 import 'package:app/app/dependencies/focus_dependencies.dart';
 import 'package:app/app/dependencies/goal_dependencies.dart';
+import 'package:app/app/dependencies/indicator_dependencies.dart';
+import 'package:app/domain/use_cases/measure_indicators.dart';
+import 'package:app/domain/use_cases/load_indicators.dart';
 import 'package:app/app/dependencies/notification_dependencies.dart';
 import 'package:app/app/dependencies/people_dependencies.dart';
 import 'package:app/app/dependencies/people_repository_dependencies.dart';
@@ -25,6 +28,7 @@ import 'package:app/ui/notifications/view_models/notification_view_model.dart';
 
 import '../helpers/fake_focus_store.dart';
 import '../helpers/fake_goal_sources.dart';
+import '../helpers/fake_indicator_panels.dart';
 import '../helpers/fake_people_repository.dart';
 import '../helpers/fake_profile_repository.dart';
 import '../helpers/home_fixture.dart';
@@ -33,6 +37,9 @@ import '../helpers/profile_ready.dart';
 /// The whole application over fakes, recording what each create action asks for.
 class WideApp {
   final created = <String>[];
+  final panels = FakeIndicatorPanels();
+  IndicatorCalculator? indicatorCalculator;
+  DateTime? clockTime;
   bool todayFails = false;
   bool focusing = false;
 
@@ -74,7 +81,7 @@ class WideApp {
     // Stops the timers also when a test fails before its end.
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
 
-    final now = DateTime(2026, 11, 17, 10);
+    final now = clockTime ?? DateTime(2026, 11, 17, 10);
     final store = FakeFocusStore();
     focus = FocusHarness(store, () => now);
     if (focusing) {
@@ -107,6 +114,7 @@ class WideApp {
           ),
         );
     addTearDown(people.dispose);
+    addTearDown(panels.dispose);
 
     await tester.pumpWidget(
       ProviderScope(
@@ -125,7 +133,7 @@ class WideApp {
           ),
           if (profiles case final repository?)
             profileRepositoryProvider.overrideWith((ref) async => repository),
-          taskClockProvider.overrideWithValue(() => now),
+          taskClockProvider.overrideWithValue(() => clockTime ?? now),
           if (notifications case final model?)
             notificationViewModelProvider.overrideWith((ref) async => model),
           todayViewModelProvider.overrideWith((ref) {
@@ -135,6 +143,11 @@ class WideApp {
           calendarViewModelProvider.overrideWith((ref) => calendar),
           focusViewModelProvider.overrideWithValue(focusModel),
           peopleRepositoryProvider.overrideWith((ref) async => people),
+          indicatorRepositoryProvider.overrideWith((ref) async => panels),
+          indicatorCalculatorProvider.overrideWithValue(
+            indicatorCalculator ??
+                ((input) async => calculateIndicators(input)),
+          ),
           goalCalculatorProvider.overrideWithValue(calculateInline),
           goalRepositoryProvider.overrideWith((ref) async => goals),
           trackingRepositoryProvider.overrideWith(

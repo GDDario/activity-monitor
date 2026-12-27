@@ -126,7 +126,7 @@ The Progress destination and goal screens apply the system above. Screenshots in
 
 Windows at least 840 logical pixels wide are arranged for a pointer and a keyboard; narrower ones keep the phone layout. The behavior is specified in `docs/spec/features/FEATURE 11 - desktop layout/`.
 
-- **Sidebar:** 232px, always shown: the mark and name, Today, Calendar, Progress and People, a divider, Task types and Finished tasks, the focus session while there is one, and Profile with the saved name and picture at the bottom. The active entry has a filled pill and heavier weight, not color alone.
+- **Sidebar:** 232px, always shown: the mark and name, Today, Calendar, Progress, Indicators and People, a divider, Task types and Finished tasks, the focus session while there is one, and Profile with the saved name and picture at the bottom. The active entry has a filled pill and heavier weight, not color alone.
 - **Header:** one row that stays while the content scrolls: serif title (at most two lines), short phrase, secondary actions, notifications, and the main create action as a filled pill that names its shortcut where it has one. It wraps when it does not fit.
 - **List with pane:** the list on the left and the selected item in a pane on the canvas color with a left border, 300 to 420px depending on the screen. The pane scrolls on its own and gives way when both do not fit at a readable width. The selected row has a tinted background and a bar at its leading edge.
 - **Rows:** compact rows separated by hairlines rather than cards. A row is at least 40px high (task rows 52px, table rows 56px); icon buttons keep 48px targets.
@@ -134,3 +134,17 @@ Windows at least 840 logical pixels wide are arranged for a pointer and a keyboa
 - **Messages:** a floating bar at most 520px wide, centered in the content area above the place of the Undo bar, never over the sidebar.
 - **Text:** typed and body text use the 15px body size; the serif is kept for titles and key figures.
 - **Motion:** only the sidebar mark and the first-run plant move, in short bursts with stillness between them. The mark's leaves stir for about 5 seconds and rest for about 9; the plant sways for about 4, rests 3, bends in a gust and springs back for about 4, and rests 3. Motion carries no information, is not announced, requests no frames at rest, and stops with reduced motion.
+
+## 10. Indicators (as built)
+
+Panels follow "management at a glance": few numbers, large, and readable from a distance. The behavior is specified in `docs/spec/features/FEATURE 12 - indicators/`.
+
+- **Tile:** a white card with a hairline border and 16px corners: a 13px name, a serif figure of about 42px, and one line of context in words. A pill names the period when the indicator has its own.
+- **Grid:** tiles fill rows in order, small ones in one column and wide ones in two, with at most four columns (two on compact windows). Tiles of a row share one height and an incomplete row grows, so there are no holes.
+- **Comparison:** the value at the same point of the previous period, in words ("16 at this point last week"). No arrows, no red or green, no judgment.
+- **Charts:** one series in the application's green, so no legend. Bars are at most 36px wide with 4px rounded tops on a hairline. Only the largest and the current part carry a number; every part has a tooltip. A recorded zero is a thin neutral mark, and days still to come are empty.
+- **Ranking and progress:** labeled 8px bars with the value in text. Progress is a ring, or a bar when the tile is narrower than 240px.
+- **Text equivalent:** each tile is announced with its name, value, period and comparison, and a chart as one image with all its values.
+- **Display mode:** the panel alone, with larger figures, the date and the time of the last update. Nothing can be edited there.
+- **Calm wording:** "Nothing planned in this period.", "No active goals yet." and a plain sentence for a source that no longer exists, instead of zeros or errors.
+- **Large text on small screens:** below 360px wide, dialog titles grow at most 1.7 times so that long words stay whole; the rest of the text follows the system size.

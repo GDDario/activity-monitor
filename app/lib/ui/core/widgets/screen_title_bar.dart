@@ -14,11 +14,15 @@ class ScreenTitleBar extends StatelessWidget {
     required this.title,
     required this.phrase,
     this.titleStyle,
+    this.action,
   });
 
   final String title;
   final String phrase;
   final TextStyle? titleStyle;
+
+  /// A destination action beside the shortcuts.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -60,6 +64,7 @@ class ScreenTitleBar extends StatelessWidget {
       if (!stacked) const SizedBox(width: ActivitySpace.xs),
       if (!stacked) Expanded(child: heading),
       if (stacked) const Spacer(),
+      ?action,
       IconButton(
         tooltip: pt ? 'Abrir notificações' : 'Open notifications',
         onPressed: () => showNotifications(context),

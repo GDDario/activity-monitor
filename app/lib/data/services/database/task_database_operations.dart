@@ -7,6 +7,14 @@ import 'package:app/domain/value_objects/local_date.dart';
 
 typedef TaskRow = Map<String, Object?>;
 
+List<TaskRow> readOccurrenceSlots(Database db, String from, String through) =>
+    _rows(
+      db.select(
+        'SELECT id,task_id,scheduled_date,effective_date,completed,deleted_at_utc FROM task_occurrences WHERE (scheduled_date BETWEEN ? AND ?) OR (effective_date BETWEEN ? AND ?) ORDER BY scheduled_date,task_id,id',
+        [from, through, from, through],
+      ),
+    );
+
 List<TaskRow> _rows(ResultSet rows) =>
     rows.map((r) => Map<String, Object?>.from(r)).toList();
 String _placeholders(int length) => List.filled(length, '?').join(',');
