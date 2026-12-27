@@ -188,15 +188,15 @@ screens match the canvas and the narrow ones look as before.
 ## Assumptions to review
 
 1. Assumption: D01. Compact windows and phones stay exactly as they are — Impact: HIGH
-   Assumption answer: Pending
+   Assumption answer: Approved by the user on 2026-12-26
 2. Assumption: D02. A window is wide from 840 pixels on any device, so a tablet in
    landscape gets the computer layout — Impact: HIGH
-   Assumption answer: Pending
+   Assumption answer: Approved by the user on 2026-12-26
 3. Assumption: D03. Quick add creates a one-time personal task for today, without a
    time, with the defaults of an untouched New task — Impact: MEDIUM
-   Assumption answer: Pending
+   Assumption answer: Approved by the user on 2026-12-26
 4. Assumption: D05. Ctrl+N (Command+N on macOS) is the only new shortcut — Impact: MEDIUM
-   Assumption answer: Pending
+   Assumption answer: Approved by the user on 2026-12-26
 5. Assumption: D06. The first item is selected at the start, Today prefers the next
    activity, and selection is not saved — Impact: MEDIUM
    Assumption answer: Pending
@@ -207,7 +207,7 @@ screens match the canvas and the narrow ones look as before.
    Assumption answer: Pending
 8. Assumption: D09. A month cell counts daily habits ("2 daily") instead of naming
    them, unless Daily Habits is chosen; a week names them — Impact: LOW
-   Assumption answer: Pending
+   Assumption answer: Approved by the user on 2026-12-26
 9. Assumption: P01. Selection on People, Progress, Task types and Finished tasks is
    view state — Impact: LOW
    Assumption answer: Pending

@@ -35,7 +35,7 @@ is arranged on wide windows, and replaces the requirements listed under
 ## Definitions
 
 - **Wide window:** at least 840 logical pixels wide. Any other window is compact.
-  `[ASSUMPTION D02: width alone decides, so a tablet in landscape is also wide.]`
+  Width alone decides, so a tablet in landscape is also wide.
 - **Details pane:** the area beside a list that shows the selected item.
 
 ## Requirements
@@ -56,13 +56,13 @@ is arranged on wide windows, and replaces the requirements listed under
 4. **REQ-DSK-004 — Keyboard creation:** Ctrl+N (Command+N on macOS) MUST run the
    main create action of the current wide destination, and MUST do nothing while
    that action is unavailable or a dialog is open. The New task button MUST show
-   the shortcut. `[ASSUMPTION D05: Ctrl+N is the only new shortcut.]`
+   the shortcut. No other shortcut is added.
 5. **REQ-DSK-005 — Focus session:** While a focus session exists, the sidebar MUST
    show its task, interval position and remaining time, and open it. Today MUST
    NOT repeat it in its content on wide windows.
 6. **REQ-DSK-006 — Compact unchanged:** Compact windows MUST keep their current
    navigation, layouts, dialogs and controls.
-   `[ASSUMPTION D01: the design covers computers only.]`
+   The wide design does not cover them.
 7. **REQ-DSK-007 — Resizing:** Crossing between compact and wide MUST keep the
    destination, filters, search and selection, and MUST NOT lose an open editor's
    draft.
@@ -89,14 +89,14 @@ is arranged on wide windows, and replaces the requirements listed under
     one-time, personal task for today without a time, keep the field ready for the
     next one, and select the new task. An empty title MUST do nothing. A failure
     MUST keep the text and say so.
-    `[ASSUMPTION D03: quick add uses the same defaults as an untouched New task.]`
+    Quick add uses the same defaults as an untouched New task.
 12. **REQ-DSK-012 — Calendar:** Period, previous, next, Today and Month/Week MUST
     sit in the header. Day cells MUST show task titles with solo and collaborative
     markers and the number of tasks that did not fit. When cells are too narrow
     for titles, the existing indicators remain. The pane MUST show the selected
     day's counts and tasks, with completion and opening available.
-    `[ASSUMPTION D09: a month cell counts daily habits ("2 daily") instead of
-    naming them, unless Daily Habits is chosen; a week names them.]`
+    A month cell MUST count daily habits ("2 daily") instead of naming them,
+    unless Daily Habits is chosen; a week names them.
 13. **REQ-DSK-013 — People:** People MUST be a table with person, categories,
     today's shared activity and the last activity together. The pane MUST show the
     person's details, edit action, and ordered, paged shared activities.
