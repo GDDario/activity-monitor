@@ -44,15 +44,15 @@ class _ActivityMonitorAppState extends ConsumerState<ActivityMonitorApp> {
             debugShowCheckedModeBanner: false,
             theme: ActivityTheme.light(),
             darkTheme: ActivityTheme.dark(),
-            themeMode: switch (p?.appearance) {
+            themeMode: switch (session.state.appearance) {
               ProfileAppearance.light => ThemeMode.light,
               ProfileAppearance.dark => ThemeMode.dark,
-              _ => ThemeMode.system,
+              ProfileAppearance.system => ThemeMode.system,
             },
-            locale: switch (p?.language) {
+            locale: switch (session.state.language) {
               ProfileLanguage.enUs => const Locale('en', 'US'),
               ProfileLanguage.ptBr => const Locale('pt', 'BR'),
-              _ => null,
+              ProfileLanguage.device => null,
             },
             localeListResolutionCallback: (locales, supported) {
               final language = resolveProfileLanguage(

@@ -56,6 +56,7 @@ final profileEditorFactoryProvider =
               ? ProfileDraft(id: ref.read(uuidProvider).v7(), name: '')
               : ProfileDraft.fromProfile(profile),
           onSaved: session.accept,
+          onPreferencesChanged: session.preview,
         );
       },
     );

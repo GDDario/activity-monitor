@@ -310,3 +310,11 @@ evidence. No commits, pushes or GitHub mutations were performed for this deliver
 A `ProfileSettingsViewModel` owns in-place changes: each builds a draft from the
 saved profile, saves it through the existing repository and publishes the result
 to the profile session. The editor form remains for first-time setup only.
+
+## First-time setup preview (PRO09)
+
+While no profile exists, the profile session also holds the appearance and
+language being previewed. The setup editor reports its draft's choices to the
+session, and the root application reads the effective preferences from it: the
+saved profile's once there is one, the previewed ones before. The preview is held
+in memory only, and the session ignores it outside required setup.
