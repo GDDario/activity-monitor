@@ -133,6 +133,11 @@ proposed choices needing review.
    conflict the latest saved profile is loaded and the user is told. A canceled
    or rejected photo saves nothing. First-time setup remains one draft with an
    explicit Save.
+   **PRO09 (added at the user's request, 2026-12-27):** during first-time setup,
+   choosing an appearance or language MUST immediately show the setup screen with
+   that choice, before a name is entered. This is a preview of the draft: nothing
+   is saved until Save, every other draft value is kept, and a failed save keeps
+   the preview. Closing the app before saving discards it.
    _(Wide windows ([FEATURE
    11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): each setting is
    explained beside its control (REQ-DSK-018), and first-time setup shows a
@@ -181,7 +186,9 @@ proposed choices needing review.
 - A name-derived avatar MUST use real saved/draft identity; the initial neutral
   avatar before setup MUST NOT imply a named or authenticated user exists.
 - Saved settings are the source of truth for application preferences. Unsaved
-  input MUST NOT become durable or change unrelated screens' saved state.
+  input MUST NOT become durable or change unrelated screens' saved state. While
+  no profile exists, the setup draft's appearance and language are previewed
+  (PRO09).
 - Appearance changes presentation only. Language changes presentation and
   formatting only. Neither changes effective dates, time zones, completion,
   participant membership, identity or scheduled reminders.
@@ -202,6 +209,7 @@ proposed choices needing review.
 | Device language/theme changes | Only saved Follow device/system preferences follow those changes. |
 | Explicit language or appearance is selected | It remains authoritative across device preference changes and app restart. |
 | Preference save fails or conflicts | Prior settings remain active, draft retained, and retry/reload feedback is shown. |
+| Appearance or language chosen in first-time setup | The setup screen shows it at once; the typed name and photo stay; nothing is saved until Save. |
 | Settings apply while another feature retains state | Keep destination, Calendar selection, scopes, task draft and Undo intact. |
 | Enlarged text and keyboard on compact screens | Scroll/reflow; all essential controls remain reachable and focus-visible. |
 
@@ -252,6 +260,10 @@ proposed choices needing review.
     compact/wide layouts and 320px doubled-text rendering with the software
     keyboard, when setup and profile editing are exercised, then all essential
     content/actions are readable, accessibly named, focus-visible and reachable.
+17. **AC-PRO-017:** Given first-time setup, when an appearance or language is
+    chosen, then the setup screen immediately uses it, the rest of the draft is
+    kept and nothing is saved; choosing Follow system or Follow device returns to
+    the device's preference.
 
 ## Approved scope choices
 
