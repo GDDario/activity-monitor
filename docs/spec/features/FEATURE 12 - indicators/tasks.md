@@ -5,8 +5,6 @@ the documents, the design and the implementation without stops, and delegated th
 decisions. The assumptions below are decisions of the implementing agent and are
 still open; nobody has approved them.
 
-Issue: [#50](https://github.com/GDDario/activity-monitor/issues/50).
-
 ## Required context
 
 Read [Constitution](../../project/constitution.md) always,
@@ -17,7 +15,7 @@ Read [Constitution](../../project/constitution.md) always,
 to `.scratches/indicators-design/`. Follow Red, Green, Refactor. Check an item only
 after verifying it.
 
-## Task 1: Panels, periods and templates ([#51](https://github.com/GDDario/activity-monitor/issues/51))
+## Task 1: Panels, periods and templates
 
 **What to build:** The domain types of the plan: `IndicatorPanel`, `Indicator`, its
 enums and source, `viewsFor`, `IndicatorSpan` and the five `PanelTemplate`s. No
@@ -40,7 +38,7 @@ month edge cases; every template of REQ-IND-004 is valid.
       implement them.
 - [x] Refactor and pass the quality gates.
 
-## Task 2: Storage ([#52](https://github.com/GDDario/activity-monitor/issues/52))
+## Task 2: Storage
 
 **What to build:** Migration 0002, `IndicatorDatabase`, `IndicatorRepository` and its
 provider, as in the plan.
@@ -61,7 +59,7 @@ provider, as in the plan.
       and the repository.
 - [x] Refactor and pass the quality gates.
 
-## Task 3: Values ([#53](https://github.com/GDDario/activity-monitor/issues/53))
+## Task 3: Values
 
 **What to build:** `TaskRepository.loadOccurrenceSlots`, the pure calculation and
 `LoadIndicators`, as in the plan.
@@ -84,7 +82,7 @@ of the plan.
 - [x] Verify equality with a goal over the same logs, and the performance bound.
 - [x] Refactor and pass the quality gates.
 
-## Task 4: Panel screen ([#54](https://github.com/GDDario/activity-monitor/issues/54))
+## Task 4: Panel screen
 
 **What to build:** The destination, `IndicatorsViewModel`, panel switcher and menu,
 period control, grid, every tile, templates on the first visit, and all states.
@@ -106,7 +104,7 @@ change only by the new navigation entry.
       state; then implement them against the canvas.
 - [x] Refactor and pass the quality gates.
 
-## Task 5: Creating and customizing ([#55](https://github.com/GDDario/activity-monitor/issues/55))
+## Task 5: Creating and customizing
 
 **What to build:** New panel, Customize panel and Add or Edit indicator, with
 `PanelEditorViewModel` and `IndicatorEditorViewModel`.
@@ -120,7 +118,7 @@ change only by the new navigation entry.
       the discard question; then implement them against the canvas.
 - [x] Refactor and pass the quality gates.
 
-## Task 6: Display mode ([#56](https://github.com/GDDario/activity-monitor/issues/56))
+## Task 6: Display mode
 
 **What to build:** Display mode, as in the plan.
 **Files likely affected:** `app/lib/ui/indicators/`, `app/test/indicators/`
@@ -131,7 +129,7 @@ change only by the new navigation entry.
       Escape, the close button and scrolling; then implement it against the canvas.
 - [x] Refactor and pass the quality gates.
 
-## Task 7: Fit, access and documentation ([#57](https://github.com/GDDario/activity-monitor/issues/57))
+## Task 7: Fit, access and documentation
 
 **What to build:** The checks across every screen, and synchronized documents.
 **Files likely affected:** `app/test/indicators/`, `app/lib/ui/indicators/`,
@@ -155,32 +153,50 @@ expect.
 
 ## Assumptions to review
 
-Each has a card with its options, except P01.
+The application works with what each assumption says. The options are what can be
+chosen instead.
 
-1. Assumption: I06. Indicators have no target of their own; targets belong to goals
-   ([#58](https://github.com/GDDario/activity-monitor/issues/58)) — Impact: HIGH
+1. Assumption: I06. Indicators have no target of their own; targets belong to goals,
+   which cannot express a rate such as "completion above 80%" — Impact: HIGH
+   Options: an optional target on an indicator, without history; or completion rate as
+   a goal measure (suggested, it keeps one kind of target).
    Assumption answer: Pending
 2. Assumption: I05. Planned occurrences go through today, today included, and include
-   days never opened ([#61](https://github.com/GDDario/activity-monitor/issues/61)) — Impact: HIGH
+   days never opened, so the rate starts low each morning — Impact: HIGH
+   Options: count today only when its tasks are completed; or leave daily habits out or
+   show them separately. Suggested: keep.
    Assumption answer: Pending
 3. Assumption: I04. Comparison uses the same point of the previous period, in neutral
-   words ([#59](https://github.com/GDDario/activity-monitor/issues/59)) — Impact: MEDIUM
+   words — Impact: MEDIUM
+   Options: the whole previous period; or the same point with an arrow and the
+   difference in percent. Suggested: keep.
    Assumption answer: Pending
-4. Assumption: I03. The five templates and their contents
-   ([#60](https://github.com/GDDario/activity-monitor/issues/60)) — Impact: MEDIUM
+4. Assumption: I03. The five templates and their contents (REQ-IND-004) — Impact: MEDIUM
+   Options: change some; or add others, such as Exercise or Weekly review. Suggested:
+   use the five for a week first.
    Assumption answer: Pending
-5. Assumption: I07. Display mode fills the window with one panel
-   ([#62](https://github.com/GDDario/activity-monitor/issues/62)) — Impact: MEDIUM
+5. Assumption: I07. Display mode fills the window with one panel — Impact: MEDIUM
+   Options: alternate between chosen panels (suggested next); or real full screen, which
+   needs a new dependency.
    Assumption answer: Pending
-6. Assumption: I01. The compact bottom bar does not change
-   ([#63](https://github.com/GDDario/activity-monitor/issues/63)) — Impact: MEDIUM
+6. Assumption: I01. The compact bottom bar does not change — Impact: MEDIUM
+   Options: add Indicators to it. Suggested: keep.
    Assumption answer: Pending
-7. Assumption: I02. No panel is created by itself
-   ([#63](https://github.com/GDDario/activity-monitor/issues/63)) — Impact: LOW
+7. Assumption: I02. No panel is created by itself — Impact: LOW
+   Options: create Overview automatically. Suggested: keep.
    Assumption answer: Pending
 8. Assumption: P01. Values are recalculated on every change, without a cache — Impact: LOW
    Assumption answer: Pending
 
 The user delegated these decisions on 2026-12-26, so the pending HIGH-impact ones do
-not stop the implementation. Which indicators come next is
-[#64](https://github.com/GDDario/activity-monitor/issues/64).
+not stop the implementation.
+
+## Possible next indicators
+
+Left out because each needs a rule from the user:
+
+- overdue tasks (does a missed daily habit stay overdue?);
+- daily streaks;
+- a filter by tag or by companion (suggested first: it uses what is already recorded);
+- values per person, which needs logs to say who did the work;
+- sharing or exporting a panel.

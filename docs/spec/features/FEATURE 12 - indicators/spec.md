@@ -10,12 +10,11 @@ application already records, and keep them in sight.
 **Implemented before review.** On 2026-12-26 the user asked for this feature to
 be specified, designed and implemented without stopping, delegated the decisions,
 and asked for the ones worth reviewing to be left in the backlog. Decisions the
-user did not make are marked as assumptions, listed in [tasks.md](tasks.md), and
-the important ones have a GitHub issue. None of them is approved yet.
+user did not make are marked as assumptions, and [tasks.md](tasks.md) lists them
+with their options. None of them is approved yet.
 
 - Design: the canvas "Activity Monitor indicators" (2026-12-26). Its names, dates
   and figures are examples; the application shows saved data only.
-- Request: [issue #50](https://github.com/GDDario/activity-monitor/issues/50).
 - Canonical context: [Constitution](../../project/constitution.md),
   [Architecture](../../project/architecture.md),
   [Conventions](../../project/conventions.md),
