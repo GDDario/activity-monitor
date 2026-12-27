@@ -380,13 +380,13 @@ Added after Task 27, which does not cover it.
 ## Task 30: Goal units in the application's language
 
 **What to build:** Units supplied by the built-in task types are translated wherever a goal shows its unit; stored units are unchanged (issue #78).
-**Files likely affected:** `app/lib/domain/use_cases/goal_task_compatibility.dart`, `app/lib/ui/progress/progress_strings.dart`, `app/lib/ui/progress/views/goal_editor_sheet.dart`, `app/lib/ui/progress/widgets/task_goals_section.dart`, `app/lib/ui/indicators/indicator_strings.dart`, matching tests
+**Files likely affected:** `app/lib/domain/use_cases/goal_task_compatibility.dart`, `app/lib/ui/progress/progress_strings.dart`, `app/lib/ui/progress/views/goal_editor_sheet.dart`, `app/lib/ui/progress/widgets/task_goals_section.dart`, matching tests
 **Acceptance criteria:** REQ-GOL-048 as revised on 2026-12-27; AC-GOL-028.
 **Dependencies:** Task 29
 
 - [x] Write failing tests for unit names, amounts, totals, and mismatch messages in both languages, a user's own unit, and units that read the same; implement; verify.
 - [x] Write failing widget tests for the unit list and the target suffix in Portuguese; implement; verify.
-- [x] Write a failing test for the unit of a goal shown by an indicator; implement; verify.
+- [x] Write tests for the unit of a goal shown by an indicator and by the goals of a task; verify that they fail without the translation.
 - [x] Write failing tests for two totals of one cadence whose units read the same, and for a user's unit named like the blank one; implement; verify.
 - [x] `dart format .`, `flutter analyze`, `flutter test` pass.
 - [x] Check the editor in the Linux application in Portuguese.

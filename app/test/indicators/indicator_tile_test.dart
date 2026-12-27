@@ -2,6 +2,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/models/indicator.dart';
 import 'package:app/domain/use_cases/goal_progress.dart';
 import 'package:app/domain/use_cases/measure_indicators.dart';
@@ -31,7 +32,6 @@ IndicatorReading _reading({
   IndicatorStatus status = IndicatorStatus.ready,
   GoalStanding? goal,
   String? sourceName,
-  String? unit,
   bool fieldRemoved = false,
 }) => IndicatorReading(
   indicator: Indicator(
@@ -55,7 +55,6 @@ IndicatorReading _reading({
   status: status,
   goal: goal,
   sourceName: sourceName,
-  unit: unit,
   fieldRemoved: fieldRemoved,
 );
 
@@ -333,20 +332,6 @@ void main() {
     ),
   );
 
-  test('a goal reading localizes its unit', () {
-    const strings = IndicatorStrings(
-      ProgressStrings(true, DefaultMaterialLocalizations()),
-    );
-    final reading = _reading(
-      measure: IndicatorMeasure.goal,
-      source: const IndicatorSource.goal('goal'),
-      goal: goal,
-      view: IndicatorView.progress,
-      unit: 'pages',
-    );
-    expect(strings.amount(reading, 2, withUnit: true), '2 páginas');
-  });
-
   testWidgets('the goals list names the result and amount of each goal', (
     tester,
   ) async {
@@ -426,6 +411,31 @@ void main() {
       findsOneWidget,
     );
     semantics.dispose();
+  });
+
+  testWidgets('one goal names its unit in Portuguese', (tester) async {
+    await _pump(
+      tester,
+      pt: true,
+      _reading(
+        measure: IndicatorMeasure.goal,
+        source: const IndicatorSource.goal('goal'),
+        view: IndicatorView.progress,
+        goal: (
+          goal: testGoal('Ler', kind: GoalMeasureKind.metric, metric: 'pages'),
+          progress: GoalProgress(
+            current: GoalPeriodResult(
+              start: LocalDate(2026, 12, 20),
+              end: _saturday,
+              target: 10,
+              actual: 2,
+              result: GoalResult.inProgress,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('2 de 10 páginas'), findsOneWidget);
   });
 
   for (final (measure, status, message) in [

@@ -17,6 +17,7 @@ import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/value_objects/goal_id.dart';
 import 'package:app/domain/value_objects/local_date.dart';
+import 'package:app/domain/value_objects/task_id.dart';
 import 'package:app/ui/core/theme/activity_theme.dart';
 import 'package:app/ui/tracking/views/open_tracking.dart';
 
@@ -121,7 +122,7 @@ Goal _pages() => Goal(
   targets: [GoalTarget(LocalDate(2027, 1, 4), 100)],
 );
 
-TrackingSetup _twoMetrics() => TrackingSetup(
+TrackingSetup _twoMetrics({String unit = 'pages'}) => TrackingSetup(
   type: TaskType(
     id: 'custom',
     name: 'Custom',
@@ -133,7 +134,7 @@ TrackingSetup _twoMetrics() => TrackingSetup(
           label: name,
           kind: FieldKind.number,
           scope: FieldScope.log,
-          unit: 'pages',
+          unit: unit,
         ),
     ],
   ),
@@ -267,6 +268,35 @@ void main() {
 
     expect(_goals.goals.single.tasks.single.metricId, 'written');
     expect(_within(_linked('Pages'), 'This period: 0 pages'), findsOne);
+  });
+
+  testWidgets('names the unit of a goal in Portuguese', (tester) async {
+    _logs.setups['study'] = _twoMetrics();
+    _goals.goals.add(
+      _pages().copyWith(
+        tasks: [GoalTaskLink(TaskId('study'), metricId: 'read')],
+      ),
+    );
+    await _open(tester, pt: true);
+
+    expect(_within(_linked('Pages'), 'Neste período: 0 páginas'), findsOne);
+  });
+
+  testWidgets('tells a unit from one that reads the same in Portuguese', (
+    tester,
+  ) async {
+    _logs.setups['study'] = _twoMetrics(unit: 'páginas');
+    _goals.goals.add(_pages());
+    await _open(tester, pt: true);
+    await _tap(tester, find.text('Vincular uma meta'));
+
+    expect(
+      _within(
+        _offered('Pages'),
+        'Os valores usam outra unidade: páginas (a meta usa pages).',
+      ),
+      findsOne,
+    );
   });
 
   testWidgets('unlinks the last task and keeps the goal', (tester) async {
