@@ -229,6 +229,56 @@ void main() {
       expect(model.draft.links, isEmpty);
     });
 
+    group('units of task types (AC-GOL-027)', () {
+      setUp(() {
+        _logs.setups.clear();
+        _logs.taskTypes.addAll(builtinTaskTypes());
+      });
+
+      test('are offered before any task exists', () async {
+        _logs.taskTypes.add(_pagesIn('km').type);
+        final model = await _open();
+        model.setMeasure(GoalMeasureKind.metric);
+
+        expect(model.units, ['', 'km', 'pages', 'seconds']);
+      });
+
+      test('are not offered by hidden types', () async {
+        _logs.taskTypes
+          ..removeWhere((t) => t.id == builtinBookTypeId)
+          ..add(
+            builtinTaskTypes()
+                .singleWhere((t) => t.id == builtinBookTypeId)
+                .copyWith(hidden: true),
+          );
+        final model = await _open();
+        model.setMeasure(GoalMeasureKind.metric);
+
+        expect(model.units, isNot(contains('pages')));
+      });
+
+      test('name their types until a task provides the unit', () async {
+        final model = await _open();
+        expect(model.typesToCreate, isEmpty);
+        model.setMeasure(GoalMeasureKind.metric);
+        expect(model.typesToCreate, isEmpty);
+
+        model.setUnit('pages');
+        expect(model.typesToCreate.map((t) => t.name), ['Book']);
+
+        _logs.setups['book'] = TrackingSetup(
+          type: builtinTaskTypes().singleWhere(
+            (t) => t.id == builtinBookTypeId,
+          ),
+          values: const {'totalPages': 100},
+        );
+        await model.reload();
+        expect(model.draft.unit, 'pages');
+        expect(_option(model, 'book').enabled, isTrue);
+        expect(model.typesToCreate, isEmpty);
+      });
+    });
+
     test('saving checks the tasks as they are then', () async {
       final model = await _filled();
       _logs.setups['study'] = TrackingSetup();

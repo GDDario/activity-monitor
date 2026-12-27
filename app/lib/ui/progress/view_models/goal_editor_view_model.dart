@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:app/data/repositories/goal_repository.dart';
 import 'package:app/data/repositories/tracking_repository.dart';
 import 'package:app/domain/models/goal.dart';
+import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/allocate_log_time.dart';
 import 'package:app/domain/use_cases/goal_task_compatibility.dart';
 import 'package:app/domain/use_cases/tracking_metrics.dart';
@@ -157,6 +158,9 @@ class GoalEditorViewModel extends ChangeNotifier {
   (String, String, String) _loadedTarget = ('', '', '');
   List<TrackedTask> _tasks = const [];
   Map<TaskId, List<TrackingMetric>> _metrics = const {};
+
+  /// The types a new task can have, with the units each records.
+  Map<TaskType, Set<String>> _typeUnits = const {};
   bool _loading = true, _saving = false, _dirty = false, _showErrors = false;
   bool _disposed = false;
   int _filled = 0;
@@ -190,12 +194,23 @@ class GoalEditorViewModel extends ChangeNotifier {
 
   bool get hasTasks => _tasks.isNotEmpty;
 
-  /// The units a numeric goal can be measured in.
+  /// The units a numeric goal can be measured in: those of the tasks, and those
+  /// a task created later could record (REQ-GOL-019).
   List<String> get units => {
     ?_draft.unit,
     for (final metrics in _metrics.values)
       for (final metric in metrics) metric.unit,
+    for (final units in _typeUnits.values) ...units,
   }.toList()..sort();
+
+  /// The types that record the chosen unit, while no task can provide it.
+  List<TaskType> get typesToCreate =>
+      _draft.measure != GoalMeasureKind.metric || options.any((o) => o.enabled)
+      ? const []
+      : [
+          for (final MapEntry(key: type, value: units) in _typeUnits.entries)
+            if (units.contains(_draft.unit)) type,
+        ];
 
   List<GoalTaskOption> get options => [for (final t in _tasks) _option(t)];
 
@@ -243,11 +258,16 @@ class GoalEditorViewModel extends ChangeNotifier {
 
   Future<void> _readTasks() async {
     final tasks = await tracking.loadTasks();
+    final types = await tracking.loadTypes();
     // Some metrics, such as exercise repetitions, only show in the history.
     final logs = await tracking.loadLogs({
       for (final t in tasks) t.id,
     }, startOfDay: startOfDay);
     _tasks = tasks;
+    _typeUnits = {
+      for (final type in types)
+        if (!type.hidden) type: goalTypeUnits(type),
+    };
     _metrics = {
       for (final task in tasks)
         TaskId(task.id): goalMetricChoices(task.setup, [

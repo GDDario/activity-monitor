@@ -362,6 +362,18 @@ on 2026-12-05 at the user's direction: one migration and one database version
 - [x] (d) Write a failing test or measurement showing progress calculation runs off the calling isolate; implement; verify.
 - [x] Refactor; `dart format .`, `flutter analyze`.
 
+## Task 29: Units before any task exists
+
+**What to build:** The editor of a new numeric goal offers the units of the task types as well as those of existing tasks, and names the types that record the chosen unit while no task can provide it (issue #76).
+**Files likely affected:** `app/lib/domain/use_cases/goal_task_compatibility.dart`, `app/lib/ui/progress/view_models/goal_editor_view_model.dart`, `app/lib/ui/progress/views/goal_editor_sheet.dart`, `app/lib/ui/progress/progress_strings.dart`, matching tests
+**Acceptance criteria:** REQ-GOL-019 as revised on 2026-12-27; AC-GOL-027.
+**Dependencies:** Task 21
+
+- [x] Write failing view-model tests: units without tasks, custom types, hidden types, and the types that record the chosen unit; implement; verify.
+- [x] Write a failing widget test for choosing a unit and reading the guidance without tasks (both languages, enlarged text at 320 px); implement; verify.
+- [x] `dart format .`, `flutter analyze`, `flutter test` pass.
+- [x] Check the editor in the Linux application without tasks.
+
 ## Task 27: Final validation
 
 **What to build:** Full verification against the spec.

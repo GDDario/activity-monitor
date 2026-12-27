@@ -231,7 +231,8 @@ Pure use-case functions (`lib/domain/use_cases/`):
   reloads on `GoalRepository.changes`, `TrackingRepository.changes`, and
   `LocalTaskRepository.changes`.
 - `GoalEditorViewModel` — draft goal, compatible-task picker with reasons
-  (needs Duration; unit mismatch), target and break editing.
+  (needs Duration; unit mismatch), target and break editing. The units of a
+  numeric goal come from the tasks and from the task types that are not hidden.
 - `GoalDetailViewModel` — one goal's progress, pause/resume/archive/delete.
 - `WeekGoalsCardViewModel` — Today card summary.
 - Views: `progress_view.dart`, `goal_editor_sheet.dart`,

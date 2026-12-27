@@ -214,6 +214,29 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('offers units without any task Portuguese=$pt', (tester) async {
+      _logs.setups.clear();
+      _logs.taskTypes.addAll(builtinTaskTypes());
+      await _open(tester, pt: pt, dark: pt);
+
+      await _choose(
+        tester,
+        'measure',
+        pt ? 'Total de um valor numérico' : 'Total of a number',
+      );
+      await _choose(tester, 'unit', 'pages');
+
+      final guidance = find.text(
+        pt
+            ? 'Nenhuma tarefa registra esta unidade ainda. Crie uma tarefa de um destes tipos e depois vincule-a aqui: Livro.'
+            : 'No task records this unit yet. Create a task of one of these types, then link it here: Book.',
+        skipOffstage: false,
+      );
+      expect(guidance, findsOneWidget);
+      await tester.ensureVisible(guidance);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('shows errors and keeps the draft Portuguese=$pt', (
       tester,
     ) async {
