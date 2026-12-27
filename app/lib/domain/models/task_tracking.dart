@@ -334,6 +334,8 @@ class TrackingSetup {
       ? copyWith(type: next)
       : TrackingSetup(
           type: next,
+          // The finish date is the task's, not the type's.
+          finishDate: finishDate,
           closures: closures,
           history: [
             ...history,

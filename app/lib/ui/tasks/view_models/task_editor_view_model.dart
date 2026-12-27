@@ -145,8 +145,23 @@ class TaskEditorViewModel extends ChangeNotifier {
     );
   }
 
+  String? _createdType;
+
+  /// Keeps the type just created until it can be chosen; null lets it go.
+  void awaitType(String? id) => _createdType = id;
+
+  /// The type to choose now: the one awaited, once the types hold it. It is
+  /// given once, and not at all after another type was picked.
+  TaskType? takeAwaitedType() {
+    if (!canEdit || typesFailure != null) return null;
+    final type = types.where((t) => t.id == _createdType).firstOrNull;
+    if (type != null) _createdType = null;
+    return type;
+  }
+
   void selectType(TaskType type) {
     if (!canEdit) return;
+    _createdType = null;
     change(
       state.draft.copyWith(tracking: state.draft.tracking.changeType(type)),
     );

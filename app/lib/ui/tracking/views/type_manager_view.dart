@@ -13,16 +13,7 @@ class TypeManagerView extends StatelessWidget {
   const TypeManagerView({super.key, required this.model});
   final TrackingViewModel model;
   Future<void> edit(BuildContext context, TaskType? type) async {
-    final editor = TypeEditorModel(newId: model.newId, original: type);
-    try {
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => _TypeEditor(model: editor, owner: model),
-      );
-    } finally {
-      editor.dispose();
-    }
+    await showTypeEditor(context, model, type);
     await model.loadTypes();
   }
 
@@ -100,6 +91,26 @@ class TypeManagerView extends StatelessWidget {
   );
 }
 
+/// Opens the form of [type], or of a new one, saved through [owner]. Returns
+/// the id of the saved type, or null when canceled.
+Future<String?> showTypeEditor(
+  BuildContext context,
+  TrackingViewModel owner, [
+  TaskType? type,
+]) async {
+  final editor = TypeEditorModel(newId: owner.newId, original: type);
+  try {
+    final saved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _TypeEditor(model: editor, owner: owner),
+    );
+    return saved == true ? editor.id : null;
+  } finally {
+    editor.dispose();
+  }
+}
+
 class _TypeEditor extends StatelessWidget {
   const _TypeEditor({required this.model, required this.owner});
   final TypeEditorModel model;
@@ -125,7 +136,7 @@ class _TypeEditor extends StatelessWidget {
               ? null
               : () async {
                   if (await model.save(owner.saveType) && context.mounted) {
-                    Navigator.pop(context);
+                    Navigator.pop(context, true);
                   }
                 },
           child: Text(l.text('save')),

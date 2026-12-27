@@ -9,6 +9,7 @@ import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/ui/tasks/view_models/task_editor_view_model.dart';
 import 'package:app/ui/tracking/tracking_strings.dart';
 import 'package:app/ui/tracking/views/open_tracking.dart';
+import 'package:app/ui/tracking/widgets/task_type_select.dart';
 import 'package:app/ui/tracking/widgets/tracking_fields_form.dart';
 
 class TaskTrackingSetupPanel extends ConsumerWidget {
@@ -23,63 +24,23 @@ class TaskTrackingSetupPanel extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (model.typesFailure != null) ...[
-          Text(l.error(model.typesFailure)),
+          Text(l.text('typesUnavailable')),
           TextButton(
-            onPressed: model.refreshTypes,
+            onPressed: () => _loadTypes(context),
             child: Text(l.text('reload')),
           ),
         ],
-        if (model.types.isNotEmpty)
-          DropdownButtonFormField<String>(
-            key: ValueKey('type-${s.type.id}-${model.types.length}'),
-            initialValue: s.type.id,
-            isExpanded: true,
-            decoration: InputDecoration(
-              labelText: l.text('type'),
-              prefixIcon: Icon(trackingIcon(s.type.icon)),
-            ),
-            items: [
-              for (final t in model.types.where(
-                (t) => !t.hidden || t.id == s.type.id,
-              ))
-                DropdownMenuItem(
-                  value: t.id,
-                  child: Text(
-                    '${t.group == null ? '' : '${l.group(t.group)} › '}${l.type(t)}',
-                  ),
-                ),
-            ],
-            onChanged: (id) async {
-              if (id == s.type.id) return;
-              if (!model.state.draft.isNew) {
-                final approved = await confirm(
-                  context,
-                  title: l.tr('Change task type?', 'Alterar tipo de tarefa?'),
-                  body: l.tr(
-                    'Future entries will use the new fields. Previous logs and setup values will remain in history.',
-                    'Novos registros usarão os novos campos. Registros e valores anteriores permanecerão no histórico.',
-                  ),
-                  cancel: l.text('cancel'),
-                  action: isWideWindow(context)
-                      ? l.tr('Change type', 'Alterar tipo')
-                      : l.text('save'),
-                );
-                if (!approved) return;
-              }
-              model.selectType(model.types.firstWhere((t) => t.id == id));
-            },
+        if (model.types.isNotEmpty) ...[
+          TaskTypeSelect(
+            key: const ValueKey('task-type'),
+            types: model.types,
+            current: s.type,
+            enabled: model.canEdit,
+            onSelected: (type) => _choose(context, type),
+            onCreate: () => _create(context, ref),
           ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: () async {
-              await openTypeManager(context, ref);
-              await model.refreshTypes();
-            },
-            icon: const Icon(Icons.tune),
-            label: Text(l.text('types')),
-          ),
-        ),
+          const SizedBox(height: 16),
+        ],
         if (model.trackingForm case final form?)
           TrackingFieldsForm(
             key: ValueKey('${s.type.id}-${s.type.revision}'),
@@ -130,6 +91,46 @@ class TaskTrackingSetupPanel extends ConsumerWidget {
         const Divider(height: 24),
       ],
     );
+  }
+
+  Future<void> _choose(BuildContext context, TaskType type) async {
+    if (type.id == model.state.draft.tracking.type.id) {
+      model.awaitType(null);
+      return;
+    }
+    if (!model.state.draft.isNew) {
+      final l = TrackingStrings.of(context);
+      final approved = await confirm(
+        context,
+        title: l.tr('Change task type?', 'Alterar tipo de tarefa?'),
+        body: l.tr(
+          'Future entries will use the new fields. Previous logs and setup values will remain in history.',
+          'Novos registros usarão os novos campos. Registros e valores anteriores permanecerão no histórico.',
+        ),
+        cancel: l.text('cancel'),
+        action: isWideWindow(context)
+            ? l.tr('Change type', 'Alterar tipo')
+            : l.text('save'),
+      );
+      if (!approved) return;
+    }
+    model.selectType(type);
+  }
+
+  Future<void> _create(BuildContext context, WidgetRef ref) async {
+    final id = await openTypeCreator(context, ref);
+    if (id == null) return;
+    model.awaitType(id);
+    // The editor may have been closed meanwhile.
+    if (context.mounted) await _loadTypes(context);
+  }
+
+  /// Reads the types again, then chooses one that was waiting for them.
+  Future<void> _loadTypes(BuildContext context) async {
+    await model.refreshTypes();
+    if (!context.mounted) return;
+    final type = model.takeAwaitedType();
+    if (type != null) await _choose(context, type);
   }
 
   String _finishLabel(BuildContext context, LocalDate date) =>

@@ -7,6 +7,7 @@ import 'package:app/domain/models/task.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/ui/core/widgets/desktop_header.dart';
 import 'package:app/ui/core/widgets/desktop_sidebar.dart';
+import 'package:app/ui/tracking/widgets/task_type_select.dart';
 
 import '../helpers/fake_goal_sources.dart';
 import 'calendar_app.dart';
@@ -261,11 +262,9 @@ final _screens = <String, Future<void> Function(WidgetTester, FitConfig)>{
       _inHeader(inLanguage(c, 'New task', 'Nova tarefa')),
     );
     // The type with the most short fields.
-    await tapVisible(tester, find.text(inLanguage(c, 'General', 'Geral')));
-    await tapVisible(
-      tester,
-      find.textContaining(inLanguage(c, 'Book', 'Livro')).last,
-    );
+    await tapVisible(tester, find.byType(TaskTypeSelect));
+    await tapVisible(tester, find.text(inLanguage(c, 'Read', 'Leitura')));
+    await tapVisible(tester, find.text(inLanguage(c, 'Book', 'Livro')));
     await reach(tester, [
       find.byKey(const ValueKey('priority-high')),
       buttonLabelled(inLanguage(c, 'Create task', 'Criar tarefa')),

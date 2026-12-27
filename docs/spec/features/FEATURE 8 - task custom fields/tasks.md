@@ -60,6 +60,21 @@ Follow failing test → minimum implementation → refactor throughout.
 - [x] Review acceptance coverage and synchronize documentation with verified behavior.
 - [x] Prepare the verified branch and PR description for the requested commit, push, PR, and merge; GitHub history records delivery outcomes.
 
+## Task 6: Type selector as a tree
+
+**What to build:** Replace the flat type dropdown of the task editor with a tree of headings and types (issue #79), and its Task types button with a Create task type option inside it (issue #80).
+**Files likely affected:** `app/lib/ui/tracking/widgets/task_type_select.dart` (new), `app/lib/ui/tracking/widgets/task_tracking_setup_panel.dart`, `app/lib/ui/tracking/views/type_manager_view.dart`, `app/lib/ui/tracking/views/open_tracking.dart`, `app/lib/ui/tracking/tracking_strings.dart`, matching tests
+**Acceptance criteria:** REQ-CFL-029 and REQ-CFL-030; AC-CFL-020 to AC-CFL-022.
+**Dependencies:** Task 4
+
+- [x] Write failing tests for the tree: order, headings, expansion on opening, hidden types, the current type, and choosing one; implement; verify.
+- [x] Write failing tests for the keyboard, semantics, and enlarged Portuguese text at 320 px; implement; verify.
+- [x] Write failing tests for creating a type: chosen and draft kept, canceled, and confirmation declined on a saved task; no type manager in the editor; implement; verify.
+- [x] Write failing tests for the finish date after a type change, a reload that fails after creating a type, and a second creation while the first opens; implement; verify.
+- [x] `dart format .`, `flutter analyze`, `flutter test` pass.
+- [x] Check the selector in the Linux application, wide and at phone width.
+  - 2026-12-27: debug build with an empty database, at 1280×800 and 400×850, in Portuguese and the dark theme: opening, expanding, choosing, reopening, and creating a type. Not run on Android.
+
 ## Review checkpoint
 
 Verify all approved acceptance scenarios, persistence across restart, and compact/enlarged text layouts before delivery.
@@ -114,6 +129,11 @@ Verify all approved acceptance scenarios, persistence across restart, and compac
 - Assumption: CF17: Finishing retains today's, past, completed, and explicitly moved/deleted occurrences, removes untouched pending future occurrences, and prevents new ones. Reopening resumes the preserved schedule from the current local date without filling the closed interval. Finished tasks remain accessible through a Finished view.
   Assumption answer: Approved by the user with the specification; no further spec-writer gates requested.
 
+- Assumption: CF19: On opening the type selector, only the heading of the current type is expanded (REQ-CFL-029, Task 6). — Impact: LOW
+  Assumption answer: Pending.
+
+- Assumption: CF20: A type created from the selector is chosen at once, and on a saved task the usual change confirmation follows (REQ-CFL-030, Task 6). — Impact: LOW
+  Assumption answer: Pending.
 
 ## Validation notes
 
