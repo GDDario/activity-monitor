@@ -135,6 +135,10 @@ notification delivery are outside this feature. Custom cadence is not offered.
    MUST end after it starts. Disabling it MUST save no time window or reminder.
    Windows are within one local calendar day; overnight windows
    are rejected with field guidance. Past dates are permitted.
+   The date's label MUST say what it does _(2026-12-27)_: the scheduled date of
+   a one-time task; the day a new daily or weekly task starts repeating, with a
+   sentence saying so; and, when editing a repeating task, the date of this
+   occurrence only, apart from the date on which the repetition starts.
 8. **REQ-TSK-008 — Reminder preferences:** Timed tasks MUST support saving and
    reopening a reminder preference. Saving task preferences MUST NOT itself
    prompt for permission or guarantee delivery. Cards and the editor MUST direct

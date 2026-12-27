@@ -117,7 +117,7 @@ void main() {
       ),
     );
     await tester.scrollUntilVisible(
-      find.text('Shared schedule defaults'),
+      find.text('Repetition starts on'),
       300,
       scrollable: find
           .descendant(
@@ -126,7 +126,7 @@ void main() {
           )
           .first,
     );
-    expect(find.text('Shared schedule defaults'), findsOneWidget);
+    expect(find.text('Repetition starts on'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     model.dispose();
   });

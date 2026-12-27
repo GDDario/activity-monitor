@@ -814,3 +814,10 @@ decisions first. P05 includes the user's explicit clarification answer.
 ### Validation
 - [x] `dart format`, `flutter analyze` (info notices only), `flutter test`
 - [x] Android emulator check
+
+## Date label by cadence (2026-12-27)
+
+- [x] Failing tests for a new and an existing task, compact and wide, in both
+  languages (REQ-TSK-007)
+- [x] Labels and the sentence for daily and weekly tasks
+- [x] `dart format`, `flutter analyze`, `flutter test`
