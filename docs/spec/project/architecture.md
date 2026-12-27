@@ -461,6 +461,15 @@ Progress is a main navigation destination (`/progress`, `ui/progress/`). Its vie
 * Domain models and rules live in `domain/models/goal.dart` and `domain/value_objects/goal_period.dart`. Use cases include `MeasureGoal` (`measure_goal.dart`), `goalProgress` and `goalTotals` (`goal_progress.dart`), `LoadGoalProgress` and `LoadTaskContributions`, `goal_task_compatibility.dart`, `allocate_log_time.dart`, and `RecordFocusTime`.
 * Progress calculations run in a worker isolate by default; tests inject an inline calculator.
 
+### 10.2 Indicators (as built)
+
+Indicators is a main navigation destination (`/indicators`, `ui/indicators/`). Display mode is a page above the shell that uses the same `IndicatorsViewModel`.
+
+* `IndicatorRepository` over `IndicatorDatabase` stores only the definitions of panels, in the tables `indicator_panels` and `indicators` of migration `0002_indicator_panels`. Values are never stored. A source has no foreign key, so an indicator whose task, type or goal no longer exists remains and says so.
+* `domain/models/indicator.dart` owns the valid combinations of measure, source and presentation; `indicator_span.dart` owns periods and the same point of the previous one; `panel_template.dart` holds the templates.
+* `LoadIndicators` reads tasks, logs, occurrence slots, schedules and goals once for all indicators of a panel, and `calculateIndicators` runs in a worker isolate. They reuse the rules of goals (`allocate_log_time.dart`, `sumContributions`, `LoadGoalProgress`) and of schedules (`expandTaskSchedule`), so both screens give the same numbers. Reading never creates occurrences.
+* Services that open the database share `runDatabaseRequest` for locking, transactions and failure codes (goals and indicators).
+
 ---
 
 ## 11. Architecture Summary

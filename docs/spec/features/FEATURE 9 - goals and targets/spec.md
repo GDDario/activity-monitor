@@ -459,4 +459,6 @@ updated to point here:
 Insights/analytics dashboard, forecasts, rolling averages, period comparison,
 objectives, life areas, milestones, reviews, goal sources by task type or tag,
 minimum/standard/stretch targets, daily goals, export, notifications about
-goals, per-participant attribution, and time-zone storage.
+goals, per-participant attribution, and time-zone storage. _(The dashboard and the
+comparison with a previous period are now specified in
+[FEATURE 12](../FEATURE%2012%20-%20indicators/spec.md).)_

@@ -1,0 +1,332 @@
+# SECTION 1: SPEC
+
+## One-line purpose
+
+Let people build panels of the numbers that matter to them, from what the
+application already records, and keep them in sight.
+
+## Status and sources
+
+**Implemented before review.** On 2026-12-26 the user asked for this feature to
+be specified, designed and implemented without stopping, delegated the decisions,
+and asked for the ones worth reviewing to be left in the backlog. Decisions the
+user did not make are marked as assumptions, listed in [tasks.md](tasks.md), and
+the important ones have a GitHub issue. None of them is approved yet.
+
+- Design: the canvas "Activity Monitor indicators" (2026-12-26). Its names, dates
+  and figures are examples; the application shows saved data only.
+- Request: [issue #50](https://github.com/GDDario/activity-monitor/issues/50).
+- Canonical context: [Constitution](../../project/constitution.md),
+  [Architecture](../../project/architecture.md),
+  [Conventions](../../project/conventions.md),
+  [Design reference](../../project/design-reference.md).
+- Governing features: [Tasks](../FEATURE%203%20-%20tasks/spec.md),
+  [Task custom fields](../FEATURE%208%20-%20task%20custom%20fields/spec.md),
+  [Goals and targets](../FEATURE%209%20-%20goals%20and%20targets/spec.md),
+  [Desktop layout](../FEATURE%2011%20-%20desktop%20layout/spec.md).
+
+Those features keep owning what a completion, a session, tracked time, a metric
+and a goal result are. This feature only reads them. It supersedes the "Insights/
+analytics dashboard" entry in Feature 9's out-of-scope list, and adds one entry to
+the navigation of REQ-DSK-001 and of the compact drawer.
+
+## Users and use cases
+
+- As a person following my own routine, I want pages read, time and completed
+  tasks in one place so that I see my rhythm without opening each task.
+- As someone responsible for a company's work, I want a panel with its key numbers
+  left on a screen so that everyone sees how the work is going.
+- As a user, I want to choose, order and size the indicators so that the panel
+  answers my questions and nothing else.
+- As a user, I want several panels so that reading, work and goals do not compete.
+- As a new user, I want ready-made panels so that I do not start from nothing.
+
+## Definitions
+
+- **Indicator:** one measure, over a source and a period, shown in one way.
+- **Panel:** a named, ordered set of indicators with a default period.
+- **Template:** a ready-made panel definition. Using it creates an ordinary panel.
+- **Source:** whose activity counts: everything, one task type, or one task.
+- **Elapsed part:** the days of a period from its first day through today.
+
+## Requirements
+
+### A. Panels
+
+1. **REQ-IND-001 — Destination:** The application MUST have an Indicators
+   destination, in the wide sidebar after Progress and in the compact drawer.
+   `[ASSUMPTION I01: the compact bottom bar keeps Today, Calendar and Progress.]`
+2. **REQ-IND-002 — Several panels:** Users MUST be able to create, rename,
+   customize, duplicate, reorder and delete panels, and switch between them. The
+   first panel is shown when the application starts; the one last shown is kept
+   while the application runs. Deleting MUST ask for confirmation and MUST NOT
+   touch recorded activity.
+3. **REQ-IND-003 — Start:** With no panels, Indicators MUST offer the templates and
+   an empty panel. No panel MUST be created without the user asking.
+   `[ASSUMPTION I02: the user chooses the first panel; none appears by itself.]`
+4. **REQ-IND-004 — Templates:** The application MUST offer these templates, each
+   showing its name, purpose and indicators before it is used:
+   `[ASSUMPTION I03: this set and its contents.]`
+
+   | Template | Period | Indicators |
+   | --- | --- | --- |
+   | Overview | Week | Completed tasks; completion rate; tracked time; active days; tracked time over the period; completed tasks by type; goals reached as a list |
+   | Reading | Month | Pages read; reading time; reading sessions; reading days; pages over the period; pages by book |
+   | Focus and study | Week | Tracked time; sessions; active days; time over the period; time by type; study time |
+   | Goals | Month | Goals reached; goals one by one; completed tasks; tracked time |
+   | Operations | Day | Completion rate; completed tasks; tracked time; completion rate this month; completed tasks this week over the period; completed tasks this month by type |
+
+5. **REQ-IND-005 — Independent copies:** A panel made from a template or by
+   duplicating MUST be independent of its origin.
+6. **REQ-IND-006 — Period:** A panel MUST have a default period: day, week, month,
+   quarter or year, using the calendar periods of REQ-GOL-021. The user MUST be
+   able to change the period being viewed without changing the saved default. An
+   indicator MUST either follow the panel or keep its own period, and then say
+   which.
+
+### B. Indicators
+
+7. **REQ-IND-007 — Measures:** These measures MUST be available:
+
+   | Measure | Value |
+   | --- | --- |
+   | Completed tasks | Completed, non-deleted occurrences by effective date (REQ-GOL-031) |
+   | Completion rate | Completed ÷ planned occurrences of the elapsed part |
+   | Tracked time | Duration by day, as REQ-GOL-028 |
+   | Sessions | Logs by start, as REQ-GOL-029 |
+   | Active days | Distinct days with activity, as REQ-GOL-030 |
+   | Progress field | The total of one additive numeric field of one task type, such as pages read or episodes watched, as REQ-GOL-032 |
+   | Goals reached | Active goals whose current period is met or exceeded, out of the active goals with a current period |
+   | One goal | Progress of a chosen goal in its own current period |
+
+8. **REQ-IND-008 — Sources:** Completed tasks, completion rate, tracked time,
+   sessions and active days MUST accept everything, one task type, or one task. A
+   progress field MUST accept all tasks of its type or one of them. Task type
+   means the task's current type, except for a progress field, where only values
+   recorded under that type count.
+9. **REQ-IND-009 — Presentations:** An indicator MUST be shown as one of:
+
+   | Presentation | Shows | Available for |
+   | --- | --- | --- |
+   | Number | The value and its comparison | every measure except One goal |
+   | Over the period | The value and one bar per part: days for a week or a month, weeks for a quarter, months for a year | completed tasks, tracked time, sessions, progress field |
+   | Ranking | The largest contributions: by task type when the source is everything, otherwise by task | completed tasks, tracked time, sessions, progress field; not for one task |
+   | Progress | The value against its natural whole | completion rate, goals reached, one goal |
+   | List | Each active goal with its progress | goals reached |
+
+   Over the period MUST NOT be offered for a day; when a panel is viewed by day,
+   such an indicator MUST show its number.
+10. **REQ-IND-010 — Comparison:** Number and Over the period MUST show the value at
+    the same point of the previous period, in words and without judging it. The
+    same point is the same number of elapsed days, at most the whole previous
+    period; for a day it is the whole previous day. Goal measures have no
+    comparison. `[ASSUMPTION I04: same point rather than the whole previous
+    period, and no colors or arrows for better or worse.]`
+11. **REQ-IND-011 — Planned:** Planned occurrences MUST include those the schedule
+    of a task called for, even if their day was never opened in the application,
+    and exclude deleted ones. A postponed occurrence counts on its new day.
+    `[ASSUMPTION I05: today counts as elapsed, so the rate starts low and grows
+    during the day.]`
+12. **REQ-IND-012 — No own targets:** An indicator MUST NOT have a target of its
+    own. Targets belong to goals and appear through One goal and Goals reached.
+    `[ASSUMPTION I06: a second kind of target would compete with goals.]`
+13. **REQ-IND-013 — Names and size:** An indicator MUST have an automatic name from
+    its measure and source, which the user MAY replace, and a size: small or wide.
+    Ranking, List and Over the period are wide.
+14. **REQ-IND-014 — Customizing:** Users MUST be able to add, edit, order and remove
+    indicators, with the keyboard as well as by dragging. While an indicator is
+    being chosen, a preview MUST show its real values. Changes MUST be saved
+    together, or discarded together after a confirmation.
+15. **REQ-IND-015 — Limits:** Panel and indicator names are trimmed, nonblank and at
+    most 60 characters. A panel MUST have at most 24 indicators; there MUST be at
+    most 30 panels. A panel MAY be empty and then invites adding an indicator.
+
+### C. Calculation
+
+16. **REQ-IND-016 — Source of truth:** Values MUST be calculated from recorded
+    activity when shown, never stored. Changes to tasks, logs and goals, a new day,
+    and returning to the application MUST update an open panel without action.
+17. **REQ-IND-017 — One truth:** The same measure, source and period MUST give the
+    same value in every indicator, and the same value a goal gives for the same
+    activity.
+18. **REQ-IND-018 — No data is not zero:** A rate with nothing planned, or goals
+    reached with no active goal, MUST say so instead of showing 0. Counts and time
+    without activity are 0.
+19. **REQ-IND-019 — Missing source:** When the task, type, field or goal of an
+    indicator no longer exists, the indicator MUST stay, say so, and offer editing
+    or removing. It MUST NOT silently count everything. When only the field was
+    removed from its type, the values already recorded MUST still count, and the
+    indicator MUST say that the field is no longer recorded.
+20. **REQ-IND-020 — Shared work:** Activity on shared tasks counts once and in full.
+    Values MUST NOT be attributed to a person.
+
+### D. Display mode
+
+21. **REQ-IND-021 — Display mode:** A panel MUST have a display mode that fills the
+    window with the panel, without navigation or editing controls, with larger
+    figures, the panel's name and the time of the last update. It MUST keep
+    updating and close with Escape or a visible button. A panel too tall for the
+    window MUST scroll.
+    `[ASSUMPTION I07: it fills the application window, not the screen, and shows
+    one panel; it does not alternate between panels.]`
+
+### E. Presentation, safety and access
+
+22. **REQ-IND-022 — Tone:** Indicators MUST be calm: no alarm colors, scores,
+    rankings of people, or urgency.
+23. **REQ-IND-023 — Text equivalents:** Every bar, ring and ranking MUST have its
+    values available as text to assistive technology, and MUST NOT depend on color.
+24. **REQ-IND-024 — States:** Loading, empty, nothing recorded and unavailable MUST
+    be distinct. A failed update MUST keep the last values, say they may be
+    outdated and offer to try again.
+25. **REQ-IND-025 — Durable changes:** Panel changes MUST survive a restart, be
+    all-or-nothing, and never overwrite a newer change; a failed or conflicting
+    save MUST keep the draft and offer to try again or reload.
+26. **REQ-IND-026 — Upgrade:** Existing data MUST be kept when the application is
+    updated to include panels.
+27. **REQ-IND-027 — Access and fit:** Everything new MUST support en-US and pt-BR,
+    both themes, the keyboard with visible focus, screen readers, 320 px with
+    doubled text, and 840 × 600, 1280 × 720 and 1920 × 1080. The create action of
+    this destination is New panel, also with the shortcut of REQ-DSK-004.
+
+## Business rules
+
+- An indicator is a question; its answer always comes from Features 3, 8 and 9.
+- Percentages use occurrences, never time or money.
+- Values with different units are never added. A progress field belongs to one type
+  so that its unit is one.
+- Panels belong to the local profile and are not shared.
+- Changing the viewed period is presentation state.
+- Periods are calendar dates in the device's calendar; clock changes do not alter
+  them.
+
+## Edge cases
+
+| Situation | Expected behavior |
+| --- | --- |
+| The first day of a month is compared | It is compared with the first day of the previous month. |
+| 31 March is compared with February | February is used whole. |
+| A session crosses midnight at the end of a period | Each portion counts in its own period. |
+| A daily task's past days were never opened | They count as planned, not completed. |
+| A finished task | Its past activity counts; days after it was finished are not planned. |
+| An occurrence is deleted | It is neither planned nor completed. The task and its recorded activity remain, as in goals. |
+| A task no longer exists in storage | Its activity no longer counts anywhere, and an indicator for it says so. |
+| A field is removed from its type | The recorded values still count, and the indicator says that the field is no longer recorded. |
+| Tasks of a later day are completed early | They count, and show on their day in Over the period. |
+| A task changed type | Its completions and time follow its current type; its old field values stay with the old type. |
+| A goal is archived or paused | It leaves Goals reached. One goal still shows it with its state. |
+| A ranking has many entries | The five largest are shown and the rest are added as one "Others" entry. |
+| A period indicator is in a panel viewed by another period | It keeps its own period and names it. |
+| Two windows edit the same panel | The second save is refused with a reload path. |
+| Midnight passes in display mode | The panel moves to the new day by itself. |
+| The last panel is deleted | The templates are offered again. |
+
+## Acceptance criteria
+
+```text
+AC-IND-001
+Given no panels
+When Indicators is opened
+Then the templates and an empty panel are offered and nothing was saved
+
+AC-IND-002
+Given a template
+When the user uses it
+Then a panel with its name, period and indicators is saved and shown, also after a restart
+
+AC-IND-003
+Given a book whose current page went from 40 to 65 and then to 90 this week
+When a weekly Pages read indicator for everything is shown
+Then it shows 50
+
+AC-IND-004
+Given 3 completed and 2 open occurrences through today this week, and 4 planned for later days
+When the weekly completion rate is shown
+Then it shows 60%, 3 of 5
+
+AC-IND-005
+Given a daily task whose last three days were never opened in the application
+When the completion rate including those days is shown
+Then those days count as planned
+
+AC-IND-006
+Given a session from 23:50 to 00:40 across the end of a week
+When weekly tracked time is shown in each week
+Then the first has 10 minutes of it and the second 40
+
+AC-IND-007
+Given it is Wednesday, with 5 completions this week, and 4 through Wednesday and 9 in all of last week
+When weekly completed tasks is shown
+Then the comparison is 4
+
+AC-IND-008
+Given three active goals, two of them met and one in progress
+When Goals reached is shown
+Then it shows 2 of 3
+
+AC-IND-009
+Given no active goals, or nothing planned
+When Goals reached or the completion rate is shown
+Then it says so and shows no number
+
+AC-IND-010
+Given an indicator for one task type, task or goal
+When that source no longer exists
+Then the indicator says its source no longer exists and offers editing and removing
+
+AC-IND-011
+Given an open panel
+When a task is completed or time is recorded
+Then its values change without action
+
+AC-IND-012
+Given a panel being customized
+When indicators are added, moved with the keyboard and removed, and the panel is saved
+Then the panel shows exactly that set in that order, also after a restart
+
+AC-IND-013
+Given unsaved changes
+When the user cancels
+Then a confirmation is asked, and discarding leaves the saved panel as it was
+
+AC-IND-014
+Given a panel changed elsewhere or a storage failure
+When the user saves
+Then nothing is partly saved, the draft is kept, and trying again or reloading is offered
+
+AC-IND-015
+Given a monthly panel with one indicator fixed to the week
+When the user views the panel by year
+Then the others show the year, that one still shows the week and says so, and the saved default is still the month
+
+AC-IND-016
+Given a panel
+When display mode is opened
+Then only the panel fills the window, it keeps updating, and Escape returns to the panel
+
+AC-IND-017
+Given a database created by the previous version
+When the application starts
+Then all earlier data is intact and panels can be created
+
+AC-IND-018
+Given a panel with every presentation
+When it is read with a screen reader
+Then each indicator announces its name, value, period and comparison, and charts announce their values
+
+AC-IND-019
+Given 320 pixels with doubled text, and 840 by 600, 1280 by 720 and 1920 by 1080, in both languages and both themes
+When every Indicators screen and dialog is shown
+Then nothing overflows and everything is reachable
+
+AC-IND-020
+Given the same tasks and dates in a time goal and in an indicator
+When both are shown
+Then their values are equal
+```
+
+## Out of scope
+
+Targets on indicators, formulas between indicators, filters by tag or companion,
+values per person, sharing or exporting panels, alternating panels, forecasts,
+notifications, and data from outside the application.
