@@ -8,6 +8,7 @@ import 'package:app/app/dependencies/profile_dependencies.dart';
 import 'package:app/app/dependencies/notification_dependencies.dart';
 import 'package:app/domain/models/local_profile.dart';
 import 'package:app/ui/core/theme/activity_theme.dart';
+import 'package:app/ui/core/theme/wide_theme.dart';
 import 'package:app/ui/dashboard/home_localizations.dart';
 import 'package:app/ui/tasks/task_localizations.dart';
 
@@ -61,6 +62,7 @@ class _ActivityMonitorAppState extends ConsumerState<ActivityMonitorApp> {
                   ? const Locale('pt', 'BR')
                   : const Locale('en', 'US');
             },
+            builder: (_, child) => WideTheme(child: child!),
             routerConfig: ref.watch(appRouterProvider),
             localizationsDelegates: const [
               TaskLocalizationsDelegate(),

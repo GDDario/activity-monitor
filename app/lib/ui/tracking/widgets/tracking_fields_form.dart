@@ -1,12 +1,27 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/value_objects/local_date.dart';
+import 'package:app/ui/core/layout/window_layout.dart';
 import 'package:app/ui/tracking/tracking_strings.dart';
 import 'package:app/ui/tracking/view_models/tracking_form_model.dart';
 
 class TrackingFieldsForm extends StatefulWidget {
-  const TrackingFieldsForm({super.key, required this.model, this.onChanged});
+  const TrackingFieldsForm({
+    super.key,
+    required this.model,
+    this.onChanged,
+    this.sideBySide = false,
+    this.trailing,
+  });
+
+  /// Lets short fields share a row on wide windows.
+  final bool sideBySide;
+
+  /// A short field of the caller's, after the last one when side by side.
+  final Widget? trailing;
   final TrackingFormModel model;
   final ValueChanged<Map<String, Object?>>? onChanged;
   @override
@@ -61,6 +76,81 @@ class _TrackingFieldsFormState extends State<TrackingFieldsForm> {
     super.dispose();
   }
 
+  Iterable<TrackingField> get _fields =>
+      model.type.fields.where((f) => f.scope == model.scope);
+
+  Widget _field(TrackingField field) => Padding(
+    key: ValueKey(
+      '${field.id}:${model.type.revision}:${model.fillsOf(field.id)}',
+    ),
+    padding: const EdgeInsets.only(bottom: 16),
+    child: _FieldInput(
+      field: field,
+      focusNode: nodes.putIfAbsent(
+        field.id,
+        () => FocusNode(debugLabel: field.id),
+      ),
+      value: model.values[field.id],
+      builtin: model.type.builtin,
+      error: model.showErrors || model.dirty ? model.errors[field.id] : null,
+      onChanged: (v) {
+        model.set(field.id, v);
+        widget.onChanged?.call(model.values);
+      },
+    ),
+  );
+
+  /// Numbers, durations and dates two or three to a row where they fit, and
+  /// everything else on a row of its own. The same tree at every width, so
+  /// that inputs keep their state.
+  Widget _rows(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      const gap = 12.0;
+      final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+      final columns = isWideWindow(context)
+          ? ((constraints.maxWidth + gap) / (140 * scale + gap)).floor().clamp(
+              1,
+              3,
+            )
+          : 1;
+      bool short(TrackingField f) => f.numeric || f.kind == FieldKind.date;
+      final runs = <List<Widget>>[];
+      var open = false;
+      for (final field in _fields) {
+        if (!open || !short(field)) runs.add([]);
+        open = short(field);
+        runs.last.add(_field(field));
+      }
+      if (widget.trailing case final trailing?) {
+        if (!open) runs.add([]);
+        runs.last.add(
+          Padding(
+            key: const ValueKey('trailing'),
+            padding: const EdgeInsets.only(bottom: 16),
+            child: trailing,
+          ),
+        );
+      }
+      return Wrap(
+        spacing: gap,
+        children: [
+          for (final run in runs)
+            for (final child in run)
+              SizedBox(
+                key: child.key,
+                width: min(columns, run.length) == 1
+                    ? constraints.maxWidth
+                    // Rounded down, so that rounding never breaks a row.
+                    : ((constraints.maxWidth + gap) / min(columns, run.length) -
+                              gap)
+                          .floorToDouble(),
+                child: child,
+              ),
+        ],
+      );
+    },
+  );
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: model,
@@ -71,31 +161,10 @@ class _TrackingFieldsFormState extends State<TrackingFieldsForm> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final field in model.type.fields.where(
-              (f) => f.scope == model.scope,
-            ))
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: _FieldInput(
-                  key: ValueKey(
-                    '${field.id}:${model.type.revision}:${model.fillsOf(field.id)}',
-                  ),
-                  field: field,
-                  focusNode: nodes.putIfAbsent(
-                    field.id,
-                    () => FocusNode(debugLabel: field.id),
-                  ),
-                  value: model.values[field.id],
-                  builtin: model.type.builtin,
-                  error: model.showErrors || model.dirty
-                      ? model.errors[field.id]
-                      : null,
-                  onChanged: (v) {
-                    model.set(field.id, v);
-                    widget.onChanged?.call(model.values);
-                  },
-                ),
-              ),
+            if (widget.sideBySide)
+              _rows(context)
+            else
+              for (final field in _fields) _field(field),
             if (model.failure != null)
               Semantics(
                 liveRegion: true,
@@ -113,7 +182,6 @@ class _TrackingFieldsFormState extends State<TrackingFieldsForm> {
 
 class _FieldInput extends StatelessWidget {
   const _FieldInput({
-    super.key,
     required this.field,
     required this.value,
     required this.onChanged,

@@ -8,10 +8,12 @@ import 'package:app/ui/tasks/views/task_editor_sheet.dart';
 
 Future<void> openTaskEditor(
   BuildContext context,
-  WidgetRef ref,
   TaskEditorRequest request,
 ) async {
-  final factory = ref.read(taskEditorFactoryProvider);
+  final factory = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(taskEditorFactoryProvider);
   try {
     final model = await factory(request);
     if (!context.mounted) {

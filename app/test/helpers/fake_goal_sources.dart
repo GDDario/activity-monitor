@@ -29,6 +29,9 @@ class FakeGoals extends Fake implements GoalRepository {
 
   /// Fails the next saves, storing nothing.
   GoalFailure? saveFailure;
+
+  /// Fails the next deletions, removing nothing.
+  GoalFailure? deleteFailure;
   final List<(Goal, int?)> saves = [];
 
   /// Keeps one revision per identity, like the stored repository.
@@ -123,6 +126,7 @@ class FakeGoals extends Fake implements GoalRepository {
 
   @override
   Future<void> deleteGoal(GoalId id, int expected) async {
+    if (deleteFailure case final failure?) throw failure;
     final goal = await loadGoal(id);
     if (goal.revision != expected) throw const GoalFailure('conflict');
     goals.removeWhere((g) => g.id == id);

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:app/ui/core/widgets/confirmation_dialog.dart';
 import 'package:app/app/dependencies/focus_dependencies.dart';
 import 'package:app/domain/models/task.dart';
 import 'package:app/ui/focus/focus_strings.dart';
@@ -11,12 +12,14 @@ import 'package:app/ui/tracking/views/open_tracking.dart';
 /// Opens the focus screen, starting a session for the occurrence of
 /// [aggregate], or for [task] alone (REQ-GOL-049), when given.
 Future<void> openFocus(
-  BuildContext context,
-  WidgetRef ref, {
+  BuildContext context, {
   TaskAggregate? aggregate,
   ({String id, String title})? task,
 }) async {
-  final model = ref.read(focusViewModelProvider);
+  final model = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(focusViewModelProvider);
   Future<bool> begin({bool replace = false}) => aggregate != null
       ? model.begin(aggregate, replace: replace)
       : model.beginTask(task!.id, task.title, replace: replace);
@@ -26,24 +29,15 @@ Future<void> openFocus(
     if (!context.mounted) return;
     if (model.failure == null) {
       final l = FocusStrings.of(context);
-      final replace = await showDialog<bool>(
-        context: context,
-        builder: (c) => AlertDialog(
-          title: Text(l.replaceTitle),
-          content: Text(l.replaceBody),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(c, false),
-              child: Text(l.keep),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(c, true),
-              child: Text(l.replace),
-            ),
-          ],
-        ),
+      final replace = await confirm(
+        context,
+        title: l.replaceTitle,
+        body: l.replaceBody,
+        cancel: l.keep,
+        action: l.replace,
+        filled: false,
       );
-      if (replace != true) return;
+      if (!replace) return;
       await begin(replace: true);
     }
     if (model.failure case final code?) {

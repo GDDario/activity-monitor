@@ -255,21 +255,26 @@ class TrackingProgress {
   double get fraction => (done / total).clamp(0, 1);
 }
 
+/// The metric a task's progress is measured by: the chosen one, else the one
+/// its built-in type implies.
+String? mainMetricId(TrackingSetup setup) =>
+    setup.mainMetric ??
+    (!setup.type.builtin
+        ? null
+        : switch (setup.type.icon) {
+            'book' => 'currentPage',
+            'tv' => 'episodes',
+            'comic' => 'units',
+            _ => null,
+          });
+
 TrackingProgress? trackingProgress(
   TrackingSetup setup,
   List<ActivityLog> logs,
   LocalDate today,
 ) {
   final builtin = setup.type.builtin;
-  final id =
-      setup.mainMetric ??
-      (builtin && setup.type.icon == 'book'
-          ? 'currentPage'
-          : builtin && setup.type.icon == 'tv'
-          ? 'episodes'
-          : builtin && setup.type.icon == 'comic'
-          ? 'units'
-          : null);
+  final id = mainMetricId(setup);
   if (id == null) return null;
   final metric = trackingMetrics(
     setup,

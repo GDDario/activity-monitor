@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import 'package:app/domain/models/goal.dart';
@@ -7,6 +5,7 @@ import 'package:app/domain/use_cases/goal_progress.dart';
 import 'package:app/ui/core/theme/activity_dimensions.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/progress/progress_strings.dart';
+import 'package:app/ui/progress/widgets/goal_badges.dart';
 
 /// One goal in the list: its current period, or only its identity when
 /// [progress] is `null`, as for archived goals.
@@ -38,20 +37,16 @@ class GoalCard extends StatelessWidget {
                 spacing: ActivitySpace.sm,
                 runSpacing: ActivitySpace.sm,
                 children: [
-                  if (goal.state == GoalState.paused)
-                    _Pill(strings.paused, palette.neutralBadge),
+                  if (goal.state == GoalState.paused) GoalPill(strings.paused),
                   if (goal.state == GoalState.archived) ...[
-                    _Pill(strings.archived, palette.neutralBadge),
-                    _Pill(strings.cadence(goal.cadence), palette.neutralBadge),
+                    GoalPill(strings.archived),
+                    GoalPill(strings.cadence(goal.cadence)),
                   ],
                   if (current?.result case final result?)
-                    _Pill(strings.result(result), switch (result) {
-                      GoalResult.met ||
-                      GoalResult.exceeded => palette.selectedBadge,
-                      GoalResult.notMet => palette.mediumBadge,
-                      GoalResult.inProgress ||
-                      GoalResult.onBreak => palette.neutralBadge,
-                    }),
+                    GoalPill(
+                      strings.result(result),
+                      color: goalResultColor(palette, result),
+                    ),
                 ],
               ),
               if (progress != null && current == null)
@@ -102,37 +97,10 @@ class GoalCard extends StatelessWidget {
           style: theme.textTheme.bodySmall?.copyWith(color: palette.mutedInk),
         )
       else
-        Semantics(
-          container: true,
-          image: true,
+        GoalBar(
+          percent: percent,
           label: '${goal.title.value}: $amount, ${strings.percent(percent)}',
-          child: ExcludeSemantics(
-            child: LinearProgressIndicator(
-              value: math.min(percent / 100, 1),
-              minHeight: 8,
-              borderRadius: BorderRadius.circular(99),
-              color: palette.primary,
-              backgroundColor: palette.surfaceStrong,
-            ),
-          ),
         ),
     ];
   }
-}
-
-class _Pill extends StatelessWidget {
-  const _Pill(this.label, this.color);
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(99),
-    ),
-    child: Text(label, style: Theme.of(context).textTheme.labelMedium),
-  );
 }

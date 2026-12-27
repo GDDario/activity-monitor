@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import 'package:app/data/repositories/tracking_repository.dart';
+import 'package:app/domain/models/task.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/tracking_metrics.dart';
 import 'package:app/domain/value_objects/local_date.dart';
@@ -15,9 +18,18 @@ class TrackingViewModel extends ChangeNotifier {
   final String Function() newId;
   final DateTime Function() clock;
   TrackingDetail? detail;
+
+  /// The occurrence the task was opened from, read again with [detail].
+  TaskAggregate? occurrence;
+  Future<TaskAggregate?> Function(TaskAggregate)? readOccurrence;
   List<TaskType> types = [];
-  List<({String id, String title})> finished = [];
+  List<FinishedTask> finished = [];
   bool busy = false, _disposed = false;
+
+  /// Whether [detail] is known to be out of date, and what delays reading it.
+  bool _stale = false, _refreshing = false, _held = false;
+  bool _refreshFailed = false;
+  int _runs = 0;
   String? failure;
   List<TrackingMetric> get metrics =>
       detail == null ? [] : trackingMetrics(detail!.setup, detail!.logs);
@@ -38,22 +50,83 @@ class TrackingViewModel extends ChangeNotifier {
     if (busy || _disposed) return false;
     busy = true;
     failure = null;
+    _refreshFailed = false;
+    _runs++;
     notifyListeners();
+    String? failed;
     try {
       await work();
-      if (_disposed) return true;
-      busy = false;
-      notifyListeners();
-      return true;
     } on TrackingFailure catch (e) {
-      failure = e.code;
+      failed = e.code;
     } catch (_) {
-      failure = 'storageUnavailable';
+      failed = 'storageUnavailable';
     }
-    if (_disposed) return false;
+    if (_disposed) return failed == null;
+    failure = failed;
     busy = false;
     notifyListeners();
-    return false;
+    unawaited(_refreshStale());
+    return failed == null;
+  }
+
+  /// Reads [detail] again after something else changed it, keeping what is
+  /// shown meanwhile. It waits for a command and for [holding], and a change
+  /// made while reading is answered by one more read.
+  Future<void> refresh() {
+    _stale = true;
+    return _refreshStale();
+  }
+
+  Future<void> _refreshStale() async {
+    if (_refreshing) return;
+    _refreshing = true;
+    while (_stale && !busy && !_held && !_disposed) {
+      final shown = detail;
+      if (shown == null) break;
+      _stale = false;
+      final runs = _runs;
+      TrackingDetail? read;
+      TaskAggregate? opened;
+      String? failed;
+      try {
+        read = await repository.loadDetail(shown.id);
+        if (occurrence case final occurrence?) {
+          opened = await readOccurrence?.call(occurrence);
+        }
+      } on TrackingFailure catch (e) {
+        failed = e.code;
+      } catch (_) {
+        failed = 'storageUnavailable';
+      }
+      if (_disposed) return;
+      if (_held || runs != _runs) {
+        // What was read may be older than what is shown by now.
+        _stale = true;
+        continue;
+      }
+      if (failed == null) {
+        detail = read;
+        occurrence = opened ?? occurrence;
+        // Never hides why a command failed.
+        if (_refreshFailed) failure = null;
+      } else {
+        failure ??= failed;
+      }
+      _refreshFailed = failed != null && failure == failed;
+      notifyListeners();
+    }
+    _refreshing = false;
+  }
+
+  /// Keeps [detail] as it is while [edit] runs: an editor saves over what it
+  /// was opened from, or says that it changed.
+  Future<void> holding(Future<void> Function() edit) async {
+    _held = true;
+    try {
+      await edit();
+    } finally {
+      _held = false;
+    }
   }
 
   Future<void> loadTypes() async {
@@ -64,6 +137,7 @@ class TrackingViewModel extends ChangeNotifier {
 
   Future<void> load(String id) async {
     await run(() async {
+      _stale = false;
       detail = await repository.loadDetail(id);
     });
   }
@@ -108,13 +182,15 @@ class TrackingViewModel extends ChangeNotifier {
     });
   }
 
-  Future<void> lifecycle() async {
+  /// Finishes or reopens the task, which may already be so by now.
+  Future<void> lifecycle({required bool finish}) async {
     await run(() async {
       final d = detail!, n = clock().toLocal();
+      if (d.setup.finished == finish) return;
       await repository.lifecycle(
         d.id,
         d.revision,
-        !d.setup.finished,
+        finish,
         LocalDate(n.year, n.month, n.day).toString(),
       );
       detail = await repository.loadDetail(d.id);
@@ -136,7 +212,7 @@ class TypeEditorModel extends ChangeNotifier {
       icon = original?.icon ?? 'task',
       fields = [...?original?.fields];
   final String Function() newId;
-  final TaskType? original;
+  TaskType? original;
   final String id;
   String name, group, icon;
   List<TrackingField> fields;
@@ -152,8 +228,12 @@ class TypeEditorModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Keeps the draft when only the saved visibility of its type changed.
+  void rebase(TaskType latest) => original = latest;
+
   void setField(TrackingField field, int? index) {
-    if (busy) return;
+    // The field dialog can outlive the draft it was opened from.
+    if (busy || _disposed) return;
     if (index == null) {
       fields = [...fields, field];
     } else {

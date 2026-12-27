@@ -11,10 +11,14 @@ class HomeFilters extends StatefulWidget {
     required this.scope,
     required this.companions,
     required this.onSelected,
+    this.wrap = false,
   });
   final DailyTaskScope scope;
   final List<TaskParticipant> companions;
   final ValueChanged<DailyTaskScope> onSelected;
+
+  /// Wraps at any width, for a list column that has a pointer.
+  final bool wrap;
   @override
   State<HomeFilters> createState() => _HomeFiltersState();
 }
@@ -100,7 +104,8 @@ class _HomeFiltersState extends State<HomeFilters> {
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth >= 840 ||
+        if (widget.wrap ||
+            constraints.maxWidth >= 840 ||
             MediaQuery.textScalerOf(context).scale(14) > 20) {
           return Wrap(spacing: 8, runSpacing: 8, children: chips);
         }
