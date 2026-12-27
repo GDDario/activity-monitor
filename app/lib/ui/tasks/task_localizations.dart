@@ -47,6 +47,7 @@ class TaskLocalizations {
 
   static const _en = {
     'createTask': 'Create task',
+    'newTask': 'New task',
     'editTask': 'Edit task',
     'saveChanges': 'Save changes',
     'cancel': 'Cancel',
@@ -95,6 +96,8 @@ class TaskLocalizations {
     'keepEditing': 'Keep editing',
     'discardChanges': 'Discard changes',
     'unsaved': 'Discard your unsaved changes?',
+    'discardTitle': 'Discard changes?',
+    'discardBody': 'Your unsaved task changes will be lost.',
     'sharedScope': 'Details and checklist definitions apply to every occurrence, including past cards.',
     'futureScope': 'Recurrence changes apply from tomorrow. Existing history and exceptions are kept.',
     'occurrenceScope': 'This occurrence only',
@@ -142,11 +145,21 @@ class TaskLocalizations {
     'personalTask': 'Personal task',
     'sharedTask': 'Shared task',
     'required': 'Required',
+    'repeats': 'Repeats',
+    'companions': 'Companions',
+    'justYou': 'Just you',
+    'editShort': 'Edit',
+    'postponeShort': 'Postpone',
+    'deleteTask': 'Delete task',
+    'openHistory': 'Open progress and history',
+    'notesHeading': 'Notes',
+    'subtasksHeading': 'Subtasks',
     'reloading': 'Reloading…',
   };
 
   static const _pt = {
     'createTask': 'Criar tarefa',
+    'newTask': 'Nova tarefa',
     'editTask': 'Editar tarefa',
     'saveChanges': 'Salvar alterações',
     'cancel': 'Cancelar',
@@ -196,6 +209,8 @@ class TaskLocalizations {
     'keepEditing': 'Continuar editando',
     'discardChanges': 'Descartar alterações',
     'unsaved': 'Descartar as alterações não salvas?',
+    'discardTitle': 'Descartar alterações?',
+    'discardBody': 'As alterações não salvas desta tarefa serão perdidas.',
     'sharedScope': 'Detalhes e definições de subtarefas valem para todas as ocorrências, inclusive as passadas.',
     'futureScope': 'Alterações de frequência valem a partir de amanhã. O histórico e as exceções são mantidos.',
     'occurrenceScope': 'Somente esta ocorrência',
@@ -242,6 +257,15 @@ class TaskLocalizations {
     'personalTask': 'Tarefa pessoal',
     'sharedTask': 'Tarefa compartilhada',
     'required': 'Obrigatório',
+    'repeats': 'Repete',
+    'companions': 'Companhia',
+    'justYou': 'Só você',
+    'editShort': 'Editar',
+    'postponeShort': 'Adiar',
+    'deleteTask': 'Excluir tarefa',
+    'openHistory': 'Abrir progresso e histórico',
+    'notesHeading': 'Notas',
+    'subtasksHeading': 'Subtarefas',
     'reloading': 'Recarregando…',
   };
 }

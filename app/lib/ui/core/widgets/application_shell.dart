@@ -1,4 +1,8 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,15 +13,26 @@ import 'package:app/ui/tracking/views/open_tracking.dart';
 
 import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/core/theme/activity_dimensions.dart';
+import 'package:app/ui/core/layout/window_layout.dart';
+import 'package:app/ui/core/widgets/desktop_header.dart';
+import 'package:app/ui/core/widgets/desktop_sidebar.dart';
+
+export 'package:app/ui/core/widgets/desktop_header.dart' show PrimaryAction;
 
 enum AppDestination {
   today('/', 'Today', Icons.wb_sunny_outlined),
   people('/people', 'People', Icons.group_outlined),
   calendar('/calendar', 'Calendar', Icons.calendar_month_outlined),
   progress('/progress', 'Progress', Icons.insights_outlined),
-  profile('/profile', 'Profile', Icons.person_outline);
+  profile('/profile', 'Profile', Icons.person_outline),
+  // Compact windows open these two from the drawer, as dialogs.
+  taskTypes('/task-types', 'Task types', Icons.tune),
+  finishedTasks('/finished-tasks', 'Finished tasks', Icons.flag_outlined);
 
   const AppDestination(this.path, this.label, this.icon);
+
+  /// The destinations of compact navigation, in drawer order.
+  static const compact = [today, people, calendar, progress, profile];
 
   final String path;
   final String label;
@@ -31,59 +46,200 @@ enum AppDestination {
       AppDestination.calendar => 'Calendário',
       AppDestination.progress => 'Progresso',
       AppDestination.profile => 'Perfil',
+      AppDestination.taskTypes => 'Tipos de tarefa',
+      AppDestination.finishedTasks => 'Tarefas finalizadas',
     };
   }
 }
 
-class ApplicationShell extends ConsumerWidget {
+class ApplicationShell extends ConsumerStatefulWidget {
   const ApplicationShell({
     super.key,
     required this.destination,
     required this.child,
     this.floatingActionButton,
+    this.title,
+    this.phrase,
+    this.headerActions = const [],
+    this.primaryAction,
+    this.fillsBody = false,
+    this.leading,
+    this.leave,
   });
-
-  static const _wideLayoutBreakpoint = 840.0;
 
   final AppDestination destination;
   final Widget child;
+
+  /// Compact windows only.
   final Widget? floatingActionButton;
 
+  /// The wide header; the title defaults to the destination's name.
+  final String? title, phrase;
+  final List<Widget> headerActions;
+  final PrimaryAction? primaryAction;
+
+  /// Whether the wide body takes the whole area under the header instead of a
+  /// centered readable column.
+  final bool fillsBody;
+
+  /// The way back of a page pushed over a destination; wide windows only.
+  final Widget? leading;
+
+  /// Set on such a page: removes it before the sidebar goes anywhere.
+  final VoidCallback? leave;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isWide = constraints.maxWidth >= _wideLayoutBreakpoint;
-        return Scaffold(
-          // The tools use the shell's context, which outlives the drawer.
-          drawer: _NavigationDrawer(
-            destination: destination,
-            onTaskTypes: () => openTypeManager(context, ref),
-            onFinishedTasks: () => openFinishedTasks(context, ref),
-          ),
-          floatingActionButton: floatingActionButton,
-          body: SafeArea(
-            child: Row(
-              children: [
-                if (isWide) _SideNavigation(destination: destination),
-                Expanded(
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1120),
-                      child: child,
+  ConsumerState<ApplicationShell> createState() => _ApplicationShellState();
+}
+
+class _ApplicationShellState extends ConsumerState<ApplicationShell> {
+  // The tools use the shell's context, which outlives the drawer.
+  List<SidebarEntry> _tools(BuildContext context) {
+    final l = TrackingStrings.of(context);
+    return [
+      (
+        label: l.text('types'),
+        icon: Icons.tune,
+        selected: false,
+        onTap: () => openTypeManager(context, ref),
+      ),
+      (
+        label: l.text('finished'),
+        icon: Icons.flag_outlined,
+        selected: false,
+        onTap: () => openFinishedTasks(context, ref),
+      ),
+    ];
+  }
+
+  SidebarEntry _entry(BuildContext context, AppDestination item) => (
+    label: item.localizedLabel(context),
+    icon: item.icon,
+    selected: item == widget.destination,
+    onTap: () {
+      widget.leave?.call();
+      context.go(item.path);
+    },
+  );
+
+  void _createNew() {
+    // A pushed page is not a destination, so it has nothing to create.
+    if (widget.leave == null && (ModalRoute.of(context)?.isCurrent ?? true)) {
+      widget.primaryAction?.onPressed?.call();
+    }
+  }
+
+  // One tree for both layouts, where only what surrounds the body comes and
+  // goes: the body keeps its state while the window crosses the threshold.
+  // Moving it with a GlobalKey instead breaks its semantics under a dialog.
+  @override
+  Widget build(BuildContext context) {
+    final wide = isWideWindow(context);
+    final macOS = defaultTargetPlatform == TargetPlatform.macOS;
+    return CallbackShortcuts(
+      bindings: {
+        if (wide)
+          SingleActivator(
+            LogicalKeyboardKey.keyN,
+            control: !macOS,
+            meta: macOS,
+            includeRepeats: false,
+          ): _createNew,
+      },
+      // A scope, so that leaving a text field keeps the focus inside the shell
+      // and the shortcut alive.
+      child: FocusScope(
+        autofocus: true,
+        child: FocusTraversalGroup(
+          // Wide: the sidebar, then the header, then the body.
+          policy: wide
+              ? OrderedTraversalPolicy()
+              : ReadingOrderTraversalPolicy(),
+          child: Scaffold(
+            drawer: wide
+                ? null
+                : _NavigationDrawer(
+                    destination: widget.destination,
+                    tools: _tools(context),
+                  ),
+            floatingActionButton: wide ? null : widget.floatingActionButton,
+            bottomNavigationBar: wide
+                ? null
+                : _BottomNavigation(destination: widget.destination),
+            body: SafeArea(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (wide) _region(1, _sidebar(context)),
+                  Expanded(
+                    key: const ValueKey('content'),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => Column(
+                        children: [
+                          if (wide)
+                            _region(2, _header(context, constraints.maxHeight)),
+                          Expanded(
+                            key: const ValueKey('body'),
+                            child: Center(
+                              child: ConstrainedBox(
+                                constraints: wide && widget.fillsBody
+                                    ? const BoxConstraints.expand()
+                                    : const BoxConstraints(maxWidth: 1120),
+                                child: widget.child,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-          bottomNavigationBar: isWide
-              ? null
-              : _BottomNavigation(destination: destination),
-        );
-      },
+        ),
+      ),
     );
   }
+
+  /// Keeps the focus inside [child] until all of it was visited.
+  Widget _region(double order, Widget child) => FocusTraversalOrder(
+    order: NumericFocusOrder(order),
+    child: FocusTraversalGroup(child: child),
+  );
+
+  Widget _sidebar(BuildContext context) => DesktopSidebar(
+    destinations: [
+      for (final item in [
+        AppDestination.today,
+        AppDestination.calendar,
+        AppDestination.progress,
+        AppDestination.people,
+      ])
+        _entry(context, item),
+    ],
+    tools: [
+      _entry(context, AppDestination.taskTypes),
+      _entry(context, AppDestination.finishedTasks),
+    ],
+    profile: _entry(context, AppDestination.profile),
+  );
+
+  // Scrolls only where enlarged text would otherwise leave no room for the
+  // body.
+  Widget _header(BuildContext context, double height) => ConstrainedBox(
+    constraints: BoxConstraints(maxHeight: max(0, height - 80)),
+    child: SingleChildScrollView(
+      primary: false,
+      child: DesktopHeader(
+        title: widget.title ?? widget.destination.localizedLabel(context),
+        phrase: widget.phrase,
+        actions: widget.headerActions,
+        primaryAction: widget.primaryAction,
+        leading: widget.leading,
+      ),
+    ),
+  );
 }
 
 class _BottomNavigation extends StatelessWidget {
@@ -152,28 +308,26 @@ class _BottomNavigation extends StatelessWidget {
 }
 
 class _NavigationDrawer extends StatelessWidget {
-  const _NavigationDrawer({
-    required this.destination,
-    required this.onTaskTypes,
-    required this.onFinishedTasks,
-  });
+  const _NavigationDrawer({required this.destination, required this.tools});
 
   final AppDestination destination;
-  final VoidCallback onTaskTypes, onFinishedTasks;
+  final List<SidebarEntry> tools;
 
   @override
   Widget build(BuildContext context) {
     return NavigationDrawer(
-      selectedIndex: destination.index,
+      selectedIndex: AppDestination.compact.contains(destination)
+          ? AppDestination.compact.indexOf(destination)
+          : null,
       onDestinationSelected: (index) {
         Scaffold.of(context).closeDrawer();
-        if (AppDestination.values[index] != destination) {
-          _navigateTo(context, index);
+        if (AppDestination.compact[index] != destination) {
+          context.go(AppDestination.compact[index].path);
         }
       },
       children: [
         const _DrawerIdentity(),
-        for (final item in AppDestination.values)
+        for (final item in AppDestination.compact)
           NavigationDrawerDestination(
             icon: Icon(item.icon),
             // The destination row does not constrain its label itself.
@@ -185,23 +339,19 @@ class _NavigationDrawer extends StatelessWidget {
             ),
           ),
         const Divider(indent: 28, endIndent: 28, height: 24),
-        for (final (label, icon, open) in [
-          (TrackingStrings.of(context).text('types'), Icons.tune, onTaskTypes),
-          (
-            TrackingStrings.of(context).text('finished'),
-            Icons.flag_outlined,
-            onFinishedTasks,
-          ),
-        ])
+        for (final tool in tools)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: ListTile(
               shape: const StadiumBorder(),
-              leading: Icon(icon),
-              title: Text(label, style: Theme.of(context).textTheme.labelLarge),
+              leading: Icon(tool.icon),
+              title: Text(
+                tool.label,
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
               onTap: () {
                 Scaffold.of(context).closeDrawer();
-                open();
+                tool.onTap();
               },
             ),
           ),
@@ -254,41 +404,4 @@ class _DrawerIdentity extends ConsumerWidget {
       },
     );
   }
-}
-
-class _SideNavigation extends StatelessWidget {
-  const _SideNavigation({required this.destination});
-
-  final AppDestination destination;
-
-  @override
-  Widget build(BuildContext context) {
-    return NavigationRail(
-      selectedIndex: destination.index,
-      labelType: NavigationRailLabelType.all,
-      scrollable: true,
-      onDestinationSelected: (index) => _navigateTo(context, index),
-      leading: Padding(
-        padding: const EdgeInsets.all(ActivitySpace.md),
-        child: CircleAvatar(
-          backgroundColor: ActivityPalette.of(context).primarySoft,
-          child: Icon(
-            Icons.spa_outlined,
-            color: ActivityPalette.of(context).primary,
-          ),
-        ),
-      ),
-      destinations: [
-        for (final destination in AppDestination.values)
-          NavigationRailDestination(
-            icon: Icon(destination.icon),
-            label: Text(destination.localizedLabel(context)),
-          ),
-      ],
-    );
-  }
-}
-
-void _navigateTo(BuildContext context, int index) {
-  context.go(AppDestination.values[index].path);
 }

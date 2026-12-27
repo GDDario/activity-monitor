@@ -65,6 +65,9 @@ defaults to its selected date, and Today creation defaults to the current local
 date. Today lists occurrences due today and derives its task counts/progress
 from those occurrences. Existing dashboard section labels may adapt to actual
 data; unrelated navigation and focus-session features remain unchanged.
+_(Wide windows ([FEATURE 11](../FEATURE%2011%20-%20desktop%20layout/spec.md)):
+New task in the header and Ctrl+N replace the floating button (REQ-DSK-002 to
+004); Month/Week moves to the header (REQ-DSK-012).)_
 
 Task creation is personal and local to one device. Existing
 participant associations remain visible and survive edits. FEATURE 5 People
@@ -255,6 +258,9 @@ notification delivery are outside this feature. Custom cadence is not offered.
     footer. Wide layouts MUST offer a bounded dialog with the same form and
     behavior. The keyboard, safe areas, and enlarged text MUST NOT obscure
     the focused field, error guidance, or actions.
+    _(Wide windows ([FEATURE
+    11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): the editor dialog
+    has two columns and ends with Cancel and one main action (REQ-DSK-019).)_
 26. **REQ-TSK-026 — Data safety:** Unavailable storage or failed migration MUST
     preserve existing records and display a safe unavailable state. The app
     MUST NOT silently recreate storage, replace user data with examples, or
@@ -268,12 +274,22 @@ These override earlier presentation statements about cards and the editor.
   date or time, cadence, steps and streak details, badges and companions, a Start
   focus action when pending, and the actions menu. Activating the content opens
   task details.
+  _(Wide windows ([FEATURE
+  11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): Today and Calendar use
+  compact rows, with the details and actions in a pane (REQ-DSK-010 and
+  012).)_
 - **REQ-TSK-028:** The editor MUST show title and notes, then cards for
   scheduling, type and progress, priority and tags, and subtasks, then the folded
   Companions card, above a fixed footer. No Custom cadence is shown.
+  _(Wide windows ([FEATURE
+  11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): the same fields are
+  arranged in two columns (REQ-DSK-019).)_
 - **REQ-TSK-029:** Task details MUST show a type and cadence label, serif title
   and schedule, a focus entry when pending, step progress, tracking content in
   cards, and a footer with Edit, completion and Record progress.
+  _(Wide windows ([FEATURE
+  11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): task details are a
+  page with its actions in the header (REQ-DSK-015).)_
 
 ## Business rules
 
@@ -839,8 +855,14 @@ section at the end of the task editor.
 6. **REQ-FOC-006 — Task context:** The screen MUST show the task title, the
    interval kind, remaining time, interval position, and the occurrence's
    subtasks, which MUST be checkable and saved. It MUST offer Record progress.
+   _(Wide windows ([FEATURE
+   11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): the timer sits beside
+   the task and its steps (REQ-DSK-023).)_
 7. **REQ-FOC-007 — In focus:** While a session exists, Today MUST show an In
    Focus card with its task and remaining time that reopens the session.
+   _(Wide windows ([FEATURE
+   11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): the sidebar shows the
+   session and Today does not repeat it (REQ-DSK-005).)_
 8. **REQ-FOC-008 — Lifecycle:** A session whose occurrence is completed or
    deleted MUST end. Failures MUST be reported without losing the saved session.
    _(Lifecycle superseded by [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md) REQ-GOL-011–015.)_

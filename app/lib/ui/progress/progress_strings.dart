@@ -34,6 +34,7 @@ class ProgressStrings {
     'Goals are unavailable right now.',
     'As metas não estão disponíveis agora.',
   );
+  String archivedOf(GoalCadence value) => '$archived, ${cadence(value)}';
   String get retry => tr('Try again', 'Tentar novamente');
   String get loading => tr('Loading goals', 'Carregando metas');
   String showArchived(int count) => tr(
@@ -377,6 +378,9 @@ class ProgressStrings {
           '$amount para alcançar o ritmo esperado',
         );
   String get history => tr('History', 'Histórico');
+  String get periodColumn => tr('Period', 'Período');
+  String get recordedColumn => tr('Recorded', 'Registrado');
+  String get resultColumn => tr('Result', 'Resultado');
   String get noHistory =>
       tr('No closed periods yet.', 'Nenhum período encerrado ainda.');
   String get showEarlier =>
@@ -426,6 +430,7 @@ class ProgressStrings {
   String get archiveGoal => tr('Archive', 'Arquivar');
   String get restoreGoal => tr('Restore', 'Restaurar');
   String get deleteGoal => tr('Delete', 'Excluir');
+  String get deleteGoalAction => tr('Delete goal', 'Excluir meta');
   String get cancel => tr('Cancel', 'Cancelar');
   String deleteTitle(String title) =>
       tr('Delete "$title"?', 'Excluir "$title"?');

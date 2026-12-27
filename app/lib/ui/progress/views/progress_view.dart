@@ -3,17 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:app/app/dependencies/goal_dependencies.dart';
 import 'package:app/domain/value_objects/goal_id.dart';
+import 'package:app/ui/core/layout/window_layout.dart';
 import 'package:app/ui/core/theme/activity_dimensions.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/core/widgets/application_shell.dart';
 import 'package:app/ui/core/widgets/screen_title_bar.dart';
 import 'package:app/ui/progress/progress_strings.dart';
 import 'package:app/ui/progress/view_models/progress_view_model.dart';
+import 'package:app/ui/progress/views/desktop_progress.dart';
 import 'package:app/ui/progress/widgets/goal_card.dart';
 import 'package:app/ui/progress/widgets/goal_totals_row.dart';
 
 /// The Goals list.
-class ProgressView extends ConsumerWidget {
+class ProgressView extends ConsumerStatefulWidget {
   const ProgressView({super.key, this.onCreateGoal, this.onOpenGoal});
 
   /// Opens the goal editor. Creating is unavailable while this is `null`.
@@ -23,11 +25,31 @@ class ProgressView extends ConsumerWidget {
   final ValueChanged<GoalId>? onOpenGoal;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => ApplicationShell(
-    destination: AppDestination.progress,
-    child: ref
-        .watch(progressViewModelProvider)
-        .when(
+  ConsumerState<ProgressView> createState() => _ProgressViewState();
+}
+
+class _ProgressViewState extends ConsumerState<ProgressView> {
+  // Held here so that resizing keeps it.
+  final _selection = GoalSelection();
+
+  @override
+  Widget build(BuildContext context) {
+    final asyncModel = ref.watch(progressViewModelProvider);
+    final model = asyncModel.value;
+    final strings = ProgressStrings.of(context);
+    return ListenableBuilder(
+      listenable: Listenable.merge([model]),
+      builder: (context, _) => ApplicationShell(
+        destination: AppDestination.progress,
+        phrase: strings.phrase,
+        primaryAction: PrimaryAction(
+          label: strings.newGoal,
+          onPressed: asyncModel.hasError || model?.groups == null
+              ? null
+              : widget.onCreateGoal,
+        ),
+        fillsBody: true,
+        child: asyncModel.when(
           loading: () => const _Page(children: [_Loading()]),
           error: (_, _) => _Page(
             children: [
@@ -40,41 +62,71 @@ class ProgressView extends ConsumerWidget {
               ),
             ],
           ),
-          data: (model) => ListenableBuilder(
-            listenable: model,
-            builder: (context, _) => _Page(children: _content(context, model)),
-          ),
+          data: (model) => isWideWindow(context)
+              ? DesktopProgress(
+                  model: model,
+                  selection: _selection,
+                  notices: _notices(context, model),
+                  onSelect: (id) => setState(() => _selection.id = id),
+                  onOpenGoal: widget.onOpenGoal,
+                )
+              : _Page(children: _content(context, model)),
         ),
-  );
+      ),
+    );
+  }
+
+  /// The unavailable, loading and empty states.
+  List<Widget> _notices(BuildContext context, ProgressViewModel model) {
+    final strings = ProgressStrings.of(context);
+    final groups = model.groups;
+    final label = Text(strings.newGoal);
+    return [
+      if (model.unavailable) _Unavailable(onRetry: model.load),
+      if (groups == null) ...[
+        if (!model.unavailable) const _Loading(),
+      ] else if (groups.isEmpty)
+        _Invitation(
+          title: model.archived.isEmpty
+              ? strings.firstGoalTitle
+              : strings.noCurrentTitle,
+          body: model.archived.isEmpty
+              ? strings.firstGoalBody
+              : strings.noCurrentBody,
+          // The wide header already has the filled button.
+          action: isWideWindow(context)
+              ? TextButton.icon(
+                  onPressed: widget.onCreateGoal,
+                  icon: const Icon(Icons.add),
+                  label: label,
+                )
+              : FilledButton.icon(
+                  onPressed: widget.onCreateGoal,
+                  icon: const Icon(Icons.add),
+                  label: label,
+                ),
+        ),
+    ];
+  }
 
   List<Widget> _content(BuildContext context, ProgressViewModel model) {
     final strings = ProgressStrings.of(context);
     final groups = model.groups;
     final archived = model.archived;
-    final create = FilledButton.icon(
-      onPressed: onCreateGoal,
-      icon: const Icon(Icons.add),
-      label: Text(strings.newGoal),
-    );
-    VoidCallback? open(GoalId id) =>
-        onOpenGoal == null ? null : () => onOpenGoal!(id);
+    final open = widget.onOpenGoal;
+    VoidCallback? tap(GoalId id) => open == null ? null : () => open(id);
     return [
-      if (model.unavailable) _Unavailable(onRetry: model.load),
-      if (groups == null) ...[
-        if (!model.unavailable) const _Loading(),
-      ] else ...[
-        if (groups.isEmpty)
-          _Invitation(
-            title: archived.isEmpty
-                ? strings.firstGoalTitle
-                : strings.noCurrentTitle,
-            body: archived.isEmpty
-                ? strings.firstGoalBody
-                : strings.noCurrentBody,
-            action: create,
-          )
-        else
-          Align(alignment: AlignmentDirectional.centerEnd, child: create),
+      ..._notices(context, model),
+      if (groups != null) ...[
+        if (groups.isNotEmpty)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: FilledButton.icon(
+              onPressed: widget.onCreateGoal,
+              icon: const Icon(Icons.add),
+              label: Text(strings.newGoal),
+            ),
+          ),
         for (final group in groups) ...[
           _Heading(strings.cadence(group.cadence)),
           for (final total in group.totals) GoalTotalsRow(total: total),
@@ -83,7 +135,7 @@ class ProgressView extends ConsumerWidget {
               key: ValueKey('goal-${goal.id.value}'),
               goal: goal,
               progress: progress,
-              onTap: open(goal.id),
+              onTap: tap(goal.id),
             ),
         ],
         if (archived.isNotEmpty) ...[
@@ -106,7 +158,7 @@ class ProgressView extends ConsumerWidget {
               GoalCard(
                 key: ValueKey('goal-${goal.id.value}'),
                 goal: goal,
-                onTap: open(goal.id),
+                onTap: tap(goal.id),
               ),
         ],
       ],
@@ -129,11 +181,13 @@ class _Page extends StatelessWidget {
       112,
     ),
     children: [
-      ScreenTitleBar(
-        title: AppDestination.progress.localizedLabel(context),
-        phrase: ProgressStrings.of(context).phrase,
-      ),
-      const SizedBox(height: ActivitySpace.lg),
+      if (!isWideWindow(context)) ...[
+        ScreenTitleBar(
+          title: AppDestination.progress.localizedLabel(context),
+          phrase: ProgressStrings.of(context).phrase,
+        ),
+        const SizedBox(height: ActivitySpace.lg),
+      ],
       for (final child in children)
         Padding(
           padding: const EdgeInsets.only(bottom: ActivitySpace.md),

@@ -261,6 +261,9 @@ updated to point here:
 40. **REQ-GOL-040 — Progress destination:** A Progress destination MUST be
     added. The compact bottom bar becomes Today · Calendar · Progress; the
     drawer and wide navigation list all destinations (G06).
+    _(Wide windows ([FEATURE
+    11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): the sidebar lists
+    the destinations (REQ-DSK-001).)_
 41. **REQ-GOL-041 — Goals list:** Progress MUST list active and paused goals
     with their current-period result, actual vs. target, and a progress bar,
     grouped by cadence. Archived goals MUST be reachable separately. An empty
@@ -269,6 +272,9 @@ updated to point here:
     (actual, target, remaining, percentage, required pace), period history
     with results and breaks, consistency, target revisions, linked tasks
     (each opening its task details), and, for fixed goals, expected progress.
+    _(Wide windows ([FEATURE
+    11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): the details are
+    shown in a pane beside the list when it fits (REQ-DSK-008 and 014).)_
 43. **REQ-GOL-043 — Task contributions:** Task details MUST list the goals the
     task feeds, with its contribution to each goal's current period, and MUST
     allow linking and unlinking goals (G03).
@@ -276,6 +282,9 @@ updated to point here:
     summarizing weekly goals ("3 of 7 met · 2 in progress") that opens
     Progress. It MUST be hidden when there are no active weekly goals. Goals
     behind pace MUST be presented neutrally (G37).
+    _(Wide windows ([FEATURE
+    11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): the weekly summary
+    is one of the facts above the agenda, not a card (REQ-DSK-010).)_
 45. **REQ-GOL-045 — Language and tone:** Results MUST use calm wording (in
     progress, met, needs attention); "failed" and alarming colors MUST NOT be
     used. No composite or overall "life score" MUST be shown anywhere.

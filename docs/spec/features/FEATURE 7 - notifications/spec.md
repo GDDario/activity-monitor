@@ -35,6 +35,9 @@ PR delivery into main; see [tasks.md](tasks.md) for evidence and platform limits
    permission/timing status, confirmed upcoming queue and Retry. Disabling MUST
    cancel pending reminders. Native delivery continues with the app backgrounded
    or normally terminated, subject to platform restrictions.
+   _(Wide windows ([FEATURE
+   11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): the panel opens next
+   to the bell and closes with Escape or a click outside (REQ-DSK-020).)_
 7. **REQ-NOT-007:** Reopening, returning to the app, successful mutations and
    language/time-zone changes MUST refresh the queue without duplicate deliveries.
    Queue failures MUST show recovery guidance and MUST NOT claim everything is queued.

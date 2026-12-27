@@ -46,23 +46,6 @@ void main() {
     expect(find.byType(ToastificationWrapper), findsOneWidget);
   });
 
-  testWidgets('uses a navigation rail in a wide window', (
-    WidgetTester tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(1200, 800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: profileReadyOverrides(),
-        child: const ActivityMonitorApp(),
-      ),
-    );
-
-    expect(find.byType(NavigationRail), findsOneWidget);
-    expect(find.byType(BottomAppBar), findsNothing);
-  });
-
   testWidgets('opens the People base screen from primary navigation', (
     WidgetTester tester,
   ) async {

@@ -1,19 +1,24 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:app/app/dependencies/people_dependencies.dart';
 import 'package:app/app/dependencies/task_dependencies.dart';
 import 'package:app/domain/models/person.dart';
+import 'package:app/ui/core/layout/window_layout.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/core/widgets/application_shell.dart';
 import 'package:app/ui/core/widgets/screen_title_bar.dart';
 import 'package:app/ui/people/people_localizations.dart';
 import 'package:app/ui/people/view_models/people_view_model.dart';
 import 'package:app/ui/people/widgets/people_overview.dart';
+import 'package:app/ui/people/widgets/person_initials.dart';
+import 'package:app/ui/people/views/desktop_people.dart';
 import 'package:app/ui/people/views/person_editor_sheet.dart';
 import 'package:app/ui/people/views/person_detail_sheet.dart';
 import 'package:app/ui/tasks/widgets/task_undo_banner.dart';
 
-Future<void> editPerson(
+/// Returns the identity of the person the editor saved.
+Future<String?> editPerson(
   BuildContext context,
   WidgetRef ref,
   Person? person,
@@ -21,7 +26,36 @@ Future<void> editPerson(
   PersonEditorViewModel? model;
   try {
     model = await ref.read(personEditorFactoryProvider)(person);
-    if (context.mounted) await PersonEditorSheet.show(context, model);
+    if (!context.mounted) return null;
+    await PersonEditorSheet.show(context, model);
+    return model.state.saved ? model.state.draft.id : null;
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(PeopleLocalizations.of(context).text('unavailable')),
+        ),
+      );
+    }
+    return null;
+  } finally {
+    model?.dispose();
+  }
+}
+
+/// Opens [person]'s details over the directory.
+Future<void> openPerson(
+  BuildContext context,
+  WidgetRef ref,
+  PeopleViewModel directory,
+  Person person,
+) async {
+  PersonDetailViewModel? detail;
+  try {
+    detail = await ref.read(personDetailFactoryProvider)(person.id);
+    if (context.mounted) {
+      await PersonDetailSheet.show(context, detail, directory, person);
+    }
   } catch (_) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -31,18 +65,57 @@ Future<void> editPerson(
       );
     }
   } finally {
-    model?.dispose();
+    detail?.dispose();
   }
 }
 
-class PeopleView extends ConsumerWidget {
+class PeopleView extends ConsumerStatefulWidget {
   const PeopleView({super.key});
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PeopleView> createState() => _PeopleViewState();
+}
+
+class _PeopleViewState extends ConsumerState<PeopleView> {
+  /// The person last created here, for the wide table to select.
+  final _created = ValueNotifier<String?>(null);
+
+  @override
+  void dispose() {
+    _created.dispose();
+    super.dispose();
+  }
+
+  Future<void> _create() async {
+    final id = await editPerson(context, ref, null);
+    if (mounted && id != null) _created.value = id;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = isWideWindow(context);
     final l = PeopleLocalizations.of(context),
         asyncModel = ref.watch(peopleViewModelProvider);
-    return ApplicationShell(
-      destination: AppDestination.people,
+    final model = asyncModel.value;
+    return ListenableBuilder(
+      listenable: Listenable.merge([model]),
+      builder: (context, child) => ApplicationShell(
+        destination: AppDestination.people,
+        title: l.text('people'),
+        phrase: l.text('directory'),
+        fillsBody: true,
+        primaryAction: PrimaryAction(
+          label: l.text('new'),
+          onPressed:
+              model == null ||
+                  asyncModel.isLoading ||
+                  asyncModel.hasError ||
+                  model.state.loading ||
+                  model.state.failure != null
+              ? null
+              : _create,
+        ),
+        child: child!,
+      ),
       child: Stack(
         children: [
           Positioned.fill(
@@ -60,17 +133,23 @@ class PeopleView extends ConsumerWidget {
                   ],
                 ),
               ),
-              data: (model) => _PeopleBody(model: model),
+              data: (model) => _PeopleBody(
+                model: model,
+                created: _created,
+                onCreate: _create,
+              ),
             ),
           ),
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 16,
-            child: TaskUndoBanner(
-              model: ref.watch(taskActionsViewModelProvider),
+          // Wide windows bound it over the table instead.
+          if (!wide)
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 16,
+              child: TaskUndoBanner(
+                model: ref.watch(taskActionsViewModelProvider),
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -78,8 +157,14 @@ class PeopleView extends ConsumerWidget {
 }
 
 class _PeopleBody extends ConsumerStatefulWidget {
-  const _PeopleBody({required this.model});
+  const _PeopleBody({
+    required this.model,
+    required this.created,
+    required this.onCreate,
+  });
   final PeopleViewModel model;
+  final ValueListenable<String?> created;
+  final VoidCallback onCreate;
   @override
   ConsumerState<_PeopleBody> createState() => _PeopleBodyState();
 }
@@ -88,38 +173,90 @@ class _PeopleBodyState extends ConsumerState<_PeopleBody> {
   late final TextEditingController search = TextEditingController(
     text: widget.model.state.query,
   );
+
+  /// The wide table's selection, and the people listed when it was last made.
+  String? _selected, _handled;
+  List<String> _listed = const [];
+
   @override
   void dispose() {
     search.dispose();
     super.dispose();
   }
 
+  void _clear() {
+    search.clear();
+    widget.model.setQuery('');
+    widget.model.setFilter('all');
+  }
+
+  /// Keeps the selection while it is listed, else takes the person after it.
+  Person? _resolve(List<Person> people) {
+    final byId = {for (final person in people) person.id: person};
+    final created = widget.created.value;
+    final saved = widget.model.state.snapshot?.people;
+    if (created != _handled && (saved?.any((p) => p.id == created) ?? false)) {
+      _handled = created;
+      if (byId.containsKey(created)) _selected = created;
+    }
+    if (!byId.containsKey(_selected)) {
+      final index = _selected == null ? -1 : _listed.indexOf(_selected!);
+      final after = index < 0 ? const <String>[] : _listed.sublist(index + 1);
+      final before = index < 0
+          ? const <String>[]
+          : _listed.sublist(0, index).reversed;
+      _selected =
+          [...after, ...before].where(byId.containsKey).firstOrNull ??
+          people.firstOrNull?.id;
+    }
+    _listed = [...byId.keys];
+    return byId[_selected];
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.model,
+    listenable: Listenable.merge([widget.model, widget.created]),
     builder: (context, _) {
       final model = widget.model,
           s = model.state,
           l = PeopleLocalizations.of(context),
           snapshot = s.snapshot,
           people = model.visible(labels: l.categories);
+      if (isWideWindow(context)) {
+        return DesktopPeople(
+          model: model,
+          people: people,
+          // A failed load keeps the selection for the retry.
+          selected: s.failure != null || snapshot == null
+              ? null
+              : _resolve(people),
+          search: search,
+          onSelect: (person) => setState(() => _selected = person.id),
+          onClear: _clear,
+        );
+      }
       return ListView(
         key: const PageStorageKey('people-directory'),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 176),
         children: [
-          ScreenTitleBar(title: l.text('people'), phrase: l.text('directory')),
-          const SizedBox(height: 16),
-          Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton.icon(
-              onPressed: s.loading || s.failure != null
-                  ? null
-                  : () => editPerson(context, ref, null),
-              icon: const Icon(Icons.add),
-              label: Text(l.text('new')),
+          if (!isWideWindow(context)) ...[
+            ScreenTitleBar(
+              title: l.text('people'),
+              phrase: l.text('directory'),
             ),
-          ),
-          const SizedBox(height: 16),
+            const SizedBox(height: 16),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                onPressed: s.loading || s.failure != null
+                    ? null
+                    : widget.onCreate,
+                icon: const Icon(Icons.add),
+                label: Text(l.text('new')),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
           TextField(
             key: const ValueKey('people-search'),
             controller: search,
@@ -169,14 +306,7 @@ class _PeopleBodyState extends ConsumerState<_PeopleBody> {
             if (people.isEmpty) ...[
               Text(l.text(snapshot.people.isEmpty ? 'empty' : 'noResults')),
               if (snapshot.people.isNotEmpty)
-                TextButton(
-                  onPressed: () {
-                    search.clear();
-                    model.setQuery('');
-                    model.setFilter('all');
-                  },
-                  child: Text(l.text('reset')),
-                ),
+                TextButton(onPressed: _clear, child: Text(l.text('reset'))),
             ],
             for (final person in people)
               Padding(
@@ -184,30 +314,7 @@ class _PeopleBodyState extends ConsumerState<_PeopleBody> {
                 child: _PersonCard(
                   person: person,
                   stats: snapshot.stats[person.id] ?? const PersonStats(),
-                  onTap: () async {
-                    PersonDetailViewModel? detail;
-                    try {
-                      detail = await ref.read(personDetailFactoryProvider)(
-                        person.id,
-                      );
-                      if (context.mounted) {
-                        await PersonDetailSheet.show(
-                          context,
-                          detail,
-                          model,
-                          person,
-                        );
-                      }
-                    } catch (_) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(l.text('unavailable'))),
-                        );
-                      }
-                    } finally {
-                      detail?.dispose();
-                    }
-                  },
+                  onTap: () => openPerson(context, ref, model, person),
                 ),
               ),
           ],
@@ -271,14 +378,7 @@ class _PersonCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = PeopleLocalizations.of(context), t = Theme.of(context).textTheme;
-    final initials = person.name
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((s) => s.isNotEmpty)
-        .take(2)
-        .map((s) => String.fromCharCode(s.runes.first))
-        .join()
-        .toUpperCase();
+    final initials = personInitials(person.name);
     return Card(
       color: ActivityPalette.of(context).surface,
       elevation: 0,
@@ -302,9 +402,7 @@ class _PersonCard extends StatelessWidget {
                     radius: 22,
                     backgroundColor: ActivityPalette.of(context).primarySoft,
                     foregroundColor: ActivityPalette.of(context).primary,
-                    child: ExcludeSemantics(
-                      child: Text(initials.isEmpty ? '?' : initials),
-                    ),
+                    child: ExcludeSemantics(child: Text(initials)),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

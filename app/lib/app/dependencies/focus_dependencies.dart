@@ -9,8 +9,6 @@ import 'package:app/app/dependencies/task_dependencies.dart';
 import 'package:app/app/dependencies/tracking_dependencies.dart';
 import 'package:app/data/repositories/focus_repository.dart';
 import 'package:app/data/services/focus_database.dart';
-import 'package:app/domain/models/task.dart';
-import 'package:app/domain/use_cases/save_task.dart';
 import 'package:app/ui/focus/view_models/focus_view_model.dart';
 
 final focusStoreProvider = FutureProvider<FocusStore>((ref) async {
@@ -32,23 +30,9 @@ final focusViewModelProvider = Provider<FocusViewModel>((ref) {
       await ref.read(trackingRepositoryProvider.future),
       taskId,
     ),
-    setSubtask: (aggregate, id, completed) async {
-      final draft = TaskDraft.fromAggregate(aggregate);
-      final result =
-          await SaveTask(
-            await ref.read(taskRepositoryProvider.future),
-            newId: ref.read(taskIdGeneratorProvider),
-            clock: clock,
-          ).execute(
-            draft.copyWith(
-              subtasks: [
-                for (final s in draft.subtasks)
-                  s.id == id ? s.copyWith(completed: completed) : s,
-              ],
-            ),
-          );
-      return result.failure;
-    },
+    setSubtask: (aggregate, id, completed) async => (await ref.read(
+      toggleSubtaskProvider,
+    )(aggregate, id, completed)).failure,
   );
   ref.listen(taskChangesProvider, (_, value) {
     value.whenData((_) => unawaited(model.load()));

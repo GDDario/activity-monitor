@@ -45,6 +45,7 @@ class _ActivityLogViewState extends State<ActivityLogView> {
         busy: model.busy,
         dirty: model.dirty,
         onClose: close,
+        maxWidth: 560,
         footer: FilledButton(
           onPressed: model.busy ? null : save,
           child: model.busy

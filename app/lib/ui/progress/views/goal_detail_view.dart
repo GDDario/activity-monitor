@@ -1,13 +1,15 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:app/ui/core/layout/window_layout.dart';
+import 'package:app/ui/core/widgets/confirmation_dialog.dart';
+import 'package:app/ui/core/widgets/lasting_context.dart';
+import 'package:app/ui/core/widgets/named_values.dart';
 import 'package:app/app/dependencies/goal_dependencies.dart';
 import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/use_cases/goal_progress.dart';
-import 'package:app/domain/use_cases/load_goal_progress.dart';
 import 'package:app/domain/value_objects/goal_id.dart';
 import 'package:app/domain/value_objects/task_id.dart';
 import 'package:app/ui/core/theme/activity_dimensions.dart';
@@ -15,6 +17,7 @@ import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/progress/progress_strings.dart';
 import 'package:app/ui/progress/view_models/goal_detail_view_model.dart';
 import 'package:app/ui/progress/views/goal_editor_sheet.dart';
+import 'package:app/ui/progress/widgets/goal_badges.dart';
 import 'package:app/ui/progress/widgets/goal_history_list.dart';
 import 'package:app/ui/tracking/views/open_tracking.dart';
 import 'package:app/ui/tracking/widgets/tracking_surface.dart';
@@ -89,16 +92,37 @@ class GoalDetailView extends StatelessWidget {
             : strings.cadence(standing.goal.cadence).toUpperCase(),
         busy: model.busy,
         onClose: () => Navigator.of(context).maybePop(),
-        child: _content(context, strings, standing),
+        child: GoalDetailContent(
+          model: model,
+          onEdit: onEdit,
+          onOpenTask: onOpenTask,
+        ),
       );
     },
   );
+}
 
-  Widget _content(
-    BuildContext context,
-    ProgressStrings strings,
-    GoalStanding? standing,
-  ) {
+/// What the details of a goal show, without a frame: the body of
+/// [GoalDetailView] and, with [pane], the pane beside the wide list. It follows
+/// the changes of [model] only when its parent does.
+class GoalDetailContent extends StatelessWidget {
+  const GoalDetailContent({
+    super.key,
+    required this.model,
+    this.onEdit,
+    this.onOpenTask,
+    this.pane = false,
+  });
+
+  final GoalDetailViewModel model;
+  final VoidCallback? onEdit;
+  final ValueChanged<TaskId>? onOpenTask;
+  final bool pane;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = ProgressStrings.of(context);
+    final standing = model.standing;
     if (model.gone) return _Notice(strings.goalGone);
     if (standing == null) {
       if (model.unavailable) {
@@ -114,89 +138,187 @@ class GoalDetailView extends StatelessWidget {
     }
     final goal = standing.goal;
     final progress = standing.progress;
+    final notices = [
+      if (model.unavailable)
+        _Notice(
+          strings.unavailable,
+          action: strings.retry,
+          onAction: model.load,
+        ),
+      if (model.failure case final code?) _Notice(strings.actionFailure(code)),
+      if (goal.state == GoalState.archived) _Notice(strings.archivedReadOnly),
+      if (goal.state != GoalState.active)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: GoalPill(
+            goal.state == GoalState.paused ? strings.paused : strings.archived,
+          ),
+        ),
+    ];
+    final targets = [
+      for (final target in goal.targets)
+        strings.revision(
+          target.effectiveFrom,
+          strings.amount(
+            goal.measure.kind,
+            goal.measure.unit,
+            target.target,
+            null,
+          ),
+        ),
+    ];
+    final breaks = [
+      for (final b in goal.breaks)
+        '${b.kind == GoalBreakKind.pause ? strings.pausedBreak : strings.manualBreak}: '
+            '${strings.breakRange(b.from, b.until)}',
+    ];
+    final tasks = [
+      if (goal.tasks.isEmpty)
+        Text(strings.noTasks)
+      else
+        for (final link in goal.tasks)
+          _TaskRow(
+            title: model.titleOf(link.taskId) ?? strings.unknownTask,
+            notices: [
+              for (final n in progress.notices)
+                if (n.taskId == link.taskId) n.kind,
+            ],
+            onTap: onOpenTask == null ? null : () => onOpenTask!(link.taskId),
+            pane: pane,
+          ),
+    ];
+    final consistency = switch (progress.consistency) {
+      null => null,
+      final c => strings.consistencyOf(c.met, c.eligible, goal.cadence),
+    };
+    final history = goal.cadence == GoalCadence.fixed
+        ? null
+        : GoalHistoryList(goal: goal, periods: progress.history, asTable: pane);
+    final actions = _Actions(
+      model: model,
+      goal: goal,
+      onEdit: onEdit,
+      pane: pane,
+    );
+    if (pane) {
+      final theme = Theme.of(context).textTheme;
+      final palette = ActivityPalette.of(context);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: ActivitySpace.lg,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 6,
+            children: [
+              Text(
+                strings.cadence(goal.cadence),
+                style: theme.labelLarge?.copyWith(color: palette.subtleText),
+              ),
+              Semantics(
+                header: true,
+                child: Text(
+                  goal.title.value,
+                  style: theme.headlineMedium?.copyWith(color: palette.primary),
+                ),
+              ),
+              if (goal.description case final text? when text.isNotEmpty)
+                Text(
+                  text,
+                  style: theme.bodyMedium?.copyWith(color: palette.mutedInk),
+                ),
+            ],
+          ),
+          ...notices,
+          actions,
+          _Current(goal: goal, progress: progress, pane: true),
+          if (history != null || consistency != null)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 6,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: ActivitySpace.md,
+                  children: [
+                    _Heading(strings.history, small: true),
+                    if (consistency != null)
+                      Text(
+                        consistency,
+                        semanticsLabel: '${strings.consistency}: $consistency',
+                        style: theme.bodySmall?.copyWith(
+                          color: palette.subtleText,
+                        ),
+                      ),
+                  ],
+                ),
+                ?history,
+              ],
+            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [_Heading(strings.linkedTasks, small: true), ...tasks],
+          ),
+          NamedValues(
+            nameWidth: 124,
+            values: [
+              (strings.targetHistory, targets.join('\n')),
+              (
+                strings.breaks,
+                breaks.isEmpty ? strings.noBreaks : breaks.join('\n'),
+              ),
+            ],
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: model.busy
+                  ? null
+                  : () => _confirmDelete(context, model, goal),
+              style: TextButton.styleFrom(foregroundColor: palette.highInk),
+              child: Text(strings.deleteGoalAction),
+            ),
+          ),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: ActivitySpace.md,
       children: [
-        if (model.unavailable)
-          _Notice(
-            strings.unavailable,
-            action: strings.retry,
-            onAction: model.load,
-          ),
-        if (model.failure case final code?)
-          _Notice(strings.actionFailure(code)),
-        if (goal.state == GoalState.archived) _Notice(strings.archivedReadOnly),
-        if (goal.state != GoalState.active)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: _Pill(
-              goal.state == GoalState.paused
-                  ? strings.paused
-                  : strings.archived,
-            ),
-          ),
+        ...notices,
         if (goal.description case final text? when text.isNotEmpty) Text(text),
         _Heading(strings.currentPeriod),
         _Current(goal: goal, progress: progress),
-        if (progress.consistency case final consistency?) ...[
+        if (consistency != null) ...[
           _Heading(strings.consistency),
-          Text(
-            strings.consistencyOf(
-              consistency.met,
-              consistency.eligible,
-              goal.cadence,
-            ),
-          ),
+          Text(consistency),
         ],
-        if (goal.cadence != GoalCadence.fixed) ...[
-          _Heading(strings.history),
-          GoalHistoryList(goal: goal, periods: progress.history),
-        ],
+        if (history != null) ...[_Heading(strings.history), history],
         _Heading(strings.targetHistory),
-        for (final target in goal.targets)
-          Text(
-            strings.revision(
-              target.effectiveFrom,
-              strings.amount(
-                goal.measure.kind,
-                goal.measure.unit,
-                target.target,
-                null,
-              ),
-            ),
-          ),
+        for (final target in targets) Text(target),
         _Heading(strings.breaks),
-        if (goal.breaks.isEmpty)
+        if (breaks.isEmpty)
           Text(strings.noBreaks)
         else
-          for (final b in goal.breaks)
-            Text(
-              '${b.kind == GoalBreakKind.pause ? strings.pausedBreak : strings.manualBreak}: '
-              '${strings.breakRange(b.from, b.until)}',
-            ),
+          for (final b in breaks) Text(b),
         _Heading(strings.linkedTasks),
-        if (goal.tasks.isEmpty)
-          Text(strings.noTasks)
-        else
-          for (final link in goal.tasks)
-            _TaskRow(
-              title: model.titleOf(link.taskId) ?? strings.unknownTask,
-              notices: [
-                for (final n in progress.notices)
-                  if (n.taskId == link.taskId) n.kind,
-              ],
-              onTap: onOpenTask == null ? null : () => onOpenTask!(link.taskId),
-            ),
+        ...tasks,
         _Heading(strings.actions),
-        _Actions(model: model, goal: goal, onEdit: onEdit),
+        actions,
       ],
     );
   }
 }
 
 class _Current extends StatelessWidget {
-  const _Current({required this.goal, required this.progress});
+  const _Current({
+    required this.goal,
+    required this.progress,
+    this.pane = false,
+  });
+  final bool pane;
   final Goal goal;
   final GoalProgress progress;
 
@@ -213,62 +335,75 @@ class _Current extends StatelessWidget {
     final percent = current.percent;
     final result = current.result;
     final variance = progress.variance;
+    final dates = Text(
+      strings.period(current.start, current.end),
+      style: pane
+          ? theme.textTheme.bodyMedium?.copyWith(color: palette.subtleText)
+          : theme.textTheme.bodySmall,
+    );
+    final standing = <Widget>[
+      if (current.remaining case final remaining?)
+        Text(strings.remaining(amount(remaining))),
+      if (progress.pacePerDay case final pace?)
+        Text(strings.pacePerDay(amount(pace))),
+      if (progress.pacePerWeek case final pace?)
+        Text(strings.pacePerWeek(amount(pace))),
+      if (progress.expected case final expected?) ...[
+        Text(strings.expectedProgress(amount(expected))),
+        if (variance != null)
+          Text(strings.variance(variance, amount(variance.abs()))),
+      ],
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: ActivitySpace.sm,
+      spacing: pane ? 10 : ActivitySpace.sm,
       children: [
-        Text(
-          strings.period(current.start, current.end),
-          style: theme.textTheme.bodySmall,
-        ),
+        if (!pane) dates,
         Wrap(
-          spacing: ActivitySpace.md,
+          spacing: pane ? 12 : ActivitySpace.md,
           runSpacing: ActivitySpace.sm,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Text(full, style: theme.textTheme.headlineSmall),
+            Text(
+              full,
+              style: pane
+                  ? theme.textTheme.headlineLarge
+                  : theme.textTheme.headlineSmall,
+            ),
             if (percent != null)
               Text(strings.percent(percent), style: theme.textTheme.labelLarge),
-            _Pill(
+            GoalPill(
               result == null ? strings.noTargetSet : strings.result(result),
+              color: pane ? goalResultColor(palette, result) : null,
             ),
           ],
         ),
         if (percent != null)
-          Semantics(
-            container: true,
-            image: true,
-            label: '$full, ${strings.percent(percent)}',
-            child: ExcludeSemantics(
-              child: LinearProgressIndicator(
-                value: math.min(percent / 100, 1),
-                minHeight: 8,
-                borderRadius: BorderRadius.circular(99),
-                color: palette.primary,
-                backgroundColor: palette.surfaceStrong,
-              ),
-            ),
-          )
+          GoalBar(percent: percent, label: '$full, ${strings.percent(percent)}')
         else if (current.target == null)
           Text(strings.noTarget, style: theme.textTheme.bodySmall),
-        if (current.remaining case final remaining?)
-          Text(strings.remaining(amount(remaining))),
-        if (progress.pacePerDay case final pace?)
-          Text(strings.pacePerDay(amount(pace))),
-        if (progress.pacePerWeek case final pace?)
-          Text(strings.pacePerWeek(amount(pace))),
-        if (progress.expected case final expected?) ...[
-          Text(strings.expectedProgress(amount(expected))),
-          if (variance != null)
-            Text(strings.variance(variance, amount(variance.abs()))),
-        ],
+        if (pane) dates,
+        if (pane)
+          for (final line in standing)
+            DefaultTextStyle.merge(
+              style: const TextStyle(fontWeight: FontWeight.w600),
+              child: line,
+            )
+        else
+          ...standing,
       ],
     );
   }
 }
 
 class _TaskRow extends StatelessWidget {
-  const _TaskRow({required this.title, required this.notices, this.onTap});
+  const _TaskRow({
+    required this.title,
+    required this.notices,
+    this.onTap,
+    this.pane = false,
+  });
+  final bool pane;
   final String title;
   final List<GoalNoticeKind> notices;
   final VoidCallback? onTap;
@@ -285,9 +420,19 @@ class _TaskRow extends StatelessWidget {
       onTap: onTap,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
+        borderRadius: pane ? null : BorderRadius.circular(12),
+        child: Container(
+          constraints: BoxConstraints(minHeight: pane ? 44 : 48),
+          alignment: AlignmentDirectional.centerStart,
+          decoration: pane
+              ? BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: ActivityPalette.of(context).border,
+                    ),
+                  ),
+                )
+              : null,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: ActivitySpace.xs),
             child: Row(
@@ -296,7 +441,12 @@ class _TaskRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: theme.textTheme.titleMedium),
+                      Text(
+                        title,
+                        style: pane
+                            ? theme.textTheme.bodyMedium
+                            : theme.textTheme.titleMedium,
+                      ),
                       for (final kind in notices)
                         Text(
                           strings.notice(kind),
@@ -315,33 +465,66 @@ class _TaskRow extends StatelessWidget {
   }
 }
 
+Future<void> _confirmDelete(
+  BuildContext context,
+  GoalDetailViewModel model,
+  Goal goal,
+) async {
+  final strings = ProgressStrings.of(context);
+  final lasting = lastingContext(context);
+  final confirmed = await confirm(
+    context,
+    title: strings.deleteTitle(goal.title.value),
+    body: strings.deleteBody,
+    cancel: strings.cancel,
+    action: isWideWindow(context)
+        ? strings.deleteGoalAction
+        : strings.deleteGoal,
+  );
+  if (!confirmed) return;
+  if (context.mounted) return model.delete();
+  // Narrowing the window took the pane, and its model, away.
+  if (lasting.mounted) await _deleteGoal(lasting, goal.id);
+}
+
+/// Deletes the goal [id] without its details, saying so if that fails.
+Future<void> _deleteGoal(BuildContext context, GoalId id) async {
+  String? failure;
+  try {
+    final model = (await ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(goalDetailFactoryProvider.future))(id);
+    try {
+      await model.load();
+      await model.delete();
+      failure =
+          model.failure ?? (model.unavailable ? 'storageUnavailable' : null);
+    } finally {
+      model.dispose();
+    }
+  } catch (_) {
+    failure = 'storageUnavailable';
+  }
+  if (failure == null || !context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(ProgressStrings.of(context).actionFailure(failure))),
+  );
+}
+
 class _Actions extends StatelessWidget {
-  const _Actions({required this.model, required this.goal, this.onEdit});
+  const _Actions({
+    required this.model,
+    required this.goal,
+    this.onEdit,
+    this.pane = false,
+  });
+
+  /// The pane names its actions without icons and keeps deletion apart.
+  final bool pane;
   final GoalDetailViewModel model;
   final Goal goal;
   final VoidCallback? onEdit;
-
-  Future<void> _delete(BuildContext context) async {
-    final strings = ProgressStrings.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(strings.deleteTitle(goal.title.value)),
-        content: Text(strings.deleteBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(strings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(strings.deleteGoal),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) await model.delete();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -355,66 +538,58 @@ class _Actions extends StatelessWidget {
         if (!archived && onEdit != null)
           OutlinedButton.icon(
             onPressed: idle ? onEdit : null,
-            icon: const Icon(Icons.edit_outlined),
+            icon: pane ? null : const Icon(Icons.edit_outlined),
             label: Text(strings.editGoal),
           ),
         if (goal.state == GoalState.active)
           OutlinedButton.icon(
             onPressed: idle ? model.pause : null,
-            icon: const Icon(Icons.pause),
+            icon: pane ? null : const Icon(Icons.pause),
             label: Text(strings.pauseGoal),
           ),
         if (goal.state == GoalState.paused)
           FilledButton.icon(
             onPressed: idle ? model.resume : null,
-            icon: const Icon(Icons.play_arrow),
+            icon: pane ? null : const Icon(Icons.play_arrow),
             label: Text(strings.resumeGoal),
           ),
         if (!archived)
           OutlinedButton.icon(
             onPressed: idle ? model.archive : null,
-            icon: const Icon(Icons.archive_outlined),
+            icon: pane ? null : const Icon(Icons.archive_outlined),
             label: Text(strings.archiveGoal),
           ),
         if (archived)
           FilledButton.icon(
             onPressed: idle ? model.restore : null,
-            icon: const Icon(Icons.unarchive_outlined),
+            icon: pane ? null : const Icon(Icons.unarchive_outlined),
             label: Text(strings.restoreGoal),
           ),
-        TextButton.icon(
-          onPressed: idle ? () => _delete(context) : null,
-          icon: const Icon(Icons.delete_outline),
-          label: Text(strings.deleteGoal),
-        ),
+        if (!pane)
+          TextButton.icon(
+            onPressed: idle ? () => _confirmDelete(context, model, goal) : null,
+            icon: const Icon(Icons.delete_outline),
+            label: Text(strings.deleteGoal),
+          ),
       ],
     );
   }
 }
 
 class _Heading extends StatelessWidget {
-  const _Heading(this.text);
+  const _Heading(this.text, {this.small = false});
   final String text;
+  final bool small;
 
   @override
   Widget build(BuildContext context) => Semantics(
     header: true,
-    child: Text(text, style: Theme.of(context).textTheme.headlineSmall),
-  );
-}
-
-class _Pill extends StatelessWidget {
-  const _Pill(this.label);
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    decoration: BoxDecoration(
-      color: ActivityPalette.of(context).neutralBadge,
-      borderRadius: BorderRadius.circular(99),
+    child: Text(
+      text,
+      style: small
+          ? Theme.of(context).textTheme.labelLarge
+          : Theme.of(context).textTheme.headlineSmall,
     ),
-    child: Text(label, style: Theme.of(context).textTheme.labelMedium),
   );
 }
 

@@ -237,6 +237,9 @@ in this specification, rather than only basic fields in the task editor.)
 
 Interface revision (2026-12-03): Task types and Finished tasks open from the
 navigation drawer; task detail layout follows Tasks REQ-TSK-029.
+_(Wide windows ([FEATURE 11](../FEATURE%2011%20-%20desktop%20layout/spec.md)):
+both are destinations in the sidebar, with a details pane (REQ-DSK-001, 016
+and 017), and task details are a page (REQ-DSK-015).)_
 
 ## Business rules
 

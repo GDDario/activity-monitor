@@ -11,6 +11,7 @@ import 'package:app/data/services/calendar_database.dart';
 import 'package:app/app/dependencies/database_dependencies.dart';
 import 'package:app/app/dependencies/task_dependencies.dart';
 import 'package:app/app/dependencies/profile_dependencies.dart';
+import 'package:app/app/dependencies/tracking_dependencies.dart';
 import 'package:app/app/profile_route_policy.dart';
 import 'package:app/app/dependencies/people_repository_dependencies.dart';
 import 'package:app/domain/value_objects/local_date.dart';
@@ -26,6 +27,8 @@ import 'package:app/ui/profile/views/profile_view.dart';
 import 'package:app/ui/progress/views/goal_detail_view.dart';
 import 'package:app/ui/progress/views/goal_editor_sheet.dart';
 import 'package:app/ui/progress/views/progress_view.dart';
+import 'package:app/ui/tracking/views/finished_tasks_view.dart';
+import 'package:app/ui/tracking/views/task_types_view.dart';
 
 export 'database_dependencies.dart';
 
@@ -55,6 +58,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/profile',
         builder: (context, state) => const ProfileView(),
+      ),
+      GoRoute(
+        path: '/task-types',
+        builder: (context, state) => const TaskTypesView(),
+        onExit: (context, state) =>
+            ref.read(taskTypesLeaveProvider).mayLeave?.call() ?? true,
+      ),
+      GoRoute(
+        path: '/finished-tasks',
+        builder: (context, state) => const FinishedTasksView(),
       ),
     ],
     errorBuilder: (context, state) => const _UnknownLocationView(),

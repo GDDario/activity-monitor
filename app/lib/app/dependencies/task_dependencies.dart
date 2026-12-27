@@ -18,12 +18,15 @@ import 'package:app/domain/use_cases/complete_task_occurrence.dart';
 import 'package:app/domain/use_cases/delete_task_occurrence.dart';
 import 'package:app/domain/use_cases/ensure_task_occurrences.dart';
 import 'package:app/domain/use_cases/postpone_task_occurrence.dart';
+import 'package:app/domain/use_cases/quick_add_task.dart';
 import 'package:app/domain/use_cases/reopen_task_occurrence.dart';
 import 'package:app/domain/use_cases/save_task.dart';
+import 'package:app/domain/use_cases/toggle_subtask.dart';
 import 'package:app/domain/use_cases/undo_task_occurrence_action.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/local_date_range.dart';
 import 'package:app/domain/value_objects/occurrence_id.dart';
+import 'package:app/domain/value_objects/subtask_id.dart';
 import 'package:app/domain/value_objects/task_id.dart';
 import 'package:app/ui/dashboard/view_models/today_view_model.dart';
 import 'package:app/ui/tasks/view_models/task_actions_view_model.dart';
@@ -172,11 +175,52 @@ final taskEditorFactoryProvider =
       },
     );
 
+Future<SaveTask> _saveTask(Ref ref) async => SaveTask(
+  await ref.read(taskRepositoryProvider.future),
+  newId: ref.read(taskIdGeneratorProvider),
+  clock: ref.read(taskClockProvider),
+);
+
+final quickAddTaskProvider =
+    Provider<Future<TaskResult<OccurrenceId>> Function(String, LocalDate)>(
+      (ref) =>
+          (title, date) async => QuickAddTask(
+            await _saveTask(ref),
+            newId: ref.read(taskIdGeneratorProvider),
+          ).execute(title, date),
+    );
+
+/// The current state of an occurrence, or `null` when it cannot be read.
+final reloadOccurrenceProvider =
+    Provider<Future<TaskAggregate?> Function(TaskAggregate)>(
+      (ref) =>
+          (aggregate) async => (await (await ref.read(
+            taskRepositoryProvider.future,
+          )).loadTask(aggregate.task.id, aggregate.occurrence.id)).value,
+    );
+
+/// Shared by Today's details and the focus screen.
+final toggleSubtaskProvider =
+    Provider<
+      Future<TaskResult<TaskSaveResult>> Function(
+        TaskAggregate,
+        SubtaskId,
+        bool,
+      )
+    >(
+      (ref) =>
+          (aggregate, id, completed) async =>
+              ToggleSubtask(await _saveTask(ref))
+                  .execute(aggregate, id, completed),
+    );
+
 final todayViewModelProvider = Provider<TodayViewModel>((ref) {
   final model = TodayViewModel(
     clock: ref.read(taskClockProvider),
     load: ref.read(ensureTaskRangeProvider),
     loadStreaks: ref.read(taskStreakLoaderProvider),
+    add: ref.read(quickAddTaskProvider),
+    checkSubtask: ref.read(toggleSubtaskProvider),
   );
   ref.listen(taskChangesProvider, (_, value) {
     value.whenData((_) => unawaited(model.load()));

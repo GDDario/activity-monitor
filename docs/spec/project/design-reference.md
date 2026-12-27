@@ -120,3 +120,16 @@ The Progress destination and goal screens apply the system above. Screenshots in
 - **Today "This week" card:** a tappable card on Today, shown only while a weekly goal is active, giving a one-line summary of goals met and in progress and opening Progress.
 - **Calm wording:** a missed period is "Needs attention", an exceeded goal is "Exceeded", empty states invite ("Set your first goal", "Create a goal whenever you are ready for the next one"), and failures are plain ("Goals are unavailable right now.") with Try again. No streak pressure or urgency.
 - **Layouts:** lists and details use the full width on compact screens and remain readable at wide sizes. They are checked at 320px with doubled text, in light and dark themes, in English and Portuguese.
+
+## 9. Wide Layout (as built)
+
+Windows at least 840 logical pixels wide are arranged for a pointer and a keyboard; narrower ones keep the phone layout. The behavior is specified in `docs/spec/features/FEATURE 11 - desktop layout/`.
+
+- **Sidebar:** 232px, always shown: the mark and name, Today, Calendar, Progress and People, a divider, Task types and Finished tasks, the focus session while there is one, and Profile with the saved name and picture at the bottom. The active entry has a filled pill and heavier weight, not color alone.
+- **Header:** one row that stays while the content scrolls: serif title (at most two lines), short phrase, secondary actions, notifications, and the main create action as a filled pill that names its shortcut where it has one. It wraps when it does not fit.
+- **List with pane:** the list on the left and the selected item in a pane on the canvas color with a left border, 300 to 420px depending on the screen. The pane scrolls on its own and gives way when both do not fit at a readable width. The selected row has a tinted background and a bar at its leading edge.
+- **Rows:** compact rows separated by hairlines rather than cards. A row is at least 40px high (task rows 52px, table rows 56px); icon buttons keep 48px targets.
+- **Dialogs:** centered and bounded (editors 860px in two columns, the right one muted; smaller forms 520 to 560px), with actions that stay visible: Cancel and one main action. Short number fields share a row, and a few choices are a segmented control.
+- **Messages:** a floating bar at most 520px wide, centered in the content area above the place of the Undo bar, never over the sidebar.
+- **Text:** typed and body text use the 15px body size; the serif is kept for titles and key figures.
+- **Motion:** only the sidebar mark and the first-run plant move, in short bursts with stillness between them. The mark's leaves stir for about 5 seconds and rest for about 9; the plant sways for about 4, rests 3, bends in a gust and springs back for about 4, and rests 3. Motion carries no information, is not announced, requests no frames at rest, and stops with reduced motion.

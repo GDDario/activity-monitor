@@ -18,7 +18,7 @@ import 'helpers/fake_goal_sources.dart';
 import 'helpers/fake_profile_repository.dart';
 import 'helpers/profile_ready.dart';
 
-/// Drawer and rail order, as (English, Portuguese, path).
+/// Drawer order, as (English, Portuguese, path).
 const _destinations = [
   ('Today', 'Hoje', '/'),
   ('People', 'Pessoas', '/people'),
@@ -42,131 +42,109 @@ List<String?> _textsIn(WidgetTester tester, Finder container) => tester
     .toList();
 
 void main() {
-  for (final width in [320.0, 1200.0]) {
-    for (final pt in [false, true]) {
-      testWidgets('drawer navigation at $width Portuguese=$pt', (tester) async {
-        tester.view.physicalSize = Size(width, 1000);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-        final router = GoRouter(
-          routes: [
-            for (final destination in AppDestination.values)
-              GoRoute(
-                path: destination.path,
-                builder: (context, state) => ApplicationShell(
-                  destination: destination,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: ScreenTitleBar(
-                      title: destination.localizedLabel(context),
-                      phrase: 'Your day',
-                    ),
+  for (final pt in [false, true]) {
+    testWidgets('drawer navigation Portuguese=$pt', (tester) async {
+      tester.view.physicalSize = const Size(320, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final router = GoRouter(
+        routes: [
+          for (final destination in AppDestination.values)
+            GoRoute(
+              path: destination.path,
+              builder: (context, state) => ApplicationShell(
+                destination: destination,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: ScreenTitleBar(
+                    title: destination.localizedLabel(context),
+                    phrase: 'Your day',
                   ),
                 ),
               ),
-          ],
-        );
-        addTearDown(router.dispose);
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: profileReadyOverrides(),
-            child: MaterialApp.router(
-              routerConfig: router,
-              theme: ActivityTheme.light(),
-              locale: Locale(pt ? 'pt' : 'en'),
-              supportedLocales: const [Locale('en'), Locale('pt')],
-              localizationsDelegates: GlobalMaterialLocalizations.delegates,
-              builder: (context, child) => MediaQuery(
-                data: MediaQuery.of(context)
-                    .copyWith(textScaler: TextScaler.linear(2)),
-                child: child!,
-              ),
             ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: profileReadyOverrides(),
+          child: MaterialApp.router(
+            routerConfig: router,
+            theme: ActivityTheme.light(),
+            locale: Locale(pt ? 'pt' : 'en'),
+            supportedLocales: const [Locale('en'), Locale('pt')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(2)),
+              child: child!,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final menu = find.byTooltip(pt ? 'Abrir menu' : 'Open menu');
+      final drawer = find.byType(NavigationDrawer);
+      for (final (index, (en, br, path)) in _destinations.indexed) {
+        await tester.tap(menu);
+        await tester.pumpAndSettle();
+        expect(drawer, findsOneWidget);
+        expect(
+          find.descendant(
+            of: drawer,
+            matching: find.byType(NavigationDrawerDestination),
+          ),
+          findsNWidgets(_destinations.length),
+        );
+        final label = pt ? br : en;
+        await tester.scrollUntilVisible(
+          find.descendant(of: drawer, matching: find.text(label)),
+          100,
+          scrollable: find
+              .descendant(of: drawer, matching: find.byType(Scrollable))
+              .first,
+        );
+        await tester.tap(
+          find.descendant(of: drawer, matching: find.text(label)),
+        );
+        await tester.pumpAndSettle();
+        expect(router.routeInformationProvider.value.uri.path, path);
+        expect(find.byType(NavigationDrawer), findsNothing);
+        final bottom = find.byType(BottomAppBar);
+        expect(bottom, findsOneWidget);
+        expect(_textsIn(tester, bottom), _labels(pt, _bottomPaths));
+        final selected = tester
+            .widgetList<Semantics>(
+              find.descendant(of: bottom, matching: find.byType(Semantics)),
+            )
+            .where((s) => s.properties.selected == true);
+        expect(selected.length, _bottomPaths.contains(path) ? 1 : 0);
+        await tester.tap(menu);
+        await tester.pumpAndSettle();
+        expect(tester.widget<NavigationDrawer>(drawer).selectedIndex, index);
+        await tester.tapAt(const Offset(312, 500));
+        await tester.pumpAndSettle();
+        expect(router.routeInformationProvider.value.uri.path, path);
+        expect(find.byType(NavigationDrawer), findsNothing);
+        expect(tester.takeException(), isNull);
+      }
+      for (final (label, path) in [
+        (pt ? 'Calendário' : 'Calendar', '/calendar'),
+        (pt ? 'Progresso' : 'Progress', '/progress'),
+        (pt ? 'Hoje' : 'Today', '/'),
+      ]) {
+        await tester.tap(
+          find.descendant(
+            of: find.byType(BottomAppBar),
+            matching: find.text(label),
           ),
         );
         await tester.pumpAndSettle();
-        final menu = find.byTooltip(pt ? 'Abrir menu' : 'Open menu');
-        final drawer = find.byType(NavigationDrawer);
-        for (final (index, (en, br, path)) in _destinations.indexed) {
-          await tester.tap(menu);
-          await tester.pumpAndSettle();
-          expect(drawer, findsOneWidget);
-          expect(
-            find.descendant(
-              of: drawer,
-              matching: find.byType(NavigationDrawerDestination),
-            ),
-            findsNWidgets(_destinations.length),
-          );
-          final label = pt ? br : en;
-          await tester.scrollUntilVisible(
-            find.descendant(of: drawer, matching: find.text(label)),
-            100,
-            scrollable: find
-                .descendant(of: drawer, matching: find.byType(Scrollable))
-                .first,
-          );
-          await tester.tap(
-            find.descendant(of: drawer, matching: find.text(label)),
-          );
-          await tester.pumpAndSettle();
-          expect(router.routeInformationProvider.value.uri.path, path);
-          expect(find.byType(NavigationDrawer), findsNothing);
-          if (width < 840) {
-            final bottom = find.byType(BottomAppBar);
-            expect(bottom, findsOneWidget);
-            expect(_textsIn(tester, bottom), _labels(pt, _bottomPaths));
-            final selected = tester
-                .widgetList<Semantics>(
-                  find.descendant(of: bottom, matching: find.byType(Semantics)),
-                )
-                .where((s) => s.properties.selected == true);
-            expect(selected.length, _bottomPaths.contains(path) ? 1 : 0);
-          }
-          await tester.tap(menu);
-          await tester.pumpAndSettle();
-          expect(tester.widget<NavigationDrawer>(drawer).selectedIndex, index);
-          await tester.tapAt(Offset(width - 8, 500));
-          await tester.pumpAndSettle();
-          expect(router.routeInformationProvider.value.uri.path, path);
-          expect(find.byType(NavigationDrawer), findsNothing);
-          expect(tester.takeException(), isNull);
-        }
-        if (width < 840) {
-          for (final (label, path) in [
-            (pt ? 'Calendário' : 'Calendar', '/calendar'),
-            (pt ? 'Progresso' : 'Progress', '/progress'),
-            (pt ? 'Hoje' : 'Today', '/'),
-          ]) {
-            await tester.tap(
-              find.descendant(
-                of: find.byType(BottomAppBar),
-                matching: find.text(label),
-              ),
-            );
-            await tester.pumpAndSettle();
-            expect(router.routeInformationProvider.value.uri.path, path);
-          }
-        }
-        if (width >= 840) {
-          final rail = find.byType(NavigationRail);
-          expect(rail, findsOneWidget);
-          expect(
-            _textsIn(tester, rail),
-            _labels(pt, _destinations.map((d) => d.$3)),
-          );
-          await tester.tap(
-            find.descendant(
-              of: rail,
-              matching: find.text(pt ? 'Progresso' : 'Progress'),
-            ),
-          );
-          await tester.pumpAndSettle();
-          expect(router.routeInformationProvider.value.uri.path, '/progress');
-        }
-      });
-    }
+        expect(router.routeInformationProvider.value.uri.path, path);
+      }
+    });
   }
   for (final pt in [false, true]) {
     for (final dark in [false, true]) {
@@ -256,52 +234,6 @@ void main() {
         },
       );
     }
-  }
-  for (final scale in [1.0, 2.0]) {
-    testWidgets(
-      'a short wide window reaches every rail entry at scale $scale',
-      (tester) async {
-        tester.view.physicalSize = const Size(900, 360);
-        tester.view.devicePixelRatio = 1;
-        tester.platformDispatcher.textScaleFactorTestValue = scale;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        final router = GoRouter(
-          routes: [
-            for (final destination in AppDestination.values)
-              GoRoute(
-                path: destination.path,
-                builder: (context, state) => ApplicationShell(
-                  destination: destination,
-                  child: const SizedBox(),
-                ),
-              ),
-          ],
-        );
-        addTearDown(router.dispose);
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: profileReadyOverrides(),
-            child: MaterialApp.router(
-              routerConfig: router,
-              theme: ActivityTheme.light(),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        final rail = find.byType(NavigationRail);
-        for (final (label, _, path) in _destinations.reversed) {
-          final entry = find.descendant(of: rail, matching: find.text(label));
-          await tester.ensureVisible(entry);
-          await tester.pumpAndSettle();
-          await tester.tap(entry);
-          await tester.pumpAndSettle();
-          expect(router.routeInformationProvider.value.uri.path, path);
-        }
-        expect(tester.takeException(), isNull);
-      },
-    );
   }
   test('setup keeps a requested Progress destination', () {
     final policy = ProfileRoutePolicy();

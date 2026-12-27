@@ -241,6 +241,19 @@ void _appendFocusSegment(
   }
 }
 
+/// When the latest log of a task was recorded, or `null` without logs.
+String? _lastActivity(Database db, String taskId) {
+  // Stored instants of different precision do not sort as text.
+  final instants = [
+    for (final row in db.select(
+      'SELECT recorded_at FROM task_activity_logs WHERE task_id=?',
+      [taskId],
+    ))
+      DateTime.parse(row['recorded_at'] as String),
+  ]..sort();
+  return instants.lastOrNull?.toIso8601String();
+}
+
 Map<String, Object?> _task(Database db, String id, int? expected) {
   final rows = db.select(
     'SELECT id,title,revision,tracking_setup FROM tasks WHERE id=?',
@@ -445,7 +458,14 @@ Map<String, Object?> trackingOperation(Database db, Map<String, Object?> r) {
           'SELECT id,title,tracking_setup FROM tasks ORDER BY title,id',
         ))
           if (decodeTrackingSetup(row['tracking_setup']).finished)
-            {'id': row['id'], 'title': row['title']},
+            {
+              'id': row['id'],
+              'title': row['title'],
+              'setup': encodeTrackingSetup(
+                _currentSetup(db, row['tracking_setup']),
+              ),
+              'lastActivity': _lastActivity(db, row['id'] as String),
+            },
       ],
     };
   }

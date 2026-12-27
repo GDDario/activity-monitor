@@ -133,6 +133,10 @@ proposed choices needing review.
    conflict the latest saved profile is loaded and the user is told. A canceled
    or rejected photo saves nothing. First-time setup remains one draft with an
    explicit Save.
+   _(Wide windows ([FEATURE
+   11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): each setting is
+   explained beside its control (REQ-DSK-018), and first-time setup shows a
+   welcome panel beside the form (REQ-DSK-024).)_
 9. **REQ-PRO-009 — Durability and conflicts:** Saved identity/preferences MUST
    survive application termination and reopening. Existing activity, companion,
    recurrence and mutation state MUST remain unchanged by profile writes.

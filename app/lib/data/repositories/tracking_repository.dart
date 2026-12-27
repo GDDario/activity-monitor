@@ -32,6 +32,14 @@ class TrackingDetail {
 /// A task and its current setup.
 typedef TrackedTask = ({String id, String title, TrackingSetup setup});
 
+/// A finished task, with when its latest log was recorded, if it has any.
+typedef FinishedTask = ({
+  String id,
+  String title,
+  TaskType type,
+  DateTime? lastActivity,
+});
+
 /// What recording focus time needs from tracking storage (REQ-GOL-011).
 abstract interface class FocusLogStore {
   /// See [TrackingRepository.appendFocusSegment].
@@ -154,9 +162,18 @@ class TrackingRepository implements FocusLogStore {
       ),
   ];
 
-  Future<List<({String id, String title})>> loadFinished() async => [
+  /// The finished tasks by title, with their type at the latest revision.
+  Future<List<FinishedTask>> loadFinished() async => [
     for (final row in (await _request('finished'))['tasks'] as List)
-      (id: row['id'] as String, title: row['title'] as String),
+      (
+        id: row['id'] as String,
+        title: row['title'] as String,
+        type: decodeTrackingSetup(row['setup']).type,
+        lastActivity: switch (row['lastActivity']) {
+          final String at => DateTime.parse(at),
+          _ => null,
+        },
+      ),
   ];
   Future<void> saveLog(
     ActivityLog log, {
