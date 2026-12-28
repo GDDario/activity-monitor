@@ -137,6 +137,19 @@ void main() {
       );
     },
   );
+  test('changing the type keeps the finish date of the task', () {
+    final book = builtinTaskTypes().firstWhere((t) => t.icon == 'book');
+    final date = LocalDate(2027, 2, 1);
+    final changed = TrackingSetup(
+      type: book,
+      mainMetric: builtinBookCurrentPageFieldId,
+      target: 100,
+      finishDate: date,
+    ).changeType(generalTaskType());
+    expect(changed.finishDate, date);
+    expect(changed.mainMetric, isNull);
+    expect(changed.target, isNull);
+  });
   test('historical book bounds still apply after changing the task type', () {
     final book = builtinTaskTypes().firstWhere((t) => t.icon == 'book');
     final setup = TrackingSetup(

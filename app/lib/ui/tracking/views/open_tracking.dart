@@ -42,6 +42,31 @@ Future<void> openTypeManager(BuildContext context, WidgetRef ref) async {
   }
 }
 
+/// Marks the windows where the form of a new type is being opened.
+final _openingCreator = Expando<bool>();
+
+/// Opens only the form of a new task type. Returns the id of the saved type, or
+/// null when canceled or already asked for.
+Future<String?> openTypeCreator(BuildContext context, WidgetRef ref) async {
+  final lasting = lastingContext(context);
+  if (_openingCreator[lasting] ?? false) return null;
+  _openingCreator[lasting] = true;
+  try {
+    final model = await ref.read(trackingFactoryProvider)();
+    try {
+      if (!context.mounted) return null;
+      return await showTypeEditor(context, model);
+    } finally {
+      model.dispose();
+    }
+  } catch (_) {
+    if (context.mounted) _unavailable(context);
+    return null;
+  } finally {
+    _openingCreator[lasting] = null;
+  }
+}
+
 /// Marks the windows where task details are being opened, so that asking twice
 /// opens them once.
 final _openingDetails = Expando<bool>();
