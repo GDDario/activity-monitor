@@ -236,6 +236,143 @@ void main() {
     expect((await storedLog(repo)).values, {'duration': 2.793});
   });
 
+  group('adjoining time of one focus run (AC-GOL-007)', () {
+    TimeSegment minutes(int from, int to) =>
+        segment(Duration(minutes: from), Duration(minutes: to - from));
+
+    test('extends the stored segment and adds only the new time', () async {
+      final path = await createDatabase(study);
+      final repo = open(path);
+      await append(repo, minutes(0, 5));
+
+      await append(repo, minutes(5, 8));
+
+      final log = await storedLog(open(path));
+      expect(log.segments, [minutes(0, 8)]);
+      expect(log.values, {'duration': 480});
+      expect(log.recordedAt, nine);
+      expect(log.revision, 1);
+    });
+
+    test('extends it again and again', () async {
+      final repo = open(await createDatabase(study));
+
+      await append(repo, minutes(0, 5));
+      await append(repo, minutes(5, 8));
+      await append(repo, minutes(8, 12));
+
+      final log = await storedLog(repo);
+      expect(log.segments, [minutes(0, 12)]);
+      expect(log.values, {'duration': 720});
+    });
+
+    test('a retry after the extension changes nothing', () async {
+      final path = await createDatabase(study);
+      final repo = open(path);
+      await append(repo, minutes(0, 5));
+      await append(repo, minutes(5, 8));
+      final before = storedRows(path);
+
+      await append(repo, minutes(5, 8));
+      await append(repo, minutes(0, 5));
+
+      expect(storedRows(path), before);
+    });
+
+    test('time inside a segment with another end is a conflict', () async {
+      final path = await createDatabase(study);
+      final repo = open(path);
+      await append(repo, minutes(0, 8));
+      final before = storedRows(path);
+
+      await expectLater(append(repo, minutes(5, 7)), fails('conflict'));
+      await expectLater(append(repo, minutes(5, 9)), fails('conflict'));
+
+      expect(storedRows(path), before);
+    });
+
+    test('an extension into the following segment is a conflict', () async {
+      final path = await createDatabase(study);
+      final repo = open(path);
+      await append(repo, minutes(0, 5));
+      await append(repo, minutes(7, 9));
+      final before = storedRows(path);
+
+      await expectLater(append(repo, minutes(5, 8)), fails('conflict'));
+
+      expect(storedRows(path), before);
+    });
+
+    test('a real pause keeps the segments apart', () async {
+      final repo = open(await createDatabase(study));
+
+      await append(repo, minutes(0, 5));
+      await append(repo, minutes(6, 8));
+
+      expect((await storedLog(repo)).segments, [minutes(0, 5), minutes(6, 8)]);
+    });
+
+    /// Saves the log as the user would, with [time] and [duration] seconds.
+    Future<void> edit(
+      TrackingRepository repo,
+      TimeSegment time,
+      num duration,
+    ) async {
+      final log = await storedLog(repo);
+      await repo.saveLog(
+        ActivityLog(
+          id: log.id,
+          taskId: log.taskId,
+          recordedAt: time.start,
+          type: log.type,
+          values: {'duration': duration},
+          segments: [time],
+          revision: log.revision,
+        ),
+        taskRevision: 0,
+        expected: log.revision,
+        now: now,
+      );
+    }
+
+    for (final (name, time, duration, expected, total)
+        in <(String, TimeSegment, num, List<TimeSegment>, num)>[
+          (
+            'a lowered duration is extended',
+            minutes(0, 5),
+            120,
+            [minutes(0, 8)],
+            300,
+          ),
+          (
+            'a moved start is extended',
+            minutes(2, 5),
+            180,
+            [minutes(2, 8)],
+            360,
+          ),
+          (
+            'an earlier finish leaves a gap',
+            minutes(0, 4),
+            240,
+            [minutes(0, 4), minutes(5, 8)],
+            420,
+          ),
+        ]) {
+      test('after the user edited the log, $name', () async {
+        final repo = open(await createDatabase(study));
+        await append(repo, minutes(0, 5));
+        await edit(repo, time, duration);
+
+        await append(repo, minutes(5, 8));
+
+        final log = await storedLog(repo);
+        expect(log.segments, expected);
+        expect(log.values, {'duration': total});
+      });
+    }
+  });
+
   group('a type with required log fields', () {
     final book = builtinTaskTypes().singleWhere((t) => t.name == 'Book');
 

@@ -119,10 +119,8 @@ class FocusView extends StatelessWidget {
     },
   );
 
-  Future<void> _leave(BuildContext context) async {
-    await model.leave();
-    if (context.mounted) Navigator.maybePop(context);
-  }
+  // openFocus records the time, however the screen was closed.
+  void _leave(BuildContext context) => Navigator.maybePop(context);
 
   Future<void> _end(BuildContext context) async {
     await model.end();
