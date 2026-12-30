@@ -48,22 +48,29 @@ class CalendarViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void selectDate(DateTime date) {
+  void selectDate(DateTime date) => _navigate(() {
     calendar.selected = DateTime(date.year, date.month, date.day);
-    notifyListeners();
-    if (reloadOnNavigation) unawaited(load());
-  }
+  });
 
-  void move(int amount) {
-    calendar.move(amount);
-    notifyListeners();
-    if (reloadOnNavigation) unawaited(load());
-  }
+  void move(int amount) => _navigate(() => calendar.move(amount));
 
-  void setWeekMode(bool value) {
+  void setWeekMode(bool value) => _navigate(() {
     calendar.weekMode = value;
-    notifyListeners();
-    if (reloadOnNavigation) unawaited(load());
+  });
+
+  (DateTime, DateTime) get _visibleRange {
+    final days = calendar.visibleDays;
+    return (days.first, days.last);
+  }
+
+  void _navigate(VoidCallback change) {
+    final previousRange = reloadOnNavigation ? _visibleRange : null;
+    change();
+    if (reloadOnNavigation && (hasError || previousRange != _visibleRange)) {
+      unawaited(load());
+    } else {
+      notifyListeners();
+    }
   }
 
   void setCadence(CalendarCadence? value) {
