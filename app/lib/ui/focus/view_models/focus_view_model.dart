@@ -63,6 +63,7 @@ class FocusViewModel extends ChangeNotifier {
 
   /// A stop whose recording failed; finished before anything else happens.
   FocusRecording? _pending;
+
   bool _countsTowardGoals = true;
   Future<void> _queue = Future.value();
   bool _disposed = false;
@@ -149,13 +150,15 @@ class FocusViewModel extends ChangeNotifier {
   Future<void> select(FocusPhase phase) =>
       _change((s) => s.select(phase, clock()));
 
-  /// Records an interval that finished while the screen was open. A running
-  /// interval keeps running after the screen is left.
-  Future<void> leave() => _change((s) => (session: s, stopped: null));
+  /// Records the focus time run so far, as the screen is left. A running
+  /// interval keeps running.
+  Future<void> leave() =>
+      _change((s) => s.checkpoint(clock()), onlySavesTime: true);
 
   Future<void> end() => _run(() async {
     final current = _session;
-    if (current != null) await _finish(current);
+    if (current == null) return;
+    await _finish(current);
     await _clear();
   });
 
@@ -173,6 +176,7 @@ class FocusViewModel extends ChangeNotifier {
         if (_disposed) return;
         _failure = null;
         try {
+          await _endRemoved();
           await work();
         } on FocusFailure catch (e) {
           _failure = e.code;
@@ -184,28 +188,41 @@ class FocusViewModel extends ChangeNotifier {
         notifyListeners();
       });
 
-  Future<void> _change(FocusStop Function(FocusSession) change) =>
-      _run(() async {
-        final current = _session;
-        if (current == null) return;
-        // A command interrupted by a failure is completed first; it is what
-        // the user was asking for.
-        if (_pending != null) {
-          await _settle();
-          return;
-        }
-        final settled = current.complete(clock());
-        final next = change(settled.session);
-        await _commit((
-          session: next.session,
-          stopped: settled.stopped ?? next.stopped,
-        ), current.logId);
-      });
+  Future<void> _change(
+    FocusStop Function(FocusSession) change, {
+    bool onlySavesTime = false,
+  }) => _run(() async {
+    // A command interrupted by a failure is completed first; it is what the
+    // user was asking for. After a write that only saved time, the new command
+    // still applies.
+    if (_pending case final pending?) {
+      await _settle();
+      if (!pending.onlySavesTime) return;
+    }
+    final current = _session;
+    if (current == null) return;
+    final settled = current.complete(clock());
+    final next = change(settled.session);
+    await _commit(
+      (session: next.session, stopped: settled.stopped ?? next.stopped),
+      current.logId,
+      // Not when the interval also moved on.
+      onlySavesTime: onlySavesTime && identical(settled.session, current),
+    );
+  });
 
   /// Records the time of [stop] and saves its session, keeping the stop until
   /// that has succeeded so that it can be repeated unchanged.
-  Future<void> _commit(FocusStop stop, String logId) async {
-    final recording = FocusRecording(stop, logExisted: _knownLogId == logId);
+  Future<void> _commit(
+    FocusStop stop,
+    String logId, {
+    bool onlySavesTime = false,
+  }) async {
+    final recording = FocusRecording(
+      stop,
+      logExisted: _knownLogId == logId,
+      onlySavesTime: onlySavesTime,
+    );
     _pending = recording;
     await _settle();
   }
@@ -235,11 +252,15 @@ class FocusViewModel extends ChangeNotifier {
   /// Records the focus time [session] is running, if any, before the session
   /// is replaced or removed.
   Future<void> _finish(FocusSession session) async {
-    _pending ??= FocusRecording(
-      _stopAll(session),
-      logExisted: _knownLogId == session.logId,
-    );
-    await _settle();
+    var current = session;
+    if (_pending != null) {
+      // Time may have run since the interrupted write.
+      await _settle();
+      final saved = _session;
+      if (saved == null) return;
+      current = saved;
+    }
+    await _commit(_stopAll(current), current.logId);
   }
 
   FocusStop _stopAll(FocusSession session) {
@@ -271,11 +292,9 @@ class FocusViewModel extends ChangeNotifier {
   Future<void> _reload() async {
     final repository = await store();
     await _settle();
-    var saved = await repository.load();
+    final saved = await repository.load();
     if (saved == null) {
-      _session = null;
-      _aggregate = null;
-      _title = null;
+      _resetSession();
       return;
     }
     final occurrenceId = saved.occurrenceId;
@@ -294,9 +313,17 @@ class FocusViewModel extends ChangeNotifier {
     } else {
       result = await loadTask(TaskId(saved.taskId), OccurrenceId(occurrenceId));
       code = result.failure?.code;
-      if (code == TaskFailureCode.notFound || code == TaskFailureCode.deleted) {
-        // The time of a deleted occurrence is kept; a missing task has none.
-        if (code == TaskFailureCode.deleted) await _finish(saved);
+      if (code == TaskFailureCode.notFound) {
+        final current = await repository.load();
+        if (current?.logId == saved.logId) {
+          await _clear();
+        } else {
+          _resetSession();
+        }
+        return;
+      }
+      if (code == TaskFailureCode.deleted) {
+        await _finish(saved);
         await _clear();
         return;
       }
@@ -306,22 +333,44 @@ class FocusViewModel extends ChangeNotifier {
         return;
       }
     }
-    final settled = saved.complete(clock());
-    if (!identical(settled.session, saved)) {
-      await _commit(settled, saved.logId);
-      saved = _session!;
-    }
+    // Only a session first read from storage was left running unrecorded.
+    final opening = _session == null;
+    // Shown before recording, so that a failed write does not hide it.
     _session = saved;
     if (result != null) {
       _aggregate = result.value ?? _aggregate;
       _title = _aggregate?.task.title.value ?? _title;
     }
     await _refreshCounts();
-    if (code != null) _failure = code.name;
+    final settled = saved.complete(clock());
+    if (!identical(settled.session, saved)) {
+      await _commit(settled, saved.logId);
+    } else if (opening) {
+      final checkpoint = saved.checkpoint(clock());
+      if (checkpoint.stopped != null) {
+        await _commit(checkpoint, saved.logId, onlySavesTime: true);
+      }
+    }
+    if (code != null && _session != null) _failure = code.name;
+  }
+
+  // Physical removal already recorded the time in the deletion transaction.
+  Future<void> _endRemoved() async {
+    final held = _session;
+    if (held == null) return;
+    final stored = await (await store()).load();
+    if (stored?.taskId != held.taskId ||
+        stored?.occurrenceId != held.occurrenceId) {
+      _resetSession();
+    }
   }
 
   Future<void> _clear() async {
     await (await store()).clear();
+    _resetSession();
+  }
+
+  void _resetSession() {
     _session = null;
     _aggregate = null;
     _title = null;
@@ -343,7 +392,7 @@ class FocusViewModel extends ChangeNotifier {
         // Stop ticking until the next interval is saved.
         _ticker?.cancel();
         _ticker = null;
-        unawaited(leave());
+        unawaited(_change((s) => (session: s, stopped: null)));
       }
     });
   }

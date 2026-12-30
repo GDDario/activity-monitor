@@ -228,9 +228,11 @@ class LocalTaskRepository implements TaskRepository {
           )
           .toList(),
       'today': p.today.toString(),
+      'now': p.now.millisecondsSinceEpoch,
       'reconciled': p.reconciled.map(_occurrenceRow).toList(),
       'removed': p.removed.map((id) => id.value).toList(),
       'generated': p.generated.map(_occurrenceRow).toList(),
+      'knownFuture': p.knownFuture?.map((id) => id.value).toList(),
     },
     (r) {
       final aggregate = taskAggregateFromRow(

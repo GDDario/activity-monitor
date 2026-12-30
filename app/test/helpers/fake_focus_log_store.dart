@@ -1,9 +1,16 @@
+import 'package:app/data/repositories/focus_repository.dart';
 import 'package:app/data/repositories/tracking_repository.dart';
+import 'package:app/domain/models/focus_session.dart';
 import 'package:app/domain/value_objects/time_segment.dart';
 
 /// Focus logs kept in memory, following the rules of
 /// [TrackingRepository.appendFocusSegment].
 class FakeFocusLogStore implements FocusLogStore {
+  FakeFocusLogStore(this.sessions);
+
+  /// Where the session saved together with a segment goes.
+  final FocusStore sessions;
+
   /// Segments by log id, in the order stored.
   final Map<String, List<TimeSegment>> logs = {};
 
@@ -35,6 +42,7 @@ class FakeFocusLogStore implements FocusLogStore {
     required String taskId,
     required String logId,
     required TimeSegment segment,
+    FocusSession? session,
   }) async {
     appends++;
     if (missingTasks.contains(taskId)) throw const TrackingFailure('notFound');
@@ -46,10 +54,35 @@ class FakeFocusLogStore implements FocusLogStore {
         owners[logId] != null && owners[logId] != taskId) {
       throw const TrackingFailure('conflict');
     }
+    final held = logs[logId] ?? const <TimeSegment>[];
+    final repeated = held.any(
+      (s) =>
+          s.start == segment.start ||
+          s.end == segment.end && s.start.isBefore(segment.start),
+    );
+    if (!repeated &&
+        held.any(
+          (s) => segment.start.isBefore(s.end) && s.start.isBefore(segment.end),
+        )) {
+      throw const TrackingFailure('conflict');
+    }
+    // Saved first, so that its failure leaves no time, as one transaction would.
+    if (session != null) {
+      try {
+        await sessions.save(session, segment.end);
+      } on FocusFailure catch (e) {
+        throw TrackingFailure(e.code);
+      }
+    }
     final stored = logs.putIfAbsent(logId, () => []);
     owners[logId] = taskId;
-    if (stored.any((s) => s.start == segment.start)) return;
-    stored.add(segment);
+    if (repeated) return;
+    final previous = stored.indexWhere((s) => s.end == segment.start);
+    if (previous < 0) {
+      stored.add(segment);
+    } else {
+      stored[previous] = TimeSegment(stored[previous].start, segment.end);
+    }
   }
 
   /// Removes log [logId], as the user deleting it would.

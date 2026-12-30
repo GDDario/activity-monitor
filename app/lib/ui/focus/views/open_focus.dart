@@ -66,4 +66,10 @@ Future<void> openFocus(
       ),
     ),
   );
+  await model.leave();
+  if (model.failure case final code? when context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(FocusStrings.of(context).failure(code))),
+    );
+  }
 }

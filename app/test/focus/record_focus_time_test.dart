@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:app/data/repositories/focus_repository.dart';
 import 'package:app/data/repositories/tracking_repository.dart';
 import 'package:app/domain/models/focus_session.dart';
 import 'package:app/domain/use_cases/record_focus_time.dart';
@@ -19,7 +18,7 @@ void main() {
   setUp(() {
     ids = 0;
     sessions = FakeFocusStore();
-    logs = FakeFocusLogStore();
+    logs = FakeFocusLogStore(sessions);
     record = RecordFocusTime(
       sessions: sessions,
       logs: logs,
@@ -87,25 +86,23 @@ void main() {
     expect(logs.total('log'), const Duration(minutes: 25));
   });
 
-  test(
-    'a failed session save is retried without duplicating the time',
-    () async {
-      final recording = FocusRecording(stopAfter(10));
-      sessions.failure = 'storageUnavailable';
+  test('a failed session save stores no time and is retried once', () async {
+    final recording = FocusRecording(stopAfter(10));
+    sessions.failure = 'storageUnavailable';
 
-      await expectLater(
-        record.execute(recording),
-        throwsA(isA<FocusFailure>()),
-      );
-      expect(logs.total('log'), const Duration(minutes: 10));
+    await expectLater(
+      record.execute(recording),
+      throwsA(isA<TrackingFailure>()),
+    );
+    expect(logs.logs, isEmpty);
+    expect(sessions.session, isNull);
 
-      await record.execute(recording);
+    await record.execute(recording);
 
-      expect(logs.logs['log'], hasLength(1));
-      expect(logs.total('log'), const Duration(minutes: 10));
-      expect(sessions.session!.isRunning, isFalse);
-    },
-  );
+    expect(logs.logs['log'], hasLength(1));
+    expect(logs.total('log'), const Duration(minutes: 10));
+    expect(sessions.session!.isRunning, isFalse);
+  });
 
   test('a failed append saves nothing and is retried', () async {
     final recording = FocusRecording(stopAfter(10));
@@ -151,7 +148,11 @@ void main() {
       logExisted: true,
     );
     sessions.failure = 'storageUnavailable';
-    await expectLater(record.execute(recording), throwsA(isA<FocusFailure>()));
+    await expectLater(
+      record.execute(recording),
+      throwsA(isA<TrackingFailure>()),
+    );
+    expect(logs.logs, isEmpty);
 
     await record.execute(recording);
 
