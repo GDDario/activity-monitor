@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/app/dependencies/profile_dependencies.dart';
 import 'package:app/ui/core/layout/window_layout.dart';
 import 'package:app/ui/core/widgets/application_shell.dart';
@@ -39,9 +40,7 @@ class _ProfileViewState extends ConsumerState<ProfileView> {
             l = ProfileLocalizations.of(context),
             profile = s.profile;
         if (s.status == ProfileStatus.loading && profile == null) {
-          return const Scaffold(
-            body: SafeArea(child: Center(child: CircularProgressIndicator())),
-          );
+          return const Scaffold(body: SafeArea(child: _PreparingProfile()));
         }
         if (s.status == ProfileStatus.unavailable) {
           return Scaffold(
@@ -88,13 +87,14 @@ class _ProfileViewState extends ConsumerState<ProfileView> {
                   child: Text(l.text('retry')),
                 );
               }
-              if (!snapshot.hasData) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              return ProfileEditorForm(
-                model: snapshot.data!,
-                setup: true,
-                titled: !wide,
+              return _PreparingProfile(
+                child: snapshot.hasData
+                    ? ProfileEditorForm(
+                        model: snapshot.data!,
+                        setup: true,
+                        titled: !wide,
+                      )
+                    : null,
               );
             },
           );
@@ -159,6 +159,69 @@ class _ProfileViewState extends ConsumerState<ProfileView> {
                 ),
         );
       },
+    );
+  }
+}
+
+class _PreparingProfile extends StatelessWidget {
+  const _PreparingProfile({this.child});
+  final Widget? child;
+  @override
+  Widget build(BuildContext context) {
+    final pt = Localizations.localeOf(context).languageCode == 'pt';
+    final title = pt ? 'Preparando seu dia' : 'Setting up your day';
+    final theme = Theme.of(context).textTheme;
+    return LoadingRegion(
+      loading: child == null,
+      label: title,
+      placeholder: TweenAnimationBuilder<double>(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 600),
+        curve: Curves.easeOut,
+        tween: Tween(begin: 0.0, end: 1.0),
+        builder: (context, value, content) => Opacity(
+          opacity: value,
+          child: Transform.translate(
+            offset: Offset(0, 6 * (1 - value)),
+            child: content,
+          ),
+        ),
+        child: LayoutBuilder(
+          builder: (context, bounds) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: bounds.maxHeight),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const RhythmRing(size: 40),
+                    const SizedBox(height: 24),
+                    Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      style: theme.headlineMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      pt ? 'Só leva um instante.' : 'This only takes a moment.',
+                      style: theme.bodyLarge,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 72),
+                    Text(
+                      'ACTIVITY MONITOR',
+                      style: theme.labelMedium?.copyWith(letterSpacing: 1.04),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      child: child ?? const SizedBox.shrink(),
     );
   }
 }

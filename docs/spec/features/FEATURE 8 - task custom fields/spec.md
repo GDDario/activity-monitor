@@ -178,6 +178,10 @@ in this specification, rather than only basic fields in the task editor.)
     calories or one-repetition maximum is inferred.)
 20. **REQ-CFL-020 — Study and work:** Study and Work tasks MUST support session
     duration and notes.
+
+    In Record progress, displayed duration values MUST be truncated to whole
+    seconds. Opening and saving without editing the duration MUST preserve the
+    stored value and its precision.
 21. **REQ-CFL-021 — Cleaning:** Cleaning tasks MUST support an item checklist,
     session duration, and notes. (CF14, approved: Checklist definitions belong
     to setup; each session begins with unchecked items. Session checklist
@@ -373,3 +377,11 @@ CF01–CF18 were accepted with specification approval. The plan and task checkli
 record implementation and validation of the approved behavior.
 Custom-type deletion, external catalogs, cross-task dashboards, online accounts,
 and remote synchronization are outside this proposed scope.
+
+## Task setup refinements (#32, #33, #37)
+
+On phones the task type menu MUST separate choices and mark the selected type. The optional desired finish date is independent of the scheduled date. Its clear action MUST stay on the same row even when the label wraps. Whole numeric values MUST display without trailing decimal zeros. Fractional input MUST retain precision.
+
+## Task types screen (#40)
+
+The manager MUST group available custom and built-in types separately from hidden types, with localized headings and counts. Each item MUST show its icon, title and field count, retain any group label and expose only permitted actions. Keep creation visible and support large text on compact screens.

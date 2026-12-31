@@ -161,8 +161,9 @@ void main() {
       );
       expect(
         (await SaveTask(tasks, newId: newId, clock: () => now).execute(edit))
-            .isSuccess,
-        isFalse,
+            .failure
+            ?.fields,
+        containsPair('tracking.totalPages', 'invalidSequence'),
       );
       expect(
         (await tasks.loadTask(

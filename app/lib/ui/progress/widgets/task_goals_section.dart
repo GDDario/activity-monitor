@@ -10,6 +10,7 @@ import 'package:app/domain/value_objects/task_id.dart';
 import 'package:app/ui/core/layout/window_layout.dart';
 import 'package:app/ui/core/theme/activity_dimensions.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/ui/core/widgets/flush_text_button.dart';
 import 'package:app/ui/progress/progress_strings.dart';
 import 'package:app/ui/progress/view_models/task_goals_view_model.dart';
@@ -26,6 +27,7 @@ class TaskGoalsSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ProgressStrings.of(context);
+    final state = ref.watch(taskGoalsViewModelProvider(taskId));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: ActivitySpace.sm,
@@ -37,22 +39,25 @@ class TaskGoalsSection extends ConsumerWidget {
             style: Theme.of(context).textTheme.headlineSmall,
           ),
         ),
-        ref
-            .watch(taskGoalsViewModelProvider(taskId))
-            .when(
-              loading: () => const _Loading(),
-              error: (_, _) => _Unavailable(
-                // The failure may lie in any of the sources.
-                onRetry: () {
-                  ref.invalidate(goalRepositoryProvider);
-                  ref.invalidate(taskGoalsViewModelProvider(taskId));
-                },
-              ),
-              data: (model) => ListenableBuilder(
-                listenable: model,
-                builder: (context, _) => _Linked(model: model),
-              ),
+        LoadingRegion(
+          loading: state.isLoading && !state.hasValue,
+          label: strings.loading,
+          placeholder: const LoadingRows(),
+          child: state.when(
+            loading: () => const SizedBox.shrink(),
+            error: (_, _) => _Unavailable(
+              // The failure may lie in any of the sources.
+              onRetry: () {
+                ref.invalidate(goalRepositoryProvider);
+                ref.invalidate(taskGoalsViewModelProvider(taskId));
+              },
             ),
+            data: (model) => ListenableBuilder(
+              listenable: model,
+              builder: (context, _) => _Linked(model: model),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -79,24 +84,34 @@ class _Linked extends StatelessWidget {
       icon: const Icon(Icons.add_link),
       label: Text(strings.linkGoal),
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: ActivitySpace.sm,
-      children: [
-        if (model.unavailable) _Unavailable(onRetry: model.load),
-        if (model.failure case final code?) _Message(strings.linkFailure(code)),
-        if (linked == null) ...[
-          if (!model.unavailable) const _Loading(),
-        ] else ...[
-          if (linked.isEmpty) Text(strings.feedsNoGoal),
-          for (final contribution in linked)
-            _Contribution(model: model, contribution: contribution),
-          if (isWideWindow(context))
-            FlushTextButton(child: link)
-          else
-            Align(alignment: AlignmentDirectional.centerStart, child: link),
+    return LoadingRegion(
+      loading: linked == null && !model.unavailable,
+      label: strings.loading,
+      placeholder: const LoadingRows(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: ActivitySpace.sm,
+        children: [
+          if (model.unavailable) _Unavailable(onRetry: model.load),
+          if (model.failure case final code?)
+            _Message(strings.linkFailure(code)),
+          if (linked != null) ...[
+            LoadingRegion(
+              loading: model.loading,
+              label: strings.loading,
+              placeholder: const QuietThread(),
+              child: const SizedBox.shrink(),
+            ),
+            if (linked.isEmpty) Text(strings.feedsNoGoal),
+            for (final contribution in linked)
+              _Contribution(model: model, contribution: contribution),
+            if (isWideWindow(context))
+              FlushTextButton(child: link)
+            else
+              Align(alignment: AlignmentDirectional.centerStart, child: link),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -303,17 +318,6 @@ class _Message extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Semantics(liveRegion: true, child: Text(text));
-}
-
-class _Loading extends StatelessWidget {
-  const _Loading();
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: CircularProgressIndicator(
-      semanticsLabel: ProgressStrings.of(context).loading,
-    ),
-  );
 }
 
 class _Unavailable extends StatelessWidget {

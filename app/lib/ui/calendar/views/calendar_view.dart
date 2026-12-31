@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/app/dependencies/app_dependencies.dart';
 import 'package:app/app/dependencies/task_dependencies.dart';
 import 'package:app/domain/models/task.dart';
@@ -60,6 +61,7 @@ class CalendarView extends ConsumerWidget {
       LocalDate(days.last.year, days.last.month, days.last.day),
     );
     final selectedEntries = calendar.selectedEntries;
+
     final doneCount = selectedEntries.where((entry) => entry.isDone).length;
     final pendingCount = selectedEntries.length - doneCount;
     void createTask() => openTaskEditor(
@@ -130,137 +132,174 @@ class CalendarView extends ConsumerWidget {
               onEdit: edit,
               onOpen: open,
             )
-          : Stack(
-              children: [
-                ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 192),
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                // Narrow windows give the grid the room that seven dates need.
+                final width = constraints.maxWidth;
+                final inset = ((width - 336) / 2).clamp(0.0, 16.0);
+                final outer = width < 336
+                    ? ((width - 310) / 2).clamp(0.0, 5.0)
+                    : inset;
+                return Stack(
                   children: [
-                    ScreenTitleBar(title: title, phrase: phrase),
-                    const SizedBox(height: 16),
-                    Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: CalendarModeToggle(
-                        weekMode: calendar.weekMode,
-                        monthLabel: tr('Month', 'Mês'),
-                        weekLabel: tr('Week', 'Semana'),
-                        onChanged: model.setWeekMode,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _MonthHeading(date: calendar.selected),
-                                ),
-                                IconButton(
-                                  tooltip: calendar.weekMode
-                                      ? tr('Previous week', 'Semana anterior')
-                                      : tr('Previous month', 'Mês anterior'),
-                                  onPressed: () => model.move(-1),
-                                  icon: const Icon(Icons.chevron_left),
-                                ),
-                                IconButton(
-                                  tooltip: calendar.weekMode
-                                      ? tr('Next week', 'Próxima semana')
-                                      : tr('Next month', 'Próximo mês'),
-                                  onPressed: () => model.move(1),
-                                  icon: const Icon(Icons.chevron_right),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            CalendarDateGrid(model: model),
-                            const SizedBox(height: 16),
-                            const CalendarLegend(),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    if (model.isLoading)
-                      Text(tr('Loading calendar…', 'Carregando calendário…'))
-                    else if (model.hasError)
-                      Text(
-                        tr(
-                          'Calendar data is currently unavailable.',
-                          'Os dados do calendário estão indisponíveis no momento.',
-                        ),
-                      )
-                    else ...[
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            for (final chip in calendarFilterChips(
-                              context,
-                              model,
-                            ))
-                              Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: chip,
-                              ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        tr('Selected agenda', 'Agenda selecionada'),
-                        style: Theme.of(context).textTheme.labelLarge,
-                      ),
-                      Text(
-                        l.formatFullDate(calendar.selected),
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                      Text(
-                        pt
-                            ? '$pendingCount pendentes · $doneCount concluídas'
-                            : '$pendingCount pending · $doneCount done',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      for (final entry in selectedEntries)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: entry.taskAggregate != null
-                              ? TaskCard(
-                                  aggregate: entry.taskAggregate!,
-                                  onFocus: () => focus(entry.taskAggregate!),
-                                  onOpen: () => open(entry.taskAggregate!),
-                                  actions: actions,
-                                  streak:
-                                      model.streaks[entry
-                                          .taskAggregate!
-                                          .task
-                                          .id
-                                          .value],
-                                  onEdit: () => edit(entry.taskAggregate!),
-                                )
-                              : CalendarEntryCard(
-                                  entry: entry,
-                                  participants: calendar.data!.participants,
-                                ),
-                        ),
-                      if (selectedEntries.isEmpty)
-                        Text(
-                          tr(
-                            'No entries for this day and these filters.',
-                            'Nenhuma atividade para este dia e filtros.',
+                    ListView(
+                      padding: EdgeInsets.fromLTRB(outer, 16, outer, 192),
+                      children: [
+                        ScreenTitleBar(title: title, phrase: phrase),
+                        const SizedBox(height: 16),
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: CalendarModeToggle(
+                            weekMode: calendar.weekMode,
+                            monthLabel: tr('Month', 'Mês'),
+                            weekLabel: tr('Week', 'Semana'),
+                            onChanged: model.setWeekMode,
                           ),
                         ),
-                    ],
+                        const SizedBox(height: 12),
+                        LoadingRegion(
+                          loading: model.isLoading,
+                          label: tr(
+                            'Loading calendar…',
+                            'Carregando calendário…',
+                          ),
+                          placeholder: const QuietThread(),
+                          child: const SizedBox.shrink(),
+                        ),
+                        Card(
+                          margin: EdgeInsets.zero,
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                              vertical: 16,
+                              horizontal: width >= 400 ? 16 : 0,
+                            ),
+                            child: Column(
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Padding(
+                                        padding: EdgeInsetsDirectional.only(
+                                          start: width >= 400 ? 0 : 16,
+                                        ),
+                                        child: _MonthHeading(
+                                          date: calendar.selected,
+                                        ),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: calendar.weekMode
+                                          ? tr(
+                                              'Previous week',
+                                              'Semana anterior',
+                                            )
+                                          : tr(
+                                              'Previous month',
+                                              'Mês anterior',
+                                            ),
+                                      onPressed: () => model.move(-1),
+                                      icon: const Icon(Icons.chevron_left),
+                                    ),
+                                    IconButton(
+                                      tooltip: calendar.weekMode
+                                          ? tr('Next week', 'Próxima semana')
+                                          : tr('Next month', 'Próximo mês'),
+                                      onPressed: () => model.move(1),
+                                      icon: const Icon(Icons.chevron_right),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 16),
+                                CalendarDateGrid(model: model),
+                                const SizedBox(height: 16),
+                                const CalendarLegend(),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        if (model.isLoading && calendar.data == null)
+                          const SizedBox.shrink()
+                        else if (model.hasError)
+                          Text(
+                            tr(
+                              'Calendar data is currently unavailable.',
+                              'Os dados do calendário estão indisponíveis no momento.',
+                            ),
+                          )
+                        else ...[
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                for (final chip in calendarFilterChips(
+                                  context,
+                                  model,
+                                ))
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: chip,
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            tr('Selected agenda', 'Agenda selecionada'),
+                            style: Theme.of(context).textTheme.labelLarge,
+                          ),
+                          Text(
+                            l.formatFullDate(calendar.selected),
+                            style: Theme.of(context).textTheme.headlineSmall,
+                          ),
+                          Text(
+                            pt
+                                ? '$pendingCount pendentes · $doneCount concluídas'
+                                : '$pendingCount pending · $doneCount done',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          for (final entry in selectedEntries)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 12),
+                              child: entry.taskAggregate != null
+                                  ? TaskCard(
+                                      aggregate: entry.taskAggregate!,
+                                      onFocus: () =>
+                                          focus(entry.taskAggregate!),
+                                      onOpen: () => open(entry.taskAggregate!),
+                                      actions: actions,
+                                      streak:
+                                          model.streaks[entry
+                                              .taskAggregate!
+                                              .task
+                                              .id
+                                              .value],
+                                      onEdit: () => edit(entry.taskAggregate!),
+                                    )
+                                  : CalendarEntryCard(
+                                      entry: entry,
+                                      participants: calendar.data!.participants,
+                                    ),
+                            ),
+                          if (selectedEntries.isEmpty)
+                            Text(
+                              tr(
+                                'No entries for this day and these filters.',
+                                'Nenhuma atividade para este dia e filtros.',
+                              ),
+                            ),
+                        ],
+                      ],
+                    ),
+                    Positioned(
+                      left: 16,
+                      right: 16,
+                      bottom: 88,
+                      child: TaskUndoBanner(model: actions),
+                    ),
                   ],
-                ),
-                Positioned(
-                  left: 16,
-                  right: 16,
-                  bottom: 88,
-                  child: TaskUndoBanner(model: actions),
-                ),
-              ],
+                );
+              },
             ),
     );
   }

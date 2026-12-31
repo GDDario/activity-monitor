@@ -293,6 +293,25 @@ void main() {
     );
   });
 
+  test('a session goes on after its log is deleted', () async {
+    await running();
+    at(5);
+    await model.leave();
+    final first = (await tracking.loadLogs({taskId.value})).single;
+    await tracking.deleteLog(
+      first,
+      (await tracking.loadDetail(taskId.value)).revision,
+    );
+    at(10);
+    await model.toggle();
+
+    expect(model.failure, isNull);
+    expect(model.session!.isRunning, isFalse);
+    final log = (await tracking.loadLogs({taskId.value})).single;
+    expect(log.id, isNot(first.id));
+    expect(log.id, model.session!.logId);
+  });
+
   test('a deleted task just clears the session', () async {
     await running();
     at(10);

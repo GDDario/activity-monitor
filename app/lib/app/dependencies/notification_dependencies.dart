@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:flutter/foundation.dart';
+import 'package:app/app/dependencies/focus_dependencies.dart';
+import 'package:app/app/dependencies/task_status.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:app/app/dependencies/app_dependencies.dart';
 import 'package:app/app/dependencies/task_dependencies.dart';
@@ -18,7 +21,9 @@ import 'package:app/ui/notifications/view_models/notification_view_model.dart';
 final localNotificationServiceProvider = Provider<LocalNotificationService>((
   ref,
 ) {
-  final service = NativeLocalNotificationService();
+  final service = NativeLocalNotificationService(
+    onBackgroundAction: handleFocusAction,
+  );
   ref.onDispose(() => unawaited(service.dispose()));
   return service;
 });
@@ -57,6 +62,18 @@ final notificationViewModelProvider = FutureProvider<NotificationViewModel>((
     refresh: reconcile.execute,
     setEnabled: repository.setEnabled,
   );
+  if (!kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.android &&
+      ref.read(localNotificationServiceProvider)
+          is NativeLocalNotificationService) {
+    final disconnect = bindTaskStatus(
+      model,
+      ref.read(focusViewModelProvider),
+      pt,
+      ref.read(taskClockProvider),
+    );
+    ref.onDispose(disconnect);
+  }
   var disposed = false;
   final taps = repository.taps.listen((raw) async {
     final tap = ReminderTap.parse(raw);

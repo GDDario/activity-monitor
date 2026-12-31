@@ -21,6 +21,71 @@ void main() {
       ..add(homeTask('read'));
   });
 
+  test('a stale action reloads the current session and never retries a superseded command', () async {
+    final model = harness.model();
+    addTearDown(model.dispose);
+    await model.begin(harness.task('walk'));
+    final original = model.session!;
+    store.session = FocusSession(
+      taskId: 'read',
+      occurrenceId: harness.task('read').occurrence.id.value,
+      logId: 'replacement',
+    );
+    await model.applyNotificationAction(original.actionToken);
+    expect(model.failure, 'staleRevision');
+    expect(model.session?.taskId, 'read');
+    expect(model.session?.isRunning, isFalse);
+    await model.toggle();
+    expect(store.session?.taskId, 'read');
+    expect(store.session?.isRunning, isTrue);
+  });
+
+  test(
+    'a command meant for a replaced session leaves the new one alone',
+    () async {
+      final model = harness.model();
+      addTearDown(model.dispose);
+      await model.begin(harness.task('walk'));
+      store.session = FocusSession(
+        taskId: 'read',
+        occurrenceId: harness.task('read').occurrence.id.value,
+        logId: 'replacement',
+      );
+      await model.end();
+      expect(store.session?.logId, 'replacement');
+      expect(model.session?.logId, 'replacement');
+      expect(model.failure, 'staleRevision');
+    },
+  );
+
+  test('a write refused as stale is reloaded, not repeated', () async {
+    final model = harness.model();
+    addTearDown(model.dispose);
+    await model.begin(harness.task('walk'));
+    store.failure = 'staleRevision';
+    await model.toggle();
+    expect(model.failure, 'staleRevision');
+    expect(model.session?.isRunning, isFalse);
+    await model.toggle();
+    expect(store.session?.isRunning, isTrue);
+  });
+
+  test('a notification action survives saving the time so far, once', () async {
+    final model = harness.model();
+    addTearDown(model.dispose);
+    await model.begin(harness.task('walk'));
+    await model.toggle();
+    final shown = model.session!.actionToken;
+    now = now.add(const Duration(minutes: 5));
+    await model.leave();
+    expect(model.session!.actionToken, isNot(shown));
+    await model.applyNotificationAction(shown);
+    expect(store.session!.isRunning, isFalse);
+    // The same action again is about a state that is gone.
+    await model.applyNotificationAction(shown);
+    expect(store.session!.isRunning, isFalse);
+  });
+
   test('begin opens a ready session and toggle runs and pauses it', () async {
     final model = harness.model();
     addTearDown(model.dispose);

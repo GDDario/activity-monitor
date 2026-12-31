@@ -8,6 +8,7 @@ import 'package:app/domain/use_cases/goal_progress.dart';
 import 'package:app/domain/value_objects/goal_id.dart';
 import 'package:app/ui/core/layout/window_layout.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/ui/core/widgets/split_view.dart';
 import 'package:app/ui/progress/progress_strings.dart';
 import 'package:app/ui/progress/view_models/goal_detail_view_model.dart';
@@ -261,10 +262,11 @@ class _GoalPaneState extends ConsumerState<_GoalPane> {
                   TextButton(onPressed: _retry, child: Text(strings.retry)),
                 ],
               )
-            : Center(
-                child: CircularProgressIndicator(
-                  semanticsLabel: strings.loading,
-                ),
+            : LoadingRegion(
+                loading: true,
+                label: strings.loading,
+                placeholder: const LoadingCard(),
+                child: const SizedBox.shrink(),
               ),
       ),
     );

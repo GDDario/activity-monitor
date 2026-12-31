@@ -12,12 +12,17 @@ class FocusRecording {
   FocusRecording(
     FocusStop stop, {
     this.logExisted = false,
+    this.expected,
     this.onlySavesTime = false,
   }) : session = stop.session,
        segment = stop.stopped;
 
   /// The session to save once the time is stored; its log id may change.
   FocusSession session;
+
+  /// The stored session this stop was made from; storing fails when another
+  /// owner has changed it since.
+  FocusSession? expected;
 
   /// The focus time to store; null when no focus interval was running.
   final TimeSegment? segment;
@@ -63,7 +68,11 @@ class RecordFocusTime {
     final stored = segment != null && await _store(recording, segment);
     // Without time there is nothing to keep consistent with the session.
     if (!stored) {
-      await sessions.save(recording.session, clock());
+      await sessions.save(
+        recording.session,
+        clock(),
+        expected: recording.expected,
+      );
     }
     return recording.session;
   }
@@ -87,6 +96,8 @@ class RecordFocusTime {
           // The user changed the log's times so that this time no longer fits.
           _startNewLog(recording);
           await _append(recording, segment);
+        case 'staleRevision':
+          throw FocusFailure(e.code);
         default:
           rethrow;
       }
@@ -100,6 +111,7 @@ class RecordFocusTime {
         logId: recording.session.logId,
         segment: segment,
         session: recording.session,
+        expected: recording.expected,
       );
 
   void _startNewLog(FocusRecording recording) {

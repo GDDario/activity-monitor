@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/domain/models/local_profile.dart';
 import 'package:app/ui/core/layout/window_layout.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
@@ -111,7 +112,14 @@ class _ProfileSettingsState extends State<ProfileSettings> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (model.busy) const LinearProgressIndicator(),
+        LoadingRegion(
+          loading: model.busy,
+          label: Localizations.localeOf(context).languageCode == 'pt'
+              ? 'Carregando…'
+              : 'Loading…',
+          placeholder: const QuietThread(),
+          child: const SizedBox.shrink(),
+        ),
         if (failure != null && failure != ProfileFailure.validation)
           _failureMessage(context, failure),
         _SettingRow(
@@ -255,7 +263,14 @@ class _ProfileSettingsState extends State<ProfileSettings> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (model.busy) const LinearProgressIndicator(),
+          LoadingRegion(
+            loading: model.busy,
+            label: Localizations.localeOf(context).languageCode == 'pt'
+                ? 'Carregando…'
+                : 'Loading…',
+            placeholder: const QuietThread(),
+            child: const SizedBox.shrink(),
+          ),
           _Section(
             children: [
               Center(

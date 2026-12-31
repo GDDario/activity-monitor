@@ -5,6 +5,24 @@ import 'package:app/domain/models/calendar_data.dart';
 import 'package:app/ui/calendar/view_models/calendar_view_model.dart';
 
 void main() {
+  test('calendar reuses covered ranges and refreshes when necessary', () async {
+    var calls = 0;
+    final model = CalendarViewModel(DateTime(2024, 1, 15), () async {
+      calls++;
+      return const CalendarData([], []);
+    }, reloadOnNavigation: true);
+    addTearDown(model.dispose);
+    await model.load();
+    model.selectDate(DateTime(2024, 1, 16));
+    model.setWeekMode(true);
+    model.move(1);
+    expect(calls, 1);
+    expect(model.isLoading, isFalse);
+    model.move(4);
+    expect(calls, 2);
+    await model.load();
+    expect(calls, 3);
+  });
   test(
     'selects populated dates within the loaded range without reloading',
     () async {

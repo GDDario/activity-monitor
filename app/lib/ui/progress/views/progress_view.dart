@@ -7,6 +7,7 @@ import 'package:app/ui/core/layout/window_layout.dart';
 import 'package:app/ui/core/theme/activity_dimensions.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/core/widgets/application_shell.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/ui/core/widgets/screen_title_bar.dart';
 import 'package:app/ui/progress/progress_strings.dart';
 import 'package:app/ui/progress/view_models/progress_view_model.dart';
@@ -116,52 +117,77 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
     final open = widget.onOpenGoal;
     VoidCallback? tap(GoalId id) => open == null ? null : () => open(id);
     return [
-      ..._notices(context, model),
-      if (groups != null) ...[
-        if (groups.isNotEmpty)
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: FilledButton.icon(
-              onPressed: widget.onCreateGoal,
-              icon: const Icon(Icons.add),
-              label: Text(strings.newGoal),
+      LoadingRegion(
+        loading: groups == null && !model.unavailable,
+        label: strings.loading,
+        placeholder: const _LoadingGoals(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            LoadingRegion(
+              loading: model.loading,
+              label: strings.loading,
+              placeholder: const QuietThread(),
+              child: const SizedBox.shrink(),
             ),
-          ),
-        for (final group in groups) ...[
-          _Heading(strings.cadence(group.cadence)),
-          for (final total in group.totals) GoalTotalsRow(total: total),
-          for (final (:goal, :progress) in group.goals)
-            GoalCard(
-              key: ValueKey('goal-${goal.id.value}'),
-              goal: goal,
-              progress: progress,
-              onTap: tap(goal.id),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: ActivitySpace.md,
+              children: [
+                ..._notices(context, model),
+                if (groups != null) ...[
+                  if (groups.isNotEmpty)
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: FilledButton.icon(
+                        onPressed: widget.onCreateGoal,
+                        icon: const Icon(Icons.add),
+                        label: Text(strings.newGoal),
+                      ),
+                    ),
+                  for (final group in groups) ...[
+                    _Heading(strings.cadence(group.cadence)),
+                    for (final total in group.totals)
+                      GoalTotalsRow(total: total),
+                    for (final (:goal, :progress) in group.goals)
+                      GoalCard(
+                        key: ValueKey('goal-${goal.id.value}'),
+                        goal: goal,
+                        progress: progress,
+                        onTap: tap(goal.id),
+                      ),
+                  ],
+                  if (archived.isNotEmpty) ...[
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        onPressed: model.toggleArchived,
+                        icon: Icon(
+                          model.showArchived
+                              ? Icons.expand_less
+                              : Icons.expand_more,
+                        ),
+                        label: Text(
+                          model.showArchived
+                              ? strings.hideArchived
+                              : strings.showArchived(archived.length),
+                        ),
+                      ),
+                    ),
+                    if (model.showArchived)
+                      for (final goal in archived)
+                        GoalCard(
+                          key: ValueKey('goal-${goal.id.value}'),
+                          goal: goal,
+                          onTap: tap(goal.id),
+                        ),
+                  ],
+                ],
+              ],
             ),
-        ],
-        if (archived.isNotEmpty) ...[
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              onPressed: model.toggleArchived,
-              icon: Icon(
-                model.showArchived ? Icons.expand_less : Icons.expand_more,
-              ),
-              label: Text(
-                model.showArchived
-                    ? strings.hideArchived
-                    : strings.showArchived(archived.length),
-              ),
-            ),
-          ),
-          if (model.showArchived)
-            for (final goal in archived)
-              GoalCard(
-                key: ValueKey('goal-${goal.id.value}'),
-                goal: goal,
-                onTap: tap(goal.id),
-              ),
-        ],
-      ],
+          ],
+        ),
+      ),
     ];
   }
 }
@@ -220,10 +246,20 @@ class _Loading extends StatelessWidget {
   const _Loading();
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: CircularProgressIndicator(
-      semanticsLabel: ProgressStrings.of(context).loading,
-    ),
+  Widget build(BuildContext context) => LoadingRegion(
+    loading: true,
+    label: ProgressStrings.of(context).loading,
+    placeholder: const _LoadingGoals(),
+    child: const SizedBox.shrink(),
+  );
+}
+
+class _LoadingGoals extends StatelessWidget {
+  const _LoadingGoals();
+
+  @override
+  Widget build(BuildContext context) => const Column(
+    children: [LoadingCard(), SizedBox(height: 12), LoadingRows()],
   );
 }
 

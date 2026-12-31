@@ -814,6 +814,62 @@ decisions first. P05 includes the user's explicit clarification answer.
 ### Validation
 - [x] `dart format`, `flutter analyze` (info notices only), `flutter test`
 - [x] Android emulator check
+## Checklist layout (#35)
+
+- [x] Reproduce cramped input and spacing at 320 logical pixels.
+- [x] Separate title and actions and verify reorder and validation tests.
+
+
+## Daily schedules (#31, #39)
+
+- [x] Test switching to daily and back with specific time available.
+- [x] Remove the period control and verify recurring edits. The date stays, labelled "Starts on" (REQ-TSK-007, 2026-12-27).
+
+## Editor spacing and validation
+
+- [x] Reproduce lost history validation, stale targets and cramped tag spacing.
+- [x] Verify storage errors reach the form and disappearing targets unblock saving.
+- [x] Verify headings in both locales at regular and enlarged text.
+
+## Task card insets
+
+- [x] Measure wrapped chip bounds at 320 logical pixels.
+- [x] Verify badge insets and existing card actions.
+
+## Companion creation
+
+- [x] Test adding a person from the task sheet while preserving selected identities and title.
+- [x] Reuse the People editor and verify nested cancellation, save and refresh.
+
+## Shared focus indicator
+
+- [x] Exercise timer actions, navigation and session end from a non-Today destination.
+- [x] Place one indicator in the shared shell and verify the Focus screen and controls. On wide windows it is the sidebar card (REQ-DSK-005).
+
+### Occurrence validation follow-up (#38)
+
+- [x] Test that invalid occurrence time feedback appears by its own controls and clears on disabling the override.
+
+## Scheduled date placement
+
+- [x] Verify the scheduled date appears below frequency choices.
+- [x] Move the date control and run the schedule widget tests.
+
+## Pomodoro layout without subtasks
+
+- [x] Verify with a failing widget test that the Focus content should center without subtasks.
+- [x] Center the content without subtasks and verify scrolling and top alignment with subtasks in widget tests.
+
+## Focus timer loader
+
+- [x] Reproduce a delayed restore when opening Focus from the shared indicator.
+- [x] Verify the delayed empty track, localized status, and the determinate timer after restoration.
+
+## Editor loading feedback
+
+- [x] Verify a pending task save keeps the editor open and replaces the spinner with the shared busy treatment.
+- [x] Apply the shared busy treatment to editor saves and the shared loading treatments to goal, companion and photo selection states.
+- [x] Run focused editor, goal, tracking, profile and people tests.
 
 ## Date label by cadence (2026-12-27)
 
@@ -821,3 +877,14 @@ decisions first. P05 includes the user's explicit clarification answer.
   languages (REQ-TSK-007)
 - [x] Labels and the sentence for daily and weekly tasks
 - [x] `dart format`, `flutter analyze`, `flutter test`
+
+## Integration with the desktop layout (#43)
+
+- [x] Keep the desktop design and its requirements; apply the refinements to it.
+- [x] Renumber the focus revision migration to `0003_focus_revision`, after
+  `0002_indicator_panels`, and update the version tests.
+- [x] Test commands against a replaced session, stale writes, notification
+  actions after saving time, and a session whose log was deleted.
+- [x] `dart format`, `flutter analyze`, `flutter test`, Windows and Android debug
+  builds.
+- [ ] Check notification actions and compact screens again on an Android device.

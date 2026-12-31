@@ -23,6 +23,7 @@ final goalRepositoryProvider = FutureProvider<GoalRepository>((ref) async {
   final path = await ref.watch(databaseInitializationProvider.future);
   final repository = GoalRepository(
     GoalDatabase(path),
+    onTasksCreated: ref.watch(linkedTaskChangesProvider).add,
     newId: ref.read(uuidProvider).v7,
     clock: DateTime.now,
   );

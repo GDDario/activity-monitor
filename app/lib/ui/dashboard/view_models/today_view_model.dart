@@ -227,7 +227,9 @@ class TodayViewModel extends ChangeNotifier {
     final now = clock().toLocal();
     final requested = scope ?? _state.scope;
     final data =
-        !_state.isLoading && _state.failure == null && _loadedDay == today
+        (!_state.isLoading || _state.overview != null) &&
+            _state.failure == null &&
+            _loadedDay == today
         ? _overview.execute(entries: _state.entries, now: now, scope: requested)
         : null;
     final shownData =
@@ -266,6 +268,7 @@ class TodayViewModel extends ChangeNotifier {
       now: clock().toLocal(),
       entries: _state.entries,
       scope: _state.scope,
+      overview: _loadedDay == date ? _state.overview : null,
       streaks: _state.streaks,
     );
     notifyListeners();

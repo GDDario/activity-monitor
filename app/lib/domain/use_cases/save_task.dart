@@ -97,6 +97,20 @@ class SaveTask {
     final local = now.toLocal();
     final today = LocalDate(local.year, local.month, local.day);
     if (!draft.isNew) return _edit(draft, now.toUtc(), today, requestedRange);
+    return repository.saveTask(
+      prepareNew(draft, now: now, newId: newId, requestedRange: requestedRange),
+    );
+  }
+
+  /// Builds the same initial occurrence for standalone and goal-owned drafts.
+  static PreparedTaskSave prepareNew(
+    TaskDraft draft, {
+    required DateTime now,
+    required String Function() newId,
+    LocalDateRange? requestedRange,
+  }) {
+    final local = now.toLocal();
+    final today = LocalDate(local.year, local.month, local.day);
     final schedule = scheduleForDraft(draft);
     final date = firstTaskOccurrenceDate(schedule);
     final task = _task(draft, schedule, 0, now.toUtc(), now.toUtc());
@@ -115,18 +129,16 @@ class SaveTask {
       newId,
       excludedSlots: {date},
     );
-    return repository.saveTask(
-      PreparedTaskSave(
-        aggregate: TaskAggregate(task: task, occurrence: occurrence),
-        expected: null,
-        now: now.toUtc(),
-        today: today,
-        generated: generated,
-      ),
+    return PreparedTaskSave(
+      aggregate: TaskAggregate(task: task, occurrence: occurrence),
+      expected: null,
+      now: now.toUtc(),
+      today: today,
+      generated: generated,
     );
   }
 
-  Task _task(
+  static Task _task(
     TaskDraft draft,
     TaskSchedule schedule,
     int revision,

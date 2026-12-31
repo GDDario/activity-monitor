@@ -8,6 +8,7 @@ import 'package:app/app/dependencies/task_dependencies.dart';
 import 'package:app/domain/models/person.dart';
 import 'package:app/ui/core/layout/window_layout.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/ui/core/widgets/split_view.dart';
 import 'package:app/ui/core/widgets/summary_fact.dart';
 import 'package:app/ui/people/people_localizations.dart';
@@ -85,7 +86,12 @@ class DesktopPeople extends ConsumerWidget {
             ),
           ),
         ] else if (snapshot == null)
-          const Center(child: CircularProgressIndicator())
+          LoadingRegion(
+            loading: true,
+            label: l.text('loadingPeople'),
+            placeholder: const LoadingRows(),
+            child: const SizedBox.shrink(),
+          )
         else ...[
           _Facts(snapshot: snapshot),
           gap,
@@ -331,7 +337,12 @@ class _PersonPaneState extends ConsumerState<_PersonPane> {
                   ),
                 ],
               )
-            : const Center(child: CircularProgressIndicator()),
+            : LoadingRegion(
+                loading: true,
+                label: l.text('loadingHistory'),
+                placeholder: const LoadingRows(),
+                child: const SizedBox.shrink(),
+              ),
       ),
     );
   }

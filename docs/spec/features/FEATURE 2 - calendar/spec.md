@@ -17,7 +17,7 @@ Let users explore their scheduled activities by date, cadence, and participant.
    _(Wide windows ([FEATURE
    11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): day cells show titles
    and the selected day is listed in a pane beside the grid (REQ-DSK-012).)_
-7. REQ-CAL-007: Date labels and controls MUST support en-US and pt-BR, accessible names and selected states, keyboard focus, compact and wide layouts, and increased text size. Date and control touch targets MUST be at least 48 by 48 logical pixels; on a viewport too narrow to fit seven date targets, the date grid MUST remain horizontally scrollable and reveal the selected date.
+7. REQ-CAL-007: Date labels and controls MUST support en-US and pt-BR, accessible names and selected states, keyboard focus, compact and wide layouts, and increased text size. All seven date columns MUST fit without scrolling (#27). Keep at least 48 logical pixels of height. Date targets MUST be at least 48 wide where seven fit, and at least 44 at 320 pixels. Other controls retain 48 by 48 targets.
 8. REQ-CAL-008: Entries and participant filters MUST come from durable local data when available; counts MUST reflect stored data. Initial example entries MUST be clearly identifiable as examples. _(The preceding example-entry sentence is superseded by [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md) REQ-GOL-001–003.)_ Only explicitly stored occurrences are displayed; recurrence expansion and collaboration synchronization belong to later features.
 9. REQ-CAL-009: Application startup MUST initialize local storage and apply pending schema migrations without requiring calendar navigation. A storage failure MUST NOT be treated as an empty calendar, and MUST NOT erase existing data.
 10. REQ-CAL-010: A one-time initial seeder MUST create clearly labeled example calendar entries in the current local month, including an entry today, multiple cadences, and collaborative entries. Running the application again MUST NOT duplicate or regenerate these examples. _(Superseded by [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md) REQ-GOL-001–003.)_
@@ -68,3 +68,7 @@ Given either supported locale and a compact or wide viewport with enlarged text,
 Given pending and done entries on different dates and with different cadences or participants, when a date and filters are selected, then the pending and done counts include only matching entries on the selected date.
 
 Given an existing entry without completion status, when the schema is upgraded, then the entry is preserved and counted as pending. _(Superseded by [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md) REQ-GOL-001–003.)_
+
+## Loading (#26)
+
+The calendar MUST display localized progress above the grid using the shared loading delay and minimum display time and keep navigation available. Selecting days or weeks covered by the loaded range MUST reuse data. Moving outside coverage and explicit refreshes MUST request current data. Filtered indicators MUST reflect the same snapshot as the agenda without scanning the entire dataset for each date. Late results MUST NOT overwrite newer loads.

@@ -21,15 +21,34 @@ class FakeFocusStore implements FocusStore {
   }
 
   @override
-  Future<void> save(FocusSession next, DateTime now) async {
+  Future<void> save(
+    FocusSession next,
+    DateTime now, {
+    FocusSession? expected,
+    bool requireEmpty = false,
+  }) async {
     final code = failure;
     failure = null;
     if (code != null) throw FocusFailure(code);
+    if ((expected != null &&
+            (session?.logId != expected.logId ||
+                session?.revision != expected.revision)) ||
+        (requireEmpty && session != null)) {
+      throw const FocusFailure('staleRevision');
+    }
     session = next;
   }
 
   @override
-  Future<void> clear() async => session = null;
+  Future<void> clear({FocusSession? expected}) async {
+    if (expected != null &&
+        session != null &&
+        (session?.logId != expected.logId ||
+            session?.revision != expected.revision)) {
+      throw const FocusFailure('staleRevision');
+    }
+    session = null;
+  }
 }
 
 class FocusHarness {

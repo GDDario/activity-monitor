@@ -436,3 +436,16 @@ before Task 3 removes the old migrations.
 
 13. Assumption: Units that only exist once logged, such as `kg` of exercise sets, are not offered before a log has them, because a new task could not be linked in them yet (REQ-GOL-019, Task 29). — Impact: MEDIUM
     Assumption answer: Pending.
+
+## Goal creation with new tasks (#28)
+
+- [x] Cover nested creation, selection, cancellation and storage rollback.
+- [x] Reuse task preparation and storage in a single transaction with goal links.
+- [x] Keep selected drafts through validation and retry. Publish changes after commit.
+- [x] Verify the nested editor and existing goal tests.
+
+## Goal loading presentation
+
+- [x] Test delayed goal placeholders.
+- [x] Add a dedicated test that goal content remains visible during refresh.
+- [x] Apply shared loading regions to goal list, details and task goal section; verify existing progress displays.

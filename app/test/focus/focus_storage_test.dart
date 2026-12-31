@@ -9,6 +9,7 @@ import 'package:app/data/repositories/focus_repository.dart';
 import 'package:app/data/repositories/local_task_repository.dart';
 import 'package:app/data/repositories/tracking_repository.dart';
 import 'package:app/data/services/database/migrations.dart';
+import 'package:app/data/services/database/migrations/migration_0001_baseline.dart';
 import 'package:app/data/services/focus_database.dart';
 import 'package:app/data/services/task_database.dart';
 import 'package:app/data/services/tracking_codec.dart';
@@ -88,6 +89,67 @@ void main() {
     addTearDown(model.dispose);
     return model;
   }
+
+  test('stale session writes and clears are rejected', () async {
+    final repo = focus();
+    await repo.save(session(), now);
+    final old = (await repo.load())!;
+    final running = old.start(now);
+    await repo.save(running, now, expected: old);
+    await expectLater(
+      repo.save(old.restart(now).session, now, expected: old),
+      throwsA(
+        isA<FocusFailure>().having((e) => e.code, 'code', 'staleRevision'),
+      ),
+    );
+    await expectLater(
+      repo.clear(expected: old),
+      throwsA(
+        isA<FocusFailure>().having((e) => e.code, 'code', 'staleRevision'),
+      ),
+    );
+    expect((await repo.load())!.actionToken, running.actionToken);
+    await repo.clear(expected: running);
+  });
+
+  test('revision distinguishes a return to the same paused state', () async {
+    final initial = session();
+    final repeated = initial
+        .select(FocusPhase.shortBreak, now)
+        .session
+        .select(FocusPhase.focus, now)
+        .session;
+    expect(repeated.actionToken, isNot(initial.actionToken));
+    await focus().save(repeated, now);
+    expect((await focus().load())!.actionToken, repeated.actionToken);
+  });
+
+  test('upgrade preserves a session and initializes its revision', () async {
+    final oldPath = '${File(path).parent.path}/old.db';
+    final db = sqlite3.open(oldPath);
+    addTearDown(db.close);
+    migrateDatabase(db, migrations: const [Migration0001Baseline()]);
+    db.execute(
+      "INSERT INTO tasks(id,title,cadence,start_date) VALUES ('task','Reading','one-time','2026-12-03')",
+    );
+    db.execute(
+      "INSERT INTO focus_session(singleton,task_id,log_id,phase,interval_number,remaining_ms,ends_at_ms,running_since_ms) VALUES (1,'task','log','focus',1,1500000,2000000,500000)",
+    );
+    migrateDatabase(db);
+    expect(
+      db.select('SELECT log_id, revision FROM focus_session').single['log_id'],
+      'log',
+    );
+    expect(
+      db.select('SELECT revision FROM focus_session').single['revision'],
+      0,
+    );
+    final restored = (await FocusRepository(FocusDatabase(path: oldPath))
+        .load())!;
+    expect(restored.isRunning, isTrue);
+    expect(restored.endsAt!.millisecondsSinceEpoch, 2000000);
+    expect(restored.runningSince!.millisecondsSinceEpoch, 500000);
+  });
 
   test('a saved session survives reopening and can be cleared', () async {
     await focus().save(session().start(now), now);

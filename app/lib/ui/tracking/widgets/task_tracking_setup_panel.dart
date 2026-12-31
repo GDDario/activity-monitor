@@ -45,6 +45,12 @@ class TaskTrackingSetupPanel extends ConsumerWidget {
           TrackingFieldsForm(
             key: ValueKey('${s.type.id}-${s.type.revision}'),
             model: form,
+            fieldErrors: {
+              for (final entry in model.state.fieldErrors.entries)
+                if (entry.key.startsWith('tracking.') &&
+                    (model.state.isDirty || model.state.showErrors))
+                  entry.key.substring('tracking.'.length): entry.value,
+            },
             sideBySide: true,
             trailing: beside ? _finishField(context, l, s) : null,
           ),
@@ -73,7 +79,7 @@ class TaskTrackingSetupPanel extends ConsumerWidget {
           const SizedBox(height: 16),
           TextFormField(
             key: ValueKey('target-${s.type.id}'),
-            initialValue: s.target?.toString() ?? '',
+            initialValue: TrackingStrings.numericInput(s.target),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
               labelText: l.text('target'),
@@ -171,16 +177,16 @@ class TaskTrackingSetupPanel extends ConsumerWidget {
     BuildContext context,
     TrackingStrings l,
     TrackingSetup s,
-  ) => Wrap(
-    spacing: 8,
-    crossAxisAlignment: WrapCrossAlignment.center,
+  ) => Row(
     children: [
-      TextButton.icon(
-        icon: const Icon(Icons.event_outlined),
-        label: Text(
-          '${l.text('finishDate')}${s.finishDate == null ? '' : ': ${_finishLabel(context, s.finishDate!)}'}',
+      Expanded(
+        child: TextButton.icon(
+          icon: const Icon(Icons.event_outlined),
+          label: Text(
+            '${l.text('finishDate')}${s.finishDate == null ? '' : ': ${_finishLabel(context, s.finishDate!)}'}',
+          ),
+          onPressed: () => _pickFinish(context, s),
         ),
-        onPressed: () => _pickFinish(context, s),
       ),
       if (s.finishDate != null) _removeFinish(l, s),
     ],

@@ -1,3 +1,5 @@
+import 'package:app/domain/value_objects/tag_id.dart';
+import 'package:app/domain/value_objects/tag_name.dart';
 import 'package:app/domain/models/task.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/task_id.dart';
@@ -13,6 +15,60 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('wrapped chips respect card insets', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final names = ['study', 'a very long tag on a small phone', 'home'];
+    final date = LocalDate(2024, 1, 1);
+    final id = TaskId('legacy');
+    final aggregate = TaskAggregate(
+      task: Task(
+        id: id,
+        title: TaskTitle('A task'),
+        tags: [
+          for (final name in names)
+            TaskTag(id: TagId(name), name: TagName(name)),
+        ],
+        schedule: TaskSchedule(
+          cadence: TaskCadence.oneTime,
+          recurrenceEnabled: false,
+          startDate: date,
+        ),
+      ),
+      occurrence: TaskOccurrence(
+        id: OccurrenceId('occ'),
+        taskId: id,
+        scheduledDate: date,
+        effectiveDate: date,
+        completed: true,
+      ),
+    );
+    final actions = TaskActionsViewModel(
+      commands: {},
+      undo: (_) async => throw StateError('unused'),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TaskCard(aggregate: aggregate, actions: actions, onEdit: () {}),
+        ),
+      ),
+    );
+    addTearDown(actions.dispose);
+    final card = tester.getRect(find.byType(Card));
+    for (final name in names) {
+      final badge = tester.getRect(
+        find
+            .ancestor(
+              of: find.text('#$name'),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      expect(badge.left - card.left, greaterThanOrEqualTo(16));
+      expect(card.right - badge.right, greaterThanOrEqualTo(16));
+    }
+  });
   testWidgets(
     'completed task with unknown time offers generic completion and reopen',
     (tester) async {

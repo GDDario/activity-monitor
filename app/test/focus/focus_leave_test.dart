@@ -41,11 +41,13 @@ class _Tracking extends FakeLogs {
     required String logId,
     required TimeSegment segment,
     FocusSession? session,
+    FocusSession? expected,
   }) => focus.appendFocusSegment(
     taskId: taskId,
     logId: logId,
     segment: segment,
     session: session,
+    expected: expected,
   );
 
   @override

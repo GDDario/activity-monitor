@@ -34,8 +34,8 @@ void main() {
       expect(await File(path).exists(), isTrue);
       final db = sqlite3.open(path);
       addTearDown(db.close);
-      expect(db.select('PRAGMA user_version').single.values.single, 2);
-      expect(db.select('SELECT * FROM migrations').length, 2);
+      expect(db.select('PRAGMA user_version').single.values.single, 3);
+      expect(db.select('SELECT * FROM migrations').length, 3);
       expect(db.select('SELECT * FROM tasks'), isEmpty);
     },
   );
@@ -97,8 +97,12 @@ void main() {
         directory
             .listSync(recursive: true)
             .whereType<File>()
-            .map((file) => file.path),
-        unorderedEquals([development.path, if (hasRelease) releaseFile.path]),
+            // Windows lists them with its own separator.
+            .map((file) => file.path.replaceAll(r'\', '/')),
+        unorderedEquals([
+          for (final file in [development, if (hasRelease) releaseFile])
+            file.path.replaceAll(r'\', '/'),
+        ]),
       );
       expect(development.readAsStringSync(), corrupt);
       if (hasRelease) expect(releaseFile.readAsBytesSync(), release);

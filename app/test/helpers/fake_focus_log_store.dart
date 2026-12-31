@@ -43,6 +43,7 @@ class FakeFocusLogStore implements FocusLogStore {
     required String logId,
     required TimeSegment segment,
     FocusSession? session,
+    FocusSession? expected,
   }) async {
     appends++;
     if (missingTasks.contains(taskId)) throw const TrackingFailure('notFound');
@@ -69,7 +70,7 @@ class FakeFocusLogStore implements FocusLogStore {
     // Saved first, so that its failure leaves no time, as one transaction would.
     if (session != null) {
       try {
-        await sessions.save(session, segment.end);
+        await sessions.save(session, segment.end, expected: expected);
       } on FocusFailure catch (e) {
         throw TrackingFailure(e.code);
       }

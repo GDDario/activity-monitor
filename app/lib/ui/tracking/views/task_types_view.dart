@@ -9,6 +9,7 @@ import 'package:app/app/dependencies/tracking_dependencies.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/ui/core/layout/window_layout.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/ui/core/widgets/application_shell.dart';
 import 'package:app/ui/core/widgets/editor_dialog.dart';
 import 'package:app/ui/core/widgets/screen_title_bar.dart';
@@ -222,7 +223,12 @@ class _TaskTypesViewState extends ConsumerState<TaskTypesView>
           style: theme.bodyMedium?.copyWith(color: palette.mutedInk),
         ),
         const SizedBox(height: 20),
-        if (model.busy) const LinearProgressIndicator(),
+        LoadingRegion(
+          loading: model.busy,
+          label: l.tr('Loading…', 'Carregando…'),
+          placeholder: const QuietThread(),
+          child: const SizedBox.shrink(),
+        ),
         if (model.failure != null) ...[
           Text(l.error(model.failure)),
           Align(

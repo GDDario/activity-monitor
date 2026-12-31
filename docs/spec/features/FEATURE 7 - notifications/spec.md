@@ -96,3 +96,11 @@ PR delivery into main; see [tasks.md](tasks.md) for evidence and platform limits
 | AC-NOT-012 | Both languages/themes and compact/enlarged text / panel and editor used / accessible actions and truthful reminder labels. |
 | AC-NOT-013 | v6 database with existing data / upgrade/reopen / all data preserved and native ID allocation remains stable. |
 | AC-NOT-014 | Android app backgrounded / due reminder / native notification appears without a foreground Dart timer. |
+
+## Android status notifications (#41, #42)
+
+The existing opt-in and OS authorization MUST gate both surfaces. Each uses a stable identity separate from scheduled reminders. Private, silent updates MUST preserve the user’s alert and language settings. Off, denied, expired and cleared states MUST remove stale status.
+
+- While a focus session exists, show its task and phase, a system countdown when running and a start, pause or resume action. An action MUST apply only to the session and interval state displayed, including after reopening. Background handling MUST follow normal focus persistence and time recording. Ending the session removes the entry. This extends REQ-NOT-012 only for focus actions.
+- Focus state MUST carry a durable revision so an old action cannot become valid again after a cycle back to the same phase and countdown. Writes and clears based on a loaded session MUST reject a changed session. Migration `0003_focus_revision` adds this revision after `0002_indicator_panels`, preserving existing sessions with revision zero.
+- During queue reconciliation show the next reminder due within the next hour as a quiet, time-limited preview with the scheduled start and Calendar deep link. It MUST expire by the reminder time. Do not deliver a second alert or override per-task Off. Scheduled reminders continue independently when the app is closed. The system controls status icon visibility.

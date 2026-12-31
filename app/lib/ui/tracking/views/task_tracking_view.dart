@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:app/ui/core/layout/window_layout.dart';
 import 'package:app/ui/core/widgets/confirmation_dialog.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/domain/models/task.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/tracking_metrics.dart';
@@ -370,7 +371,12 @@ class _TaskTrackingViewState extends State<TaskTrackingView> {
   }
 
   List<Widget> _status(BuildContext context, TrackingStrings l) => [
-    if (model.busy) const LinearProgressIndicator(),
+    LoadingRegion(
+      loading: model.busy,
+      label: l.tr('Loading…', 'Carregando…'),
+      placeholder: const QuietThread(),
+      child: const SizedBox.shrink(),
+    ),
     if (model.failure != null) ...[
       Text(l.error(model.failure)),
       TextButton(

@@ -49,6 +49,7 @@ abstract interface class FocusLogStore {
     required String logId,
     required TimeSegment segment,
     FocusSession? session,
+    FocusSession? expected,
   });
 
   /// Whether log [logId] of task [taskId] is stored.
@@ -201,7 +202,8 @@ class TrackingRepository implements FocusLogStore {
   /// repeated.
   ///
   /// A [session] is saved as the focus session in the same transaction: after a
-  /// failure neither it nor the time is stored.
+  /// failure neither it nor the time is stored. When the stored session is no
+  /// longer [expected], this fails with `staleRevision`.
   ///
   /// Throws a [TrackingFailure] with `notFound` for an unknown task,
   /// `noDurationField` if there is no Duration field to hold the time,
@@ -213,12 +215,15 @@ class TrackingRepository implements FocusLogStore {
     required String logId,
     required TimeSegment segment,
     FocusSession? session,
+    FocusSession? expected,
   }) async {
     await _request('appendFocusSegment', {
       'taskId': taskId,
       'logId': logId,
       'segment': encodeTimeSegment(segment),
       if (session != null) 'session': encodeFocusSession(session),
+      'expectedLogId': expected?.logId,
+      'expectedRevision': expected?.revision,
     });
   }
 

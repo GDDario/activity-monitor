@@ -119,12 +119,12 @@ final _constraintViolation = throwsA(
 );
 
 void main() {
-  test('a fresh install has version 2 and empty indicator tables', () {
+  test('a fresh install has version 3 and empty indicator tables', () {
     final db = sqlite3.openInMemory();
     addTearDown(db.close);
     migrateDatabase(db);
 
-    expect(_version(db), 2);
+    expect(_version(db), 3);
     expect(
       _rows(db, ['indicator_panels', 'indicators']).values,
       everyElement(isEmpty),
@@ -143,7 +143,7 @@ void main() {
 
     final upgraded = sqlite3.open(path);
     addTearDown(upgraded.close);
-    expect(_version(upgraded), 2);
+    expect(_version(upgraded), 3);
     expect(
       _rows(
         upgraded,
@@ -153,11 +153,18 @@ void main() {
       ),
       Map.of(before)
         ..remove('migrations')
-        ..remove('sqlite_sequence'),
+        ..remove('sqlite_sequence')
+        ..update(
+          'focus_session',
+          (rows) => [
+            for (final row in rows) {...row, 'revision': 0},
+          ],
+        ),
     );
     expect(upgraded.select('SELECT * FROM migrations ORDER BY id'), [
       {'id': 1, 'migration': '0001_baseline', 'batch': 1},
       {'id': 2, 'migration': '0002_indicator_panels', 'batch': 2},
+      {'id': 3, 'migration': '0003_focus_revision', 'batch': 2},
     ]);
     _insertPanel(upgraded);
     expect(upgraded.select('PRAGMA foreign_key_check'), isEmpty);

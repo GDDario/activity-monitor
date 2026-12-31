@@ -53,123 +53,149 @@ class FocusSidebarCard extends StatelessWidget {
     final l = FocusStrings.of(context), theme = Theme.of(context).textTheme;
     final palette = ActivityPalette.of(context);
     final ink = palette.onContainerAction;
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        child: Material(
-          color: palette.primaryContainer,
-          borderRadius: BorderRadius.circular(12),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: open,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 12,
+    return Material(
+      color: palette.primaryContainer,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MergeSemantics(
+            child: Semantics(
+              button: true,
+              child: InkWell(
+                onTap: open,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        l.inFocusAt(session.interval),
-                        style: theme.labelMedium?.copyWith(color: ink),
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 12,
+                        children: [
+                          Text(
+                            l.inFocusAt(session.interval),
+                            style: theme.labelMedium?.copyWith(color: ink),
+                          ),
+                          Text(
+                            FocusStrings.clock(model.remaining),
+                            style: theme.headlineMedium?.copyWith(color: ink),
+                          ),
+                        ],
                       ),
-                      Text(
-                        FocusStrings.clock(model.remaining),
-                        style: theme.headlineMedium?.copyWith(color: ink),
+                      Tooltip(
+                        message: title,
+                        excludeFromSemantics: true,
+                        child: Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.bodySmall?.copyWith(color: ink),
+                        ),
                       ),
                     ],
                   ),
-                  Tooltip(
-                    message: title,
-                    excludeFromSemantics: true,
-                    child: Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.bodySmall?.copyWith(color: ink),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
-        ),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: _ToggleButton(model: model, session: session),
+          ),
+        ],
       ),
     );
   });
 }
 
-/// REQ-FOC-007: Today's way back into the current session on compact windows.
+/// Starts, pauses or resumes the session without leaving the screen.
+class _ToggleButton extends StatelessWidget {
+  const _ToggleButton({required this.model, required this.session});
+
+  final FocusViewModel model;
+  final FocusSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = FocusStrings.of(context);
+    return IconButton(
+      tooltip: l.action(session),
+      icon: Icon(
+        session.isRunning ? Icons.pause_circle_filled : Icons.play_circle_fill,
+        color: ActivityPalette.of(context).onContainerAction,
+        size: 32,
+      ),
+      onPressed: () async {
+        await model.toggle();
+        if (context.mounted && model.failure != null) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(l.failure(model.failure!))));
+        }
+      },
+    );
+  }
+}
+
+/// REQ-FOC-007: the current session above every destination on compact windows.
 class FocusBanner extends StatelessWidget {
   const FocusBanner({super.key});
 
   @override
-  Widget build(BuildContext context) => _WithSession((
-    context,
-    model,
-    session,
-    title,
-    open,
-  ) {
-    final l = FocusStrings.of(context), theme = Theme.of(context);
-    final palette = ActivityPalette.of(context);
-    final ink = palette.onContainerAction;
-    final background = palette.dark
-        ? palette.primaryContainer
-        : palette.primary;
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: Material(
-        color: background,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: open,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${l.inFocus} · ${l.interval(session.interval).toUpperCase()}',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: ink,
-                        ),
+  Widget build(BuildContext context) =>
+      _WithSession((context, model, session, title, open) {
+        final l = FocusStrings.of(context), theme = Theme.of(context).textTheme;
+        final palette = ActivityPalette.of(context);
+        final ink = palette.onContainerAction;
+        return Material(
+          color: palette.dark ? palette.primaryContainer : palette.primary,
+          child: Row(
+            children: [
+              Expanded(
+                child: Tooltip(
+                  message: l.openSession,
+                  child: InkWell(
+                    onTap: open,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
                       ),
-                      Text(
-                        FocusStrings.clock(model.remaining),
-                        style: theme.textTheme.displayLarge?.copyWith(
-                          fontSize: 38,
-                          height: 1.2,
-                          color: ink,
-                        ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.titleSmall?.copyWith(color: ink),
+                          ),
+                          Text(
+                            [
+                              FocusStrings.clock(model.remaining),
+                              l.label(session.phase),
+                              l.status(session),
+                            ].join(' · '),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.labelMedium?.copyWith(color: ink),
+                          ),
+                        ],
                       ),
-                      Text(
-                        '$title · ${l.openSession}',
-                        style: theme.textTheme.bodySmall?.copyWith(color: ink),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-                const SizedBox(width: 12),
-                CircleAvatar(
-                  radius: 24,
-                  backgroundColor: palette.dark
-                      ? palette.surface
-                      : palette.primarySoft,
-                  child: Icon(Icons.play_arrow_rounded, color: palette.primary),
-                ),
-              ],
-            ),
+              ),
+              _ToggleButton(model: model, session: session),
+              const SizedBox(width: 8),
+            ],
           ),
-        ),
-      ),
-    );
-  });
+        );
+      });
 }

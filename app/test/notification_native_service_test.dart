@@ -1,8 +1,17 @@
+import 'package:app/app/dependencies/task_status.dart';
+import 'package:app/ui/notifications/view_models/notification_view_model.dart';
+
+import 'helpers/fake_focus_store.dart';
+import 'helpers/home_fixture.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:app/data/services/local_notification_service.dart';
+import 'package:app/data/services/task_status_service.dart';
+import 'package:app/domain/models/focus_session.dart';
+import 'package:app/domain/models/task_reminder.dart';
 
 import 'helpers/fake_notification_service.dart';
 
@@ -11,6 +20,15 @@ void main() {
   const channel = MethodChannel('dexterous.com/flutter/local_notifications');
   const zoneChannel = MethodChannel('flutter_timezone');
   final calls = <MethodCall>[];
+  test('Android GMT zone can schedule local reminders', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(zoneChannel, (call) async => 'GMT');
+    final service = NativeLocalNotificationService();
+    addTearDown(service.dispose);
+    expect((await service.inspect()).allowed, isTrue);
+    final date = notificationFixture('sample').date;
+    expect(service.resolve(date, 600).toUtc().hour, 10);
+  });
   setUp(() {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     AndroidFlutterLocalNotificationsPlugin.registerWith();
@@ -50,6 +68,104 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(zoneChannel, null);
   });
+  test(
+    'status uses private expiring preview and one actionable timer',
+    () async {
+      final service = TaskStatusService();
+      final now = DateTime.utc(2027, 1, 2, 9);
+      final reminder = notificationFixture(
+        'a',
+        fireAt: now.add(const Duration(minutes: 10)),
+      );
+      final status = ReminderSnapshot(
+        enabled: true,
+        availability: ReminderAvailability.ready,
+        queued: [reminder],
+      );
+      final session = FocusSession(taskId: 'x', logId: 'log').start(now);
+      for (final tick in [0, 1]) {
+        await service.update(
+          status: status,
+          session: session,
+          title: 'Walk',
+          pt: true,
+          now: now.add(Duration(seconds: tick)),
+        );
+      }
+      final shown = calls
+          .where((c) => c.method == 'show')
+          .map((c) => c.arguments as Map)
+          .toList();
+      expect(shown, hasLength(2));
+      final preview = shown.singleWhere(
+        (m) => m['payload'] == reminder.payload,
+      );
+      final timer = shown.singleWhere((m) => m['title'] == 'Walk');
+      expect(timer['id'], isNot(preview['id']));
+      expect(preview['body'], contains('Próxima'));
+      expect(preview['platformSpecifics']['timeoutAfter'], 600000);
+      expect(timer['platformSpecifics']['ongoing'], isTrue);
+      expect(timer['platformSpecifics']['chronometerCountDown'], isTrue);
+      expect(
+        timer['platformSpecifics']['visibility'],
+        NotificationVisibility.private.index,
+      );
+      expect(timer['platformSpecifics']['actions'].single['title'], 'Pausar');
+      await service.update(
+        status: ReminderSnapshot(
+          enabled: false,
+          availability: ReminderAvailability.off,
+        ),
+        session: session,
+        title: 'Walk',
+        pt: true,
+        now: now,
+      );
+      expect(
+        calls.where((c) => c.method == 'cancel').map((c) => c.arguments['id']),
+        containsAll([preview['id'], timer['id']]),
+      );
+    },
+  );
+  test(
+    'a focus action arriving during startup waits for opt-in verification',
+    () async {
+      final native = NativeLocalNotificationService();
+      addTearDown(native.dispose);
+      await native.inspect();
+      final now = DateTime.utc(2026, 12, 3, 12);
+      final harness = FocusHarness(FakeFocusStore(), () => now)
+        ..add(homeTask('walk', title: 'Walk'));
+      final focus = harness.model();
+      addTearDown(focus.dispose);
+      await focus.begin(harness.task('walk'));
+      final notifications = NotificationViewModel(
+        refresh: ({bool request = false, bool timing = false}) async =>
+            ReminderSnapshot(
+              enabled: true,
+              availability: ReminderAvailability.ready,
+            ),
+        setEnabled: (_) async {},
+      );
+      addTearDown(notifications.dispose);
+      addTearDown(bindTaskStatus(notifications, focus, () => false, () => now));
+      handleFocusAction(
+        NotificationResponse(
+          notificationResponseType:
+              NotificationResponseType.selectedNotificationAction,
+          id: TaskStatusService.focusId,
+          actionId: TaskStatusService.toggle,
+          payload: focus.session!.actionToken,
+        ),
+      );
+      await pumpEventQueue();
+      expect(focus.session!.isRunning, isFalse);
+      await notifications.refresh();
+      await pumpEventQueue();
+      expect(focus.session!.isRunning, isTrue);
+    },
+  );
+
   test('native initialization has no permission prompt and supports cold-launch payload', () async {
     final service = NativeLocalNotificationService();
     addTearDown(service.dispose);

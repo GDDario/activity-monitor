@@ -122,6 +122,9 @@ The Progress destination and goal screens apply the system above. Screenshots in
 - **Calm wording:** a missed period is "Needs attention", an exceeded goal is "Exceeded", empty states invite ("Set your first goal", "Create a goal whenever you are ready for the next one"), and failures are plain ("Goals are unavailable right now.") with Try again. No streak pressure or urgency.
 - **Layouts:** lists and details use the full width on compact screens and remain readable at wide sizes. They are checked at 320px with doubled text, in light and dark themes, in English and Portuguese.
 
+- **Loading:** nothing for the first 300 ms, then a calm shape of the content, a quiet thread over content already shown, or a labelled ring, for at least 500 ms (`ui/core/widgets/loaders.dart`). Buttons keep their size while busy. Reduced motion keeps them still.
+- **Focus indicator:** on compact windows one bar above every destination shows the session, its remaining time and start or pause.
+
 ## 9. Wide Layout (as built)
 
 Windows at least 840 logical pixels wide are arranged for a pointer and a keyboard; narrower ones keep the phone layout. The behavior is specified in `docs/spec/features/FEATURE 11 - desktop layout/`.

@@ -53,7 +53,9 @@ void main() {
 
     // Popovers and dialogs too.
     await tester.tap(find.byTooltip('Open notifications'));
-    await tester.pumpAndSettle();
+    // Its loading status keeps moving while no platform answers.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     _expectTargets(tester, _window);
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();

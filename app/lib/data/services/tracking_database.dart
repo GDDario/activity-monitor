@@ -617,6 +617,10 @@ Map<String, Object?> trackingOperation(Database db, Map<String, Object?> r) {
     return {};
   }
   if (op == 'appendFocusSegment') {
+    if (r['expectedLogId'] case final String expected
+        when !holdsFocusSession(db, expected, r['expectedRevision'])) {
+      throw const TrackingStorageConflict('staleRevision');
+    }
     _appendFocusSegment(
       db,
       taskId: r['taskId'] as String,

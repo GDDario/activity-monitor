@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:app/app/dependencies/goal_dependencies.dart';
+import 'package:app/app/dependencies/task_dependencies.dart';
 import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/use_cases/goal_task_compatibility.dart';
 import 'package:app/domain/value_objects/goal_id.dart';
@@ -12,9 +13,11 @@ import 'package:app/ui/core/layout/window_layout.dart';
 import 'package:app/ui/core/theme/activity_dimensions.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/core/widgets/editor_dialog.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/ui/progress/progress_strings.dart';
 import 'package:app/ui/progress/view_models/goal_editor_view_model.dart';
 import 'package:app/ui/progress/widgets/goal_select.dart';
+import 'package:app/ui/tasks/views/open_task_editor.dart';
 import 'package:app/ui/tracking/tracking_strings.dart';
 import 'package:app/ui/tracking/widgets/tracking_surface.dart';
 
@@ -98,13 +101,11 @@ class _GoalEditorSheetState extends State<GoalEditorSheet> {
             ? null
             : FilledButton(
                 onPressed: model.saving ? null : _save,
-                child: model.saving
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(strings.save),
+                child: BusyLabel(
+                  busy: model.saving,
+                  label: strings.save,
+                  busyLabel: strings.saving,
+                ),
               ),
         child: _content(strings, columns),
       );
@@ -112,11 +113,17 @@ class _GoalEditorSheetState extends State<GoalEditorSheet> {
   );
 
   Widget _content(ProgressStrings strings, bool columns) {
-    if (model.loading) {
-      return Center(
-        child: CircularProgressIndicator(semanticsLabel: strings.loading),
-      );
-    }
+    return LoadingRegion(
+      loading: model.loading,
+      label: strings.loading,
+      placeholder: const LoadingRows(),
+      child: model.loading
+          ? const SizedBox.shrink()
+          : _loadedContent(strings, columns),
+    );
+  }
+
+  Widget _loadedContent(ProgressStrings strings, bool columns) {
     if (model.loadFailure case final code?) {
       return _Notice(
         code == 'notFound' ? strings.goalGone : strings.unavailable,
@@ -307,14 +314,28 @@ class _Form extends StatelessWidget {
     final typesToCreate = model.typesToCreate;
     final tasks = <Widget>[
       _Heading(strings.tasks),
+      if (model.creating)
+        Builder(
+          builder: (context) => OutlinedButton.icon(
+            onPressed: () => openTaskEditor(
+              context,
+              TaskEditorRequest(date: draft.startDate),
+              stage: model.stageTask,
+            ),
+            icon: const Icon(Icons.add_task),
+            label: Text(strings.createTask),
+          ),
+        ),
       ...problemOf('tasks'),
+      if (model.creating && draft.measure == GoalMeasureKind.time)
+        Text(strings.timeNeedsDuration),
       if (typesToCreate.isNotEmpty)
         Text(
           strings.createTaskOfType(
             typesToCreate.map(TrackingStrings.of(context).type),
           ),
         )
-      else if (!model.hasTasks)
+      else if (!model.hasTasks && !model.creating)
         Text(strings.noTasksToLink),
       for (final option in model.options)
         _TaskChoice(model: model, option: option),
@@ -411,7 +432,10 @@ class _TaskChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = ProgressStrings.of(context);
     final tracking = TrackingStrings.of(context);
-    final note = _note(strings);
+    final note = [
+      if (model.isPending(option.id)) strings.newWithGoal,
+      ?_note(strings),
+    ].join('\n');
     final metrics = {
       for (final m in option.metrics)
         m.id: m.builtin ? tracking.text(m.label) : m.label,
@@ -430,7 +454,7 @@ class _TaskChoice extends StatelessWidget {
               ? (value) => model.toggleTask(option.id, value!)
               : null,
           title: Text(option.title),
-          subtitle: note == null ? null : Text(note),
+          subtitle: note.isEmpty ? null : Text(note),
         ),
         if (option.selected && metrics.length > 1)
           GoalSelect<String>(

@@ -1,11 +1,39 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:app/app/dependencies/people_dependencies.dart';
 import 'package:app/ui/core/widgets/confirmation_dialog.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/domain/models/person.dart';
 import 'package:app/ui/core/layout/window_layout.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/core/widgets/editor_dialog.dart';
 import 'package:app/ui/people/people_localizations.dart';
 import 'package:app/ui/people/view_models/people_view_model.dart';
+
+/// Returns the person the editor saved.
+Future<Person?> editPerson(
+  BuildContext context,
+  WidgetRef ref,
+  Person? person,
+) async {
+  PersonEditorViewModel? model;
+  try {
+    model = await ref.read(personEditorFactoryProvider)(person);
+    if (context.mounted) await PersonEditorSheet.show(context, model);
+    return model.savedPerson;
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(PeopleLocalizations.of(context).text('unavailable')),
+        ),
+      );
+    }
+    return null;
+  } finally {
+    model?.dispose();
+  }
+}
 
 class PersonEditorSheet extends StatelessWidget {
   const PersonEditorSheet({super.key, required this.model});
@@ -194,13 +222,11 @@ class PersonEditorSheet extends StatelessWidget {
                   Navigator.pop(context);
                 }
               },
-        child: s.saving
-            ? const SizedBox(
-                height: 24,
-                width: 24,
-                child: CircularProgressIndicator(),
-              )
-            : Text(l.text('save')),
+        child: BusyLabel(
+          busy: s.saving,
+          label: l.text('save'),
+          busyLabel: l.text('saving'),
+        ),
       );
       return PopScope(
         canPop: !s.saving && !s.dirty,

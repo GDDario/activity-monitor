@@ -148,8 +148,8 @@ baseline; it MUST NOT replace real data with the export's example content.
     workflows remain separate features. The export's decorative presence/unread
     dots and fake portraits are omitted until backed by actual features.
 
-**REQ-HOM-013 (revised 2026-12-03):** Home MUST show the In Focus card when a
-session exists, a compact rhythm card (ring, count, remaining, next and
+**REQ-HOM-013 (revised 2026-12-03):** The shared focus indicator shows an existing
+session above Home (FEATURE 3, #29). Home MUST show a compact rhythm card (ring, count, remaining, next and
 collaborative), text scope chips and the grouped agenda. Task types and Finished
 tasks open from the navigation drawer instead of Home.
 _(Today also shows a compact "This week" goals card; see
@@ -253,3 +253,7 @@ Their identifiers are retained for traceability in the plan and future checklist
 | H05 | Morning, afternoon/evening and any-time groups; pending-first ordering inside each group; Calendar unchanged. |
 | H06 | Optional two-line Home notes preview with full text through Edit; accepted shared task-card behavior. |
 | H07 | Preserve current destinations; focus sessions follow Tasks REQ-FOC; new collaboration/profile/notification workflows remain outside this delivery. |
+
+## Today loading presentation
+
+The Today header and navigation MUST remain available while the initial data loads. An initial load that lasts 300 ms MUST show an empty progress track and summary and agenda skeletons. A same-day refresh MUST retain the last loaded content and show a quiet thread during a sustained refresh. Loading shapes MUST be hidden from assistive technology and each loading region MUST expose one localized status.

@@ -150,3 +150,11 @@ and iOS native delivery are not claimed as verified by the debug APK check.
 | AC-NOT-012 | EN/PT localization, four compact doubled-text accessibility cases, Tab/Space keyboard test, heading regression and all 164 captures. |
 | AC-NOT-013 | v6 upgrade, constraints, rollback, stable IDs/reopen and existing task/People/Profile migration suites. |
 | AC-NOT-014 | Real Android system alarm and background-delivered notification captured through the production native adapter. |
+
+## Android status controls and preview
+
+- [x] Persist focus revisions in migration 0003; verify a running baseline session survives upgrade, stale writes and clears are rejected, and repeated states have distinct action tokens.
+- [x] Test Android timer actions, stable IDs, stale taps, localized preview expiry and disabled cleanup.
+- [x] Publish quiet private status and synchronize focus commands without duplicate logs.
+- [x] Connect opt-in, permission, locale, queue and session changes. Verify plugin request data.
+- [x] Build Android and exercise notification shade, background actions and status icons on a device. Android 15 (API 35) showed a silent upcoming reminder and current focus entry. Start, pause at 24:53, and resume kept the in-app timer synchronized. A GMT emulator uncovered a missing zone alias. The regression test and native delivery passed after mapping GMT to UTC.

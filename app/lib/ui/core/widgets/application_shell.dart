@@ -16,6 +16,7 @@ import 'package:app/ui/core/theme/activity_dimensions.dart';
 import 'package:app/ui/core/layout/window_layout.dart';
 import 'package:app/ui/core/widgets/desktop_header.dart';
 import 'package:app/ui/core/widgets/desktop_sidebar.dart';
+import 'package:app/ui/focus/widgets/focus_banner.dart';
 
 export 'package:app/ui/core/widgets/desktop_header.dart' show PrimaryAction;
 
@@ -187,7 +188,9 @@ class _ApplicationShellState extends ConsumerState<ApplicationShell> {
                       builder: (context, constraints) => Column(
                         children: [
                           if (wide)
-                            _region(2, _header(context, constraints.maxHeight)),
+                            _region(2, _header(context, constraints.maxHeight))
+                          else
+                            const FocusBanner(),
                           Expanded(
                             key: const ValueKey('body'),
                             child: Center(

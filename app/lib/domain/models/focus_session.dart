@@ -28,6 +28,7 @@ class FocusSession {
     required this.logId,
     this.phase = FocusPhase.focus,
     this.interval = 1,
+    this.revision = 0,
     Duration? remaining,
     DateTime? endsAt,
     DateTime? runningSince,
@@ -40,6 +41,7 @@ class FocusSession {
         runningSince != null && (endsAt == null || phase != FocusPhase.focus) ||
         interval < 1 ||
         interval > intervals ||
+        revision < 0 ||
         pausedRemaining.isNegative ||
         pausedRemaining > phase.length) {
       throw ArgumentError('Invalid focus session');
@@ -58,12 +60,22 @@ class FocusSession {
   final String logId;
   final FocusPhase phase;
   final int interval;
+  final int revision;
   final Duration pausedRemaining;
   final DateTime? endsAt;
 
   /// When the running focus interval began; null when paused or in a break.
   final DateTime? runningSince;
 
+  /// Identifies the exact state that a notification action was issued for.
+  String get actionToken => [
+    logId,
+    revision,
+    interval,
+    phase.name,
+    endsAt?.millisecondsSinceEpoch,
+    pausedRemaining.inMilliseconds,
+  ].join(':');
   bool get isRunning => endsAt != null;
 
   Duration remainingAt(DateTime now) {
@@ -117,6 +129,7 @@ class FocusSession {
     logId: id,
     phase: phase,
     interval: interval,
+    revision: revision,
     remaining: pausedRemaining,
     endsAt: endsAt,
     runningSince: runningSince,
@@ -177,6 +190,7 @@ class FocusSession {
     logId: logId,
     phase: phase ?? this.phase,
     interval: interval ?? this.interval,
+    revision: revision + 1,
     remaining: remaining,
     endsAt: endsAt,
     runningSince: runningSince,

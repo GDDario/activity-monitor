@@ -235,7 +235,8 @@ List<TaskRow> readCompletedOccurrences(
 );
 
 class TaskDatabaseConflict implements Exception {
-  const TaskDatabaseConflict(this.code);
+  const TaskDatabaseConflict(this.code, [this.fields = const {}]);
+  final Map<String, String> fields;
   final String code;
 }
 
@@ -350,8 +351,12 @@ void _writeOccurrence(
   );
 }
 
-Map<String, Object?> commitTaskSave(Database db, Map<String, Object?> request) {
-  db.execute('BEGIN IMMEDIATE');
+Map<String, Object?> commitTaskSave(
+  Database db,
+  Map<String, Object?> request, {
+  bool manageTransaction = true,
+}) {
+  if (manageTransaction) db.execute('BEGIN IMMEDIATE');
   try {
     final task = Map<String, Object?>.from(request['task'] as Map);
     final occurrence = Map<String, Object?>.from(request['occurrence'] as Map);
@@ -367,7 +372,11 @@ Map<String, Object?> commitTaskSave(Database db, Map<String, Object?> request) {
           taskId: taskId,
         );
       } on TrackingStorageConflict catch (failure) {
-        throw TaskDatabaseConflict(failure.code);
+        throw TaskDatabaseConflict(failure.code, {
+          for (final entry in failure.fields.entries)
+            'tracking.${entry.key == 'currentPage' ? 'totalPages' : entry.key}':
+                entry.value,
+        });
       }
     } else {
       // Historical migration tests and old-schema tooling keep their original contract.
@@ -555,10 +564,10 @@ Map<String, Object?> commitTaskSave(Database db, Map<String, Object?> request) {
     for (final date in dates) {
       LocalDate.parse(date);
     }
-    db.execute('COMMIT');
+    if (manageTransaction) db.execute('COMMIT');
     return {'aggregate': graph, 'dates': dates.toList(), 'changed': true};
   } catch (_) {
-    db.execute('ROLLBACK');
+    if (manageTransaction) db.execute('ROLLBACK');
     rethrow;
   }
 }

@@ -234,6 +234,46 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
+  testWidgets(
+    'type manager separates available and hidden types at large text',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final repo = _Repository();
+      addTearDown(repo.dispose);
+      final model =
+          TrackingViewModel(repo, newId: () => 'new', clock: DateTime.now)
+            ..types = [
+              generalTaskType(),
+              TaskType(id: 'custom', name: 'Weekend reading', icon: 'book'),
+              builtinTaskTypes()
+                  .firstWhere((t) => t.icon == 'study')
+                  .copyWith(hidden: true),
+            ];
+      addTearDown(model.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ActivityTheme.dark(),
+          locale: const Locale('pt', 'BR'),
+          supportedLocales: const [Locale('pt', 'BR')],
+          localizationsDelegates: _delegates,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2)),
+            child: child!,
+          ),
+          home: TypeManagerView(model: model),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Personalizados (1)'), findsOneWidget);
+      expect(find.text('Padrão (1)'), findsOneWidget);
+      expect(find.text('Ocultos (1)'), findsOneWidget);
+      expect(find.text('Mostrar'), findsOneWidget);
+      expect(find.text('Editar'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
   testWidgets('type manager renders immutable defaults and custom creation', (
     tester,
   ) async {
@@ -285,6 +325,7 @@ void main() {
       bool compact = true,
       TaskType? type,
       List<TimeSegment> stored = const [],
+      num storedDuration = 1800,
     }) async {
       tester.view.physicalSize = compact
           ? const Size(320, 640)
@@ -317,7 +358,7 @@ void main() {
                 taskId: 'task',
                 recordedAt: stored.first.start,
                 type: type,
-                values: const {'duration': 1800},
+                values: {'duration': storedDuration},
                 segments: stored,
               ),
       );
@@ -356,6 +397,25 @@ void main() {
         });
 
     Finder durationInput() => find.byType(TextFormField).first;
+
+    testWidgets(
+      'duration display truncates while unchanged save preserves precision',
+      (tester) async {
+        final (model, repository) = await show(
+          tester,
+          compact: false,
+          stored: [segment(at(14), at(15))],
+          storedDuration: 1800.75,
+        );
+        expect(
+          tester.widget<TextFormField>(durationInput()).initialValue,
+          '1800',
+        );
+        expect(await model.save(), isTrue);
+        expect(repository.saved.single.values['duration'], 1800.75);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
 
     Future<void> reveal(WidgetTester tester, Finder finder) async {
       await tester.ensureVisible(finder);

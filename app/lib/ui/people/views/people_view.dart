@@ -7,6 +7,7 @@ import 'package:app/domain/models/person.dart';
 import 'package:app/ui/core/layout/window_layout.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/core/widgets/application_shell.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/ui/core/widgets/screen_title_bar.dart';
 import 'package:app/ui/people/people_localizations.dart';
 import 'package:app/ui/people/view_models/people_view_model.dart';
@@ -16,32 +17,6 @@ import 'package:app/ui/people/views/desktop_people.dart';
 import 'package:app/ui/people/views/person_editor_sheet.dart';
 import 'package:app/ui/people/views/person_detail_sheet.dart';
 import 'package:app/ui/tasks/widgets/task_undo_banner.dart';
-
-/// Returns the identity of the person the editor saved.
-Future<String?> editPerson(
-  BuildContext context,
-  WidgetRef ref,
-  Person? person,
-) async {
-  PersonEditorViewModel? model;
-  try {
-    model = await ref.read(personEditorFactoryProvider)(person);
-    if (!context.mounted) return null;
-    await PersonEditorSheet.show(context, model);
-    return model.state.saved ? model.state.draft.id : null;
-  } catch (_) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(PeopleLocalizations.of(context).text('unavailable')),
-        ),
-      );
-    }
-    return null;
-  } finally {
-    model?.dispose();
-  }
-}
 
 /// Opens [person]'s details over the directory.
 Future<void> openPerson(
@@ -86,7 +61,7 @@ class _PeopleViewState extends ConsumerState<PeopleView> {
   }
 
   Future<void> _create() async {
-    final id = await editPerson(context, ref, null);
+    final id = (await editPerson(context, ref, null))?.id;
     if (mounted && id != null) _created.value = id;
   }
 
@@ -119,24 +94,33 @@ class _PeopleViewState extends ConsumerState<PeopleView> {
       child: Stack(
         children: [
           Positioned.fill(
-            child: asyncModel.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (_, _) => Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(l.text('unavailable')),
-                    TextButton(
-                      onPressed: () => ref.invalidate(peopleViewModelProvider),
-                      child: Text(l.text('retry')),
-                    ),
-                  ],
-                ),
+            child: LoadingRegion(
+              loading: asyncModel.isLoading && !asyncModel.hasValue,
+              label: l.text('loadingPeople'),
+              placeholder: const SingleChildScrollView(
+                padding: EdgeInsets.all(16),
+                child: LoadingRows(),
               ),
-              data: (model) => _PeopleBody(
-                model: model,
-                created: _created,
-                onCreate: _create,
+              child: asyncModel.when(
+                loading: () => const SizedBox.shrink(),
+                error: (_, _) => Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(l.text('unavailable')),
+                      TextButton(
+                        onPressed: () =>
+                            ref.invalidate(peopleViewModelProvider),
+                        child: Text(l.text('retry')),
+                      ),
+                    ],
+                  ),
+                ),
+                data: (model) => _PeopleBody(
+                  model: model,
+                  created: _created,
+                  onCreate: _create,
+                ),
               ),
             ),
           ),
@@ -288,36 +272,54 @@ class _PeopleBodyState extends ConsumerState<_PeopleBody> {
             ),
           ),
           const SizedBox(height: 12),
-          if (s.loading && snapshot == null)
-            const Center(child: CircularProgressIndicator())
-          else if (s.failure != null) ...[
-            Text(l.text('unavailable')),
-            TextButton.icon(
-              onPressed: model.load,
-              icon: const Icon(Icons.refresh),
-              label: Text(l.text('retry')),
+          LoadingRegion(
+            loading: s.loading && snapshot == null,
+            label: l.text('loadingPeople'),
+            placeholder: const LoadingRows(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (s.failure != null) ...[
+                  Text(l.text('unavailable')),
+                  TextButton.icon(
+                    onPressed: model.load,
+                    icon: const Icon(Icons.refresh),
+                    label: Text(l.text('retry')),
+                  ),
+                ] else if (snapshot != null) ...[
+                  LoadingRegion(
+                    loading: s.loading,
+                    label: l.text('loadingPeople'),
+                    placeholder: const QuietThread(),
+                    child: const SizedBox.shrink(),
+                  ),
+                  PeopleOverview(snapshot: snapshot),
+                  const SizedBox(height: 24),
+                  _Filters(selected: s.filter, onSelected: model.setFilter),
+                  const SizedBox(height: 16),
+                  if (people.isEmpty) ...[
+                    Text(
+                      l.text(snapshot.people.isEmpty ? 'empty' : 'noResults'),
+                    ),
+                    if (snapshot.people.isNotEmpty)
+                      TextButton(
+                        onPressed: _clear,
+                        child: Text(l.text('reset')),
+                      ),
+                  ],
+                  for (final person in people)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _PersonCard(
+                        person: person,
+                        stats: snapshot.stats[person.id] ?? const PersonStats(),
+                        onTap: () => openPerson(context, ref, model, person),
+                      ),
+                    ),
+                ],
+              ],
             ),
-          ] else if (snapshot != null) ...[
-            if (s.loading) const LinearProgressIndicator(),
-            PeopleOverview(snapshot: snapshot),
-            const SizedBox(height: 24),
-            _Filters(selected: s.filter, onSelected: model.setFilter),
-            const SizedBox(height: 16),
-            if (people.isEmpty) ...[
-              Text(l.text(snapshot.people.isEmpty ? 'empty' : 'noResults')),
-              if (snapshot.people.isNotEmpty)
-                TextButton(onPressed: _clear, child: Text(l.text('reset'))),
-            ],
-            for (final person in people)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: _PersonCard(
-                  person: person,
-                  stats: snapshot.stats[person.id] ?? const PersonStats(),
-                  onTap: () => openPerson(context, ref, model, person),
-                ),
-              ),
-          ],
+          ),
         ],
       );
     },
