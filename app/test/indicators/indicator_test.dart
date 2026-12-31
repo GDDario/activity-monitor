@@ -167,7 +167,7 @@ void main() {
       {number, progress, list},
       {IndicatorSourceKind.everything},
     ),
-    IndicatorMeasure.goal: ({progress}, {IndicatorSourceKind.goal}),
+    IndicatorMeasure.goal: ({number, progress}, {IndicatorSourceKind.goal}),
   };
 
   for (final measure in IndicatorMeasure.values) {

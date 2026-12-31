@@ -41,8 +41,7 @@ bool requiresWideIndicator(IndicatorView view) => switch (view) {
 };
 
 Set<IndicatorView> viewsFor(IndicatorMeasure measure, IndicatorSource source) {
-  final views = <IndicatorView>{};
-  if (measure != IndicatorMeasure.goal) views.add(IndicatorView.number);
+  final views = {IndicatorView.number};
   if ({
     IndicatorMeasure.completedTasks,
     IndicatorMeasure.trackedTime,

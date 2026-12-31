@@ -201,6 +201,8 @@ class IndicatorEditorViewModel extends ChangeNotifier {
     final available = _availableSources.toList();
     if (!available.contains(source)) _source = available.firstOrNull;
     if (!periodChoice) _period = null;
+    // A goal is first offered against its target.
+    if (choice.measure == IndicatorMeasure.goal) _view = IndicatorView.progress;
     _keepValidView();
     unawaited(refreshPreview());
   }

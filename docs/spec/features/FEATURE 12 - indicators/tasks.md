@@ -145,6 +145,21 @@ Feature 9 and Feature 11 specs
 - [x] Update the architecture, the design reference and the superseded statements.
 - [x] Pass the quality gates.
 
+## Task 8: A goal as a number
+
+**What to build:** One goal also offers Number, which shows the amount reached
+instead of the percentage. Progress stays the first choice.
+**Files likely affected:** `app/lib/domain/models/indicator.dart`,
+`app/lib/ui/indicators/`, `app/test/indicators/`
+**Acceptance criteria:** AC-IND-021. No migration: the stored presentations already
+include Number.
+**Dependencies:** Tasks 4 and 5
+
+- [x] Write failing tests for the offered presentations, the editor, saving and the
+      tile, for counts and time; then implement them.
+- [x] Add the tile to the fit matrix.
+- [x] Pass the quality gates.
+
 ## Review checkpoint
 
 Before relying on the numbers, use the Overview panel for a few days beside Progress
