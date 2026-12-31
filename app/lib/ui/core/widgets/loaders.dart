@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:app/ui/core/theme/activity_palette.dart';
 
@@ -78,7 +78,10 @@ Future<T> whileLoading<T>(
   String label,
   Future<T> Function() work,
 ) async {
-  final overlay = Overlay.of(context, rootOverlay: true);
+  // The context of the root navigator itself has no overlay above it.
+  final overlay =
+      Overlay.maybeOf(context, rootOverlay: true) ??
+      Navigator.of(context, rootNavigator: true).overlay!;
   OverlayEntry? entry;
   final minimum = Completer<void>();
   final delay = Timer(const Duration(milliseconds: 300), () {

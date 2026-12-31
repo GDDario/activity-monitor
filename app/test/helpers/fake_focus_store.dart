@@ -11,8 +11,14 @@ class FakeFocusStore implements FocusStore {
   FocusSession? session;
   String? failure;
 
+  /// Runs as a load starts, to change the row between two reads.
+  void Function()? beforeLoad;
+
   @override
-  Future<FocusSession?> load() async => session;
+  Future<FocusSession?> load() async {
+    beforeLoad?.call();
+    return session;
+  }
 
   @override
   Future<void> save(
@@ -36,6 +42,7 @@ class FakeFocusStore implements FocusStore {
   @override
   Future<void> clear({FocusSession? expected}) async {
     if (expected != null &&
+        session != null &&
         (session?.logId != expected.logId ||
             session?.revision != expected.revision)) {
       throw const FocusFailure('staleRevision');
@@ -48,10 +55,13 @@ class FocusHarness {
   FocusHarness(this.store, this.clock);
   final FakeFocusStore store;
   final DateTime Function() clock;
-  final logs = FakeFocusLogStore();
+  late final logs = FakeFocusLogStore(store);
   final Map<String, TaskAggregate> tasks = {};
   final List<(SubtaskId, bool)> checked = [];
   TaskFailureCode? loadFailure;
+
+  /// Runs while an occurrence is being loaded.
+  void Function()? onLoadTask;
 
   /// Task-only sessions: titles by task id, and the tasks that are finished.
   final Map<String, String> titles = {};
@@ -69,6 +79,7 @@ class FocusHarness {
     newLogId: _newLogId,
     logs: () async => logs,
     loadTask: (taskId, occurrenceId) async {
+      onLoadTask?.call();
       if (loadFailure case final code?) return TaskError(TaskFailure(code));
       final value = tasks[taskId.value]!;
       if (value.occurrence.isDeleted) {

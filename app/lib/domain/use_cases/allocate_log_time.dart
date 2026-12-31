@@ -5,6 +5,12 @@ import 'package:app/domain/value_objects/time_segment.dart';
 /// Returns the instant at which [date] begins in the calendar being used.
 typedef StartOfDay = DateTime Function(LocalDate date);
 
+/// Days of activity, including sessions with zero or unrecorded duration.
+Iterable<LocalDate> logActivityDates(ActivityLog log, StartOfDay startOfDay) =>
+    log.segments.isEmpty
+    ? [localDateOf(log.recordedAt, startOfDay)]
+    : elapsedByDate(log.segments, startOfDay).keys;
+
 /// [StartOfDay] of the device calendar.
 DateTime deviceStartOfDay(LocalDate date) =>
     DateTime(date.year, date.month, date.day);

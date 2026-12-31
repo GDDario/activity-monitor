@@ -19,8 +19,9 @@ void main() {
   late String path;
   late ProfileRepository repo;
   setUp(() {
-    dir = Directory('../.scratches/profile-validation')
-        .createTempSync('storage-');
+    dir = (Directory(
+      '../.scratches/profile-validation',
+    )..createSync(recursive: true)).createTempSync('storage-');
     path = '${dir.path}/test.db';
     initializeDatabaseAtPath(path);
     repo = LocalProfileRepository(ProfileDatabase(path: path));
@@ -106,7 +107,7 @@ void main() {
     expect(result['failure'], 'storageUnavailable');
     expect((await repo.load()).value!.name.value, 'Robin');
     final db = sqlite3.open(path);
-    expect(db.select('PRAGMA user_version').single.values.single, 2);
+    expect(db.select('PRAGMA user_version').single.values.single, 3);
     db.close();
   });
   test(

@@ -59,6 +59,7 @@ Support both **solo productivity and lightweight collaboration** as first-class 
 - Favor predictable, low-friction interactions.
 - Use progressive disclosure to prevent unnecessary complexity.
 - Provide clear feedback without excessive animations or notifications.
+- Change screens at once, without a transition animation (REQ-NAV-011).
 - Make primary actions obvious while keeping secondary actions visually restrained.
 
 ## 4. Content and Brand Voice
@@ -120,3 +121,48 @@ The Progress destination and goal screens apply the system above. Screenshots in
 - **Today "This week" card:** a tappable card on Today, shown only while a weekly goal is active, giving a one-line summary of goals met and in progress and opening Progress.
 - **Calm wording:** a missed period is "Needs attention", an exceeded goal is "Exceeded", empty states invite ("Set your first goal", "Create a goal whenever you are ready for the next one"), and failures are plain ("Goals are unavailable right now.") with Try again. No streak pressure or urgency.
 - **Layouts:** lists and details use the full width on compact screens and remain readable at wide sizes. They are checked at 320px with doubled text, in light and dark themes, in English and Portuguese.
+
+- **Loading:** nothing for the first 300 ms, then a calm shape of the content, a quiet thread over content already shown, or a labelled ring, for at least 500 ms (`ui/core/widgets/loaders.dart`). Buttons keep their size while busy. Reduced motion keeps them still.
+- **Focus indicator:** on compact windows one bar above every destination shows the session, its remaining time and start or pause.
+
+## 9. Wide Layout (as built)
+
+Windows at least 840 logical pixels wide are arranged for a pointer and a keyboard; narrower ones keep the phone layout. The behavior is specified in `docs/spec/features/FEATURE 11 - desktop layout/`.
+
+- **Sidebar:** 232px, always shown: the mark and name, Today, Calendar, Progress, Indicators and People, a divider, Task types and Finished tasks, the focus session while there is one, and Profile with the saved name and picture at the bottom. The active entry has a filled pill and heavier weight, not color alone.
+- **Header:** one row that stays while the content scrolls: serif title (at most two lines), short phrase, secondary actions, notifications, and the main create action as a filled pill that names its shortcut where it has one. It wraps when it does not fit.
+- **List with pane:** the list on the left and the selected item in a pane on the canvas color with a left border, 300 to 420px depending on the screen. The pane scrolls on its own and gives way when both do not fit at a readable width. The selected row has a tinted background and a bar at its leading edge.
+- **Rows:** compact rows separated by hairlines rather than cards. A row is at least 40px high (task rows 52px, table rows 56px); icon buttons keep 48px targets.
+- **Dialogs:** centered and bounded (editors 860px in two columns, the right one muted; smaller forms 520 to 560px), with actions that stay visible: Cancel and one main action. Short number fields share a row, and a few choices are a segmented control.
+- **Messages:** a floating bar at most 520px wide, centered in the content area above the place of the Undo bar, never over the sidebar.
+- **Text:** typed and body text use the 15px body size; the serif is kept for titles and key figures.
+- **Motion:** only the sidebar mark and the first-run plant move, in short bursts with stillness between them. The mark's leaves stir for about 5 seconds and rest for about 9; the plant sways for about 4, rests 3, bends in a gust and springs back for about 4, and rests 3. Motion carries no information, is not announced, requests no frames at rest, and stops with reduced motion.
+
+## 10. Indicators (as built)
+
+Panels follow "management at a glance": few numbers, large, and readable from a distance. The behavior is specified in `docs/spec/features/FEATURE 12 - indicators/`.
+
+- **Tile:** a white card with a hairline border and 16px corners: a 13px name, a serif figure of about 42px, and one line of context in words. A pill names the period when the indicator has its own.
+- **Grid:** tiles fill rows in order, small ones in one column and wide ones in two, with at most four columns (two on compact windows). Tiles of a row share one height and an incomplete row grows, so there are no holes.
+- **Comparison:** the value at the same point of the previous period, in words ("16 at this point last week"). No arrows, no red or green, no judgment.
+- **Charts:** one series in the application's green, so no legend. Bars are at most 36px wide with 4px rounded tops on a hairline. Only the largest and the current part carry a number; every part has a tooltip. A recorded zero is a thin neutral mark, and days still to come are empty.
+- **Ranking and progress:** labeled 8px bars with the value in text. Progress is a ring, or a bar when the tile is narrower than 240px.
+- **Text equivalent:** each tile is announced with its name, value, period and comparison, and a chart as one image with all its values.
+- **Display mode:** the panel alone, with larger figures, the date and the time of the last update. Nothing can be edited there.
+- **Calm wording:** "Nothing planned in this period.", "No active goals yet." and a plain sentence for a source that no longer exists, instead of zeros or errors.
+- **Large text on small screens:** below 360px wide, dialog titles grow at most 1.7 times so that long words stay whole; the rest of the text follows the system size.
+
+## 11. Task type selector
+
+The task editor chooses a type from a tree. The behavior is specified in `docs/spec/features/FEATURE 8 - task custom fields/` (REQ-CFL-029 and 030).
+
+- **Closed field:** the same height, border and label as the other fields, with the type's icon, its name, the heading in muted text ("Gym · Exercise"), and a chevron that turns when open.
+- **Panel:** a surface as wide as the field, 12px corners, a hairline border and a light shadow, directly under the field or above it when there is no room below. It is at most 360px tall and scrolls inside.
+- **Heading row:** a chevron and the heading in muted, medium-weight text. It expands and collapses, and never looks selected.
+- **Type row:** icon and name, at least 48px tall on compact windows and 40px on wide ones. Types under a heading are indented beside a hairline guide. Long names wrap.
+- **Current type:** tinted background, heavier weight and a check at the end.
+- **Create task type:** after a hairline, a plus icon and the label in the primary color, always visible at the bottom of the panel.
+- **Back:** the system Back closes only the panel.
+- **More below:** while the types do not all fit, the scrollbar thumb stays visible, on every platform.
+- **Large text on small screens:** below 360px wide, the closed field and the panel grow at most 1.7 times so that words stay whole.
+- **Motion:** none; rows appear and disappear at once.

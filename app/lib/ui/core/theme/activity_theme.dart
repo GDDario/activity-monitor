@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:app/ui/core/theme/activity_palette.dart';
+import 'package:app/ui/core/theme/instant_page_transitions.dart';
 
 abstract final class ActivityTheme {
   static ThemeData light() => _build(false);
@@ -110,6 +111,12 @@ abstract final class ActivityTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: palette.canvas,
       textTheme: textTheme,
+      pageTransitionsTheme: PageTransitionsTheme(
+        builders: {
+          for (final platform in TargetPlatform.values)
+            platform: const InstantPageTransitionsBuilder(),
+        },
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: palette.canvas,
         foregroundColor: palette.ink,

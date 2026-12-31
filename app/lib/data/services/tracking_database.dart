@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import 'package:sqlite3/sqlite3.dart';
+import 'package:uuid/uuid.dart';
 
+import 'package:app/data/services/database/focus_session_row.dart';
 import 'package:app/data/services/tracking_codec.dart';
 import 'package:app/domain/models/session_time.dart';
 import 'package:app/domain/models/task_tracking.dart';
@@ -188,8 +190,9 @@ void _writeLog(Database db, ActivityLog log) {
 }
 
 /// Adds one period of focus time to a log, creating the log with the first one.
-/// A segment start that is already stored is ignored, so a write can be retried
-/// (REQ-GOL-011, REQ-GOL-012).
+/// Time starting where a stored segment ends extends it, so that one focus run
+/// stays one segment (AC-GOL-007). Time already stored is ignored, so a write
+/// can be retried (REQ-GOL-011, REQ-GOL-012).
 void _appendFocusSegment(
   Database db, {
   required String taskId,
@@ -205,7 +208,15 @@ void _appendFocusSegment(
   }
   final stored = _readLogs(db, taskId).where((l) => l.id == logId).firstOrNull;
   final segments = stored?.segments ?? const <TimeSegment>[];
-  if (segments.any((s) => s.start == segment.start)) return;
+  // The same start, or the end of a segment that an extension has taken in.
+  if (segments.any(
+    (s) =>
+        s.start == segment.start ||
+        s.end == segment.end && s.start.isBefore(segment.start),
+  )) {
+    return;
+  }
+  final previous = segments.where((s) => s.end == segment.start).firstOrNull;
   // A stored log keeps the type it was recorded with.
   final type =
       stored?.type ??
@@ -229,8 +240,11 @@ void _appendFocusSegment(
         recordedAt: segment.start,
         type: type,
         values: {...?stored?.values, field: secondsOf(duration)},
-        segments: [...segments, segment]
-          ..sort((a, b) => a.start.compareTo(b.start)),
+        segments: [
+          for (final s in segments)
+            if (s != previous) s,
+          previous == null ? segment : TimeSegment(previous.start, segment.end),
+        ]..sort((a, b) => a.start.compareTo(b.start)),
         occurrenceId: stored?.occurrenceId,
         revision: stored == null ? 0 : stored.revision + 1,
       ),
@@ -239,6 +253,78 @@ void _appendFocusSegment(
     // The new time overlaps time the log already holds.
     throw const TrackingStorageConflict('conflict');
   }
+}
+
+/// Removes occurrences and records the focus time of any linked session
+/// before the foreign key cascade deletes it, in the caller's transaction.
+void deleteOccurrencesWithFocus(
+  Database db,
+  String filter,
+  List<Object?> args, {
+  required int? stoppedAt,
+}) {
+  final occurrences = 'SELECT id FROM task_occurrences WHERE $filter';
+  // Older task storage schemas do not have a focus session table.
+  if (stoppedAt != null &&
+      db
+          .select(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='focus_session'",
+          )
+          .isNotEmpty) {
+    final session = db
+        .select(
+          'SELECT task_id, log_id, running_since_ms, ends_at_ms FROM focus_session '
+          "WHERE phase='focus' AND running_since_ms IS NOT NULL "
+          'AND occurrence_id IN ($occurrences)',
+          args,
+        )
+        .firstOrNull;
+    if (session != null) _recordRemovedFocus(db, session, stoppedAt);
+  }
+  db.execute('DELETE FROM task_occurrences WHERE $filter', args);
+}
+
+void _recordRemovedFocus(Database db, Row session, int stoppedAt) {
+  final startedAt = session['running_since_ms'] as int;
+  final endsAt = session['ends_at_ms'] as int;
+  final stopped = stoppedAt < endsAt ? stoppedAt : endsAt;
+  if (stopped <= startedAt) return;
+  final segment = TimeSegment(
+    DateTime.fromMillisecondsSinceEpoch(startedAt, isUtc: true),
+    DateTime.fromMillisecondsSinceEpoch(stopped, isUtc: true),
+  );
+  final taskId = session['task_id'] as String;
+  try {
+    _appendFocusSegment(
+      db,
+      taskId: taskId,
+      logId: session['log_id'] as String,
+      segment: segment,
+    );
+  } on TrackingStorageConflict catch (failure) {
+    if (failure.code == 'noDurationField') return;
+    if (failure.code != 'conflict') rethrow;
+    // Edited log times may overlap the running interval. Keep both logs.
+    _appendFocusSegment(
+      db,
+      taskId: taskId,
+      logId: const Uuid().v7(),
+      segment: segment,
+    );
+  }
+}
+
+/// When the latest log of a task was recorded, or `null` without logs.
+String? _lastActivity(Database db, String taskId) {
+  // Stored instants of different precision do not sort as text.
+  final instants = [
+    for (final row in db.select(
+      'SELECT recorded_at FROM task_activity_logs WHERE task_id=?',
+      [taskId],
+    ))
+      DateTime.parse(row['recorded_at'] as String),
+  ]..sort();
+  return instants.lastOrNull?.toIso8601String();
 }
 
 Map<String, Object?> _task(Database db, String id, int? expected) {
@@ -445,7 +531,14 @@ Map<String, Object?> trackingOperation(Database db, Map<String, Object?> r) {
           'SELECT id,title,tracking_setup FROM tasks ORDER BY title,id',
         ))
           if (decodeTrackingSetup(row['tracking_setup']).finished)
-            {'id': row['id'], 'title': row['title']},
+            {
+              'id': row['id'],
+              'title': row['title'],
+              'setup': encodeTrackingSetup(
+                _currentSetup(db, row['tracking_setup']),
+              ),
+              'lastActivity': _lastActivity(db, row['id'] as String),
+            },
       ],
     };
   }
@@ -515,16 +608,30 @@ Map<String, Object?> trackingOperation(Database db, Map<String, Object?> r) {
     } else {
       if (rows.isEmpty) throw const TrackingStorageConflict('notFound');
       db.execute('DELETE FROM task_activity_logs WHERE id=?', [id]);
+      // The next recording must not recreate the deleted log with its old ID.
+      db.execute(
+        'UPDATE focus_session SET log_id=? WHERE task_id=? AND log_id=?',
+        [const Uuid().v7(), taskId, id],
+      );
     }
     return {};
   }
   if (op == 'appendFocusSegment') {
+    if (r['expectedLogId'] case final String expected
+        when !holdsFocusSession(db, expected, r['expectedRevision'])) {
+      throw const TrackingStorageConflict('staleRevision');
+    }
     _appendFocusSegment(
       db,
       taskId: r['taskId'] as String,
       logId: r['logId'] as String,
       segment: decodeTimeSegment(r['segment']),
     );
+    // In the same transaction, so that the session never says less or more
+    // time was recorded than the log holds (REQ-GOL-046).
+    if (r['session'] case final Map session) {
+      writeFocusSession(db, session.cast<String, Object?>());
+    }
     return {};
   }
   if (op == 'lifecycle') {
@@ -539,9 +646,11 @@ Map<String, Object?> trackingOperation(Database db, Map<String, Object?> r) {
       [jsonEncode(encodeTrackingSetup(next)), t['id']],
     );
     if (r['finish'] == true) {
-      db.execute(
-        'DELETE FROM task_occurrences WHERE task_id=? AND scheduled_date>? AND completed=0 AND deleted_at_utc IS NULL AND is_schedule_exception=0',
+      deleteOccurrencesWithFocus(
+        db,
+        'task_id=? AND scheduled_date>? AND completed=0 AND deleted_at_utc IS NULL AND is_schedule_exception=0',
         [t['id'], today.toString()],
+        stoppedAt: r['now'] as int,
       );
     }
     return {};

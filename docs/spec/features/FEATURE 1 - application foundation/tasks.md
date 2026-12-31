@@ -161,3 +161,10 @@ emulator; enlarged text is covered by widget tests only.
 - [x] Apply the status to the task editor, task tracking, type manager, focus log, finished tasks and focus start.
 - [x] Run the full regression suite and analysis (1,123 tests pass; analysis has no errors or warnings, `.scratches/opening-full.txt`).
 - [x] Compare loaders with `.scratches/loaders/loader-redesign.html` on the Android 15 emulator in light, dark, 1.5× text and reduced motion, using a temporary 1.5 s fixture that was removed afterwards (`.scratches/opening/`).
+
+## Immediate screen changes (2026-12-27)
+
+- [x] Failing test for opening, replacing and leaving a screen, on every platform,
+  compact and wide, light and dark (REQ-NAV-011)
+- [x] One theme-wide page transition without animation
+- [x] `dart format`, `flutter analyze`, `flutter test`

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:app/ui/core/theme/activity_colors.dart';
 
 class ActivityPalette extends ThemeExtension<ActivityPalette> {
@@ -52,6 +52,12 @@ class ActivityPalette extends ThemeExtension<ActivityPalette> {
       dark ? const Color(0xffc7e7d3) : const Color(0xff234f3a);
   Color get subtleText => dark ? mutedInk : const Color(0xff57615c);
   Color get soloIndicator => dark ? primary : primaryContainer;
+
+  /// The welcome panel of first-time setup, its text and its drawing.
+  Color get welcomePanel => dark ? primarySoft : primary;
+  Color get onWelcomePanel => dark ? ink : onPrimary;
+  Color get welcomeDrawing =>
+      dark ? primary : ActivityColors.onPrimaryContainer;
   @override
   ActivityPalette copyWith({bool? dark}) =>
       ActivityPalette(dark: dark ?? this.dark);

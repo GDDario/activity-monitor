@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:app/domain/models/task.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,11 +10,13 @@ import 'package:app/ui/tasks/views/task_editor_sheet.dart';
 
 Future<void> openTaskEditor(
   BuildContext context,
-  WidgetRef ref,
   TaskEditorRequest request, {
   ValueChanged<TaskDraft>? stage,
 }) async {
-  final factory = ref.read(taskEditorFactoryProvider);
+  final factory = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(taskEditorFactoryProvider);
   try {
     final model = await whileLoading(
       context,

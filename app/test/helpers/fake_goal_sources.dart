@@ -29,6 +29,9 @@ class FakeGoals extends Fake implements GoalRepository {
 
   /// Fails the next saves, storing nothing.
   GoalFailure? saveFailure;
+
+  /// Fails the next deletions, removing nothing.
+  GoalFailure? deleteFailure;
   final List<(Goal, int?)> saves = [];
 
   /// Keeps one revision per identity, like the stored repository.
@@ -129,6 +132,7 @@ class FakeGoals extends Fake implements GoalRepository {
 
   @override
   Future<void> deleteGoal(GoalId id, int expected) async {
+    if (deleteFailure case final failure?) throw failure;
     final goal = await loadGoal(id);
     if (goal.revision != expected) throw const GoalFailure('conflict');
     goals.removeWhere((g) => g.id == id);
@@ -165,6 +169,7 @@ class FakeGoals extends Fake implements GoalRepository {
 /// Answers like the stored repository, with days in UTC, and remembers what
 /// was asked for.
 class FakeLogs extends Fake implements TrackingRepository {
+  final List<TaskType> taskTypes = [];
   final List<ActivityLog> logs = [];
   final Map<String, TrackingSetup> setups = {};
 
@@ -179,6 +184,12 @@ class FakeLogs extends Fake implements TrackingRepository {
   Stream<String> get changes => changed.stream;
 
   @override
+  Future<List<TaskType>> loadTypes() async {
+    if (failure case final failure?) throw failure;
+    return taskTypes;
+  }
+
+  @override
   Future<List<ActivityLog>> loadLogs(
     Set<String> taskIds, {
     LocalDateRange? range,
@@ -190,7 +201,11 @@ class FakeLogs extends Fake implements TrackingRepository {
       for (final log in logs)
         if (taskIds.contains(log.taskId) &&
             (range == null ||
-                range.contains(localDateOf(log.recordedAt, startOfDay))))
+                range.contains(localDateOf(log.recordedAt, startOfDay)) ||
+                elapsedByDate(
+                  log.segments,
+                  startOfDay,
+                ).keys.any(range.contains)))
           log,
     ];
   }

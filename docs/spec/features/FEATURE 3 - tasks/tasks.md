@@ -823,7 +823,7 @@ decisions first. P05 includes the user's explicit clarification answer.
 ## Daily schedules (#31, #39)
 
 - [x] Test switching to daily and back with specific time available.
-- [x] Hide one-off date and period controls and verify recurring edits.
+- [x] Remove the period control and verify recurring edits. The date stays, labelled "Starts on" (REQ-TSK-007, 2026-12-27).
 
 ## Editor spacing and validation
 
@@ -844,7 +844,7 @@ decisions first. P05 includes the user's explicit clarification answer.
 ## Shared focus indicator
 
 - [x] Exercise timer actions, navigation and session end from a non-Today destination.
-- [x] Place one indicator in the shared shell and verify the Focus screen and controls.
+- [x] Place one indicator in the shared shell and verify the Focus screen and controls. On wide windows it is the sidebar card (REQ-DSK-005).
 
 ### Occurrence validation follow-up (#38)
 
@@ -852,7 +852,7 @@ decisions first. P05 includes the user's explicit clarification answer.
 
 ## Scheduled date placement
 
-- [x] Verify the scheduled date appears below frequency choices for non-daily tasks.
+- [x] Verify the scheduled date appears below frequency choices.
 - [x] Move the date control and run the schedule widget tests.
 
 ## Pomodoro layout without subtasks
@@ -870,3 +870,21 @@ decisions first. P05 includes the user's explicit clarification answer.
 - [x] Verify a pending task save keeps the editor open and replaces the spinner with the shared busy treatment.
 - [x] Apply the shared busy treatment to editor saves and the shared loading treatments to goal, companion and photo selection states.
 - [x] Run focused editor, goal, tracking, profile and people tests.
+
+## Date label by cadence (2026-12-27)
+
+- [x] Failing tests for a new and an existing task, compact and wide, in both
+  languages (REQ-TSK-007)
+- [x] Labels and the sentence for daily and weekly tasks
+- [x] `dart format`, `flutter analyze`, `flutter test`
+
+## Integration with the desktop layout (#43)
+
+- [x] Keep the desktop design and its requirements; apply the refinements to it.
+- [x] Renumber the focus revision migration to `0003_focus_revision`, after
+  `0002_indicator_panels`, and update the version tests.
+- [x] Test commands against a replaced session, stale writes, notification
+  actions after saving time, and a session whose log was deleted.
+- [x] `dart format`, `flutter analyze`, `flutter test`, Windows and Android debug
+  builds.
+- [ ] Check notification actions and compact screens again on an Android device.

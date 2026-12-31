@@ -13,8 +13,7 @@ import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/local_date_range.dart';
 import 'package:app/domain/value_objects/task_id.dart';
 
-/// A goal and where it stands.
-typedef GoalStanding = ({Goal goal, GoalProgress progress});
+export 'package:app/domain/use_cases/goal_progress.dart' show GoalStanding;
 
 /// What the Goals list shows.
 class GoalOverview {
@@ -118,9 +117,9 @@ class LoadGoalProgress {
 
   /// The goal [id], archived or not. Throws a [GoalFailure] with `notFound` if
   /// there is no such goal.
-  Future<GoalStanding> execute(GoalId id) async {
+  Future<GoalStanding> execute(GoalId id, {LocalDate? asOf}) async {
     final goal = await goals.loadGoal(id);
-    final today = localDateOf(clock(), startOfDay);
+    final today = asOf ?? localDateOf(clock(), startOfDay);
     final activity = await loadGoalActivity(
       [goal],
       today,
@@ -139,13 +138,16 @@ class LoadGoalProgress {
     return (goal: goal, progress: result.progress.single);
   }
 
-  Future<GoalOverview> executeAll({bool includeArchived = false}) async {
+  Future<GoalOverview> executeAll({
+    bool includeArchived = false,
+    LocalDate? asOf,
+  }) async {
     final stored = await goals.loadGoals(includeArchived: includeArchived);
     final listed = [
       for (final goal in stored)
         if (goal.state != GoalState.archived) goal,
     ];
-    final today = localDateOf(clock(), startOfDay);
+    final today = asOf ?? localDateOf(clock(), startOfDay);
     final activity = await loadGoalActivity(
       listed,
       today,

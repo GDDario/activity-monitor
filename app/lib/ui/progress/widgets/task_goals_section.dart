@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,9 +7,11 @@ import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/use_cases/goal_task_compatibility.dart';
 import 'package:app/domain/use_cases/load_task_contributions.dart';
 import 'package:app/domain/value_objects/task_id.dart';
+import 'package:app/ui/core/layout/window_layout.dart';
 import 'package:app/ui/core/theme/activity_dimensions.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/core/widgets/loaders.dart';
+import 'package:app/ui/core/widgets/flush_text_button.dart';
 import 'package:app/ui/progress/progress_strings.dart';
 import 'package:app/ui/progress/view_models/task_goals_view_model.dart';
 import 'package:app/ui/progress/widgets/goal_select.dart';
@@ -77,6 +79,11 @@ class _Linked extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = ProgressStrings.of(context);
     final linked = model.linked;
+    final link = TextButton.icon(
+      onPressed: model.busy ? null : () => _pick(context),
+      icon: const Icon(Icons.add_link),
+      label: Text(strings.linkGoal),
+    );
     return LoadingRegion(
       loading: linked == null && !model.unavailable,
       label: strings.loading,
@@ -98,14 +105,10 @@ class _Linked extends StatelessWidget {
             if (linked.isEmpty) Text(strings.feedsNoGoal),
             for (final contribution in linked)
               _Contribution(model: model, contribution: contribution),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                onPressed: model.busy ? null : () => _pick(context),
-                icon: const Icon(Icons.add_link),
-                label: Text(strings.linkGoal),
-              ),
-            ),
+            if (isWideWindow(context))
+              FlushTextButton(child: link)
+            else
+              Align(alignment: AlignmentDirectional.centerStart, child: link),
           ],
         ],
       ),

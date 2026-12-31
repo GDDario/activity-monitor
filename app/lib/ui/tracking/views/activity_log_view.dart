@@ -1,7 +1,6 @@
-import '../../core/widgets/loaders.dart';
+import 'package:material_ui/material_ui.dart';
 
-import 'package:flutter/material.dart';
-
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/ui/tracking/tracking_strings.dart';
 import 'package:app/ui/tracking/view_models/log_editor_model.dart';
 import 'package:app/ui/tracking/widgets/tracking_fields_form.dart';
@@ -47,6 +46,7 @@ class _ActivityLogViewState extends State<ActivityLogView> {
         busy: model.busy,
         dirty: model.dirty,
         onClose: close,
+        maxWidth: 560,
         footer: FilledButton(
           onPressed: model.busy ? null : save,
           child: BusyLabel(

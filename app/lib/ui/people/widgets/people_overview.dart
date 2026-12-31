@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:app/domain/models/person.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/people/people_localizations.dart';
@@ -84,44 +84,55 @@ class PeopleOverview extends StatelessWidget {
                   ],
                 ),
               const SizedBox(height: 8),
-              Semantics(
-                label: snapshot.total == 0
-                    ? l.text('noToday')
-                    : '${l.text('shared')}: ${snapshot.sharedPercent}%',
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: SizedBox(
-                    height: 8,
-                    child: snapshot.total == 0
-                        ? ColoredBox(color: ActivityPalette.of(context).outline)
-                        : Row(
-                            children: [
-                              if (snapshot.solo > 0)
-                                Expanded(
-                                  flex: snapshot.solo,
-                                  child: ColoredBox(
-                                    key: const ValueKey('people-solo-bar'),
-                                    color: ActivityPalette.of(context).outline,
-                                    child: const SizedBox.expand(),
-                                  ),
-                                ),
-                              if (snapshot.shared > 0)
-                                Expanded(
-                                  flex: snapshot.shared,
-                                  child: ColoredBox(
-                                    key: const ValueKey('people-shared-bar'),
-                                    color: ActivityPalette.of(context).primary,
-                                    child: const SizedBox.expand(),
-                                  ),
-                                ),
-                            ],
-                          ),
-                  ),
-                ),
-              ),
+              WorkDynamicBar(snapshot: snapshot),
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Today's solo and collaborative work as two parts of one bar.
+class WorkDynamicBar extends StatelessWidget {
+  const WorkDynamicBar({super.key, required this.snapshot});
+  final PeopleSnapshot snapshot;
+  @override
+  Widget build(BuildContext context) {
+    final l = PeopleLocalizations.of(context);
+    return Semantics(
+      label: snapshot.total == 0
+          ? l.text('noToday')
+          : '${l.text('shared')}: ${snapshot.sharedPercent}%',
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: SizedBox(
+          height: 8,
+          child: snapshot.total == 0
+              ? ColoredBox(color: ActivityPalette.of(context).outline)
+              : Row(
+                  children: [
+                    if (snapshot.solo > 0)
+                      Expanded(
+                        flex: snapshot.solo,
+                        child: ColoredBox(
+                          key: const ValueKey('people-solo-bar'),
+                          color: ActivityPalette.of(context).outline,
+                          child: const SizedBox.expand(),
+                        ),
+                      ),
+                    if (snapshot.shared > 0)
+                      Expanded(
+                        flex: snapshot.shared,
+                        child: ColoredBox(
+                          key: const ValueKey('people-shared-bar'),
+                          color: ActivityPalette.of(context).primary,
+                          child: const SizedBox.expand(),
+                        ),
+                      ),
+                  ],
+                ),
+        ),
       ),
     );
   }

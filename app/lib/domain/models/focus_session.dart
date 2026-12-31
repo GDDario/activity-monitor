@@ -97,6 +97,18 @@ class FocusSession {
       ? _stop(_with(remaining: remainingAt(now)), now)
       : (session: this, stopped: null);
 
+  /// Records elapsed focus while keeping the original countdown running.
+  FocusStop checkpoint(DateTime now) {
+    final since = runningSince, end = endsAt;
+    if (since == null || end == null) return (session: this, stopped: null);
+    final until = _toMilliseconds(now.isBefore(end) ? now : end)!;
+    if (!until.isAfter(since)) return (session: this, stopped: null);
+    return _stop(
+      _with(remaining: pausedRemaining, endsAt: end, runningSince: until),
+      until,
+    );
+  }
+
   /// Stops the countdown for the last time.
   FocusStop end(DateTime now) => pause(now);
 

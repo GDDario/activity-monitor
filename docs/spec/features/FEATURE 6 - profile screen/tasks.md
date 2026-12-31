@@ -220,3 +220,11 @@ in the working tree. Build artifacts and temporary evidence are excluded.
 - [x] In-place Profile screen; remove the edit sheet
 - [x] Update affected tests; run format, analyze and the full suite
 - [x] Android emulator check (screen rendering only; no setting was changed there)
+
+## First-time setup preview (PRO09)
+
+- [x] Failing tests for previewed appearance and language, kept draft, failed
+      save and no write before Save (AC-PRO-017)
+- [x] Session preview, reported by the setup editor and applied by the root app
+- [x] Format, analyze and the full test suite
+- [x] Check the running Linux application

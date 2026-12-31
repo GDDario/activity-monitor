@@ -20,6 +20,23 @@ class LocalTaskRepository implements TaskRepository {
   final TaskDatabase database;
   final _changes = StreamController<TaskChange>.broadcast();
   @override
+  Future<TaskResult<List<OccurrenceSlot>>> loadOccurrenceSlots(
+    LocalDateRange range,
+  ) => _run(
+    'slots',
+    {'from': range.start.toString(), 'through': range.end.toString()},
+    (r) => [
+      for (final row in _rows(r))
+        (
+          taskId: TaskId(row['task_id'] as String),
+          scheduledDate: LocalDate.parse(row['scheduled_date'] as String),
+          effectiveDate: LocalDate.parse(row['effective_date'] as String),
+          completed: row['completed'] == 1,
+          deleted: row['deleted_at_utc'] != null,
+        ),
+    ],
+  );
+  @override
   Stream<TaskChange> get changes => _changes.stream;
   Future<TaskResult<T>> _run<T>(
     String operation,
@@ -387,7 +404,9 @@ Map<String, Object?> encodeTaskSave(PreparedTaskSave p) => {
       )
       .toList(),
   'today': p.today.toString(),
+  'now': p.now.millisecondsSinceEpoch,
   'reconciled': p.reconciled.map(_occurrenceRow).toList(),
   'removed': p.removed.map((id) => id.value).toList(),
   'generated': p.generated.map(_occurrenceRow).toList(),
+  'knownFuture': p.knownFuture?.map((id) => id.value).toList(),
 };

@@ -20,8 +20,9 @@ import 'package:app/domain/value_objects/local_date.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test('People reflects committed completion reopen postpone deletion Undo and storage reopen', () async {
-    final dir = Directory('../.scratches/people-validation')
-        .createTempSync('workflow-');
+    final dir = (Directory(
+      '../.scratches/people-validation',
+    )..createSync(recursive: true)).createTempSync('workflow-');
     addTearDown(() => dir.deleteSync(recursive: true));
     final path = '${dir.path}/test.db';
     initializeDatabaseAtPath(path);

@@ -35,6 +35,9 @@ PR delivery into main; see [tasks.md](tasks.md) for evidence and platform limits
    permission/timing status, confirmed upcoming queue and Retry. Disabling MUST
    cancel pending reminders. Native delivery continues with the app backgrounded
    or normally terminated, subject to platform restrictions.
+   _(Wide windows ([FEATURE
+   11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): the panel opens next
+   to the bell and closes with Escape or a click outside (REQ-DSK-020).)_
 7. **REQ-NOT-007:** Reopening, returning to the app, successful mutations and
    language/time-zone changes MUST refresh the queue without duplicate deliveries.
    Queue failures MUST show recovery guidance and MUST NOT claim everything is queued.
@@ -99,5 +102,5 @@ PR delivery into main; see [tasks.md](tasks.md) for evidence and platform limits
 The existing opt-in and OS authorization MUST gate both surfaces. Each uses a stable identity separate from scheduled reminders. Private, silent updates MUST preserve the user’s alert and language settings. Off, denied, expired and cleared states MUST remove stale status.
 
 - While a focus session exists, show its task and phase, a system countdown when running and a start, pause or resume action. An action MUST apply only to the session and interval state displayed, including after reopening. Background handling MUST follow normal focus persistence and time recording. Ending the session removes the entry. This extends REQ-NOT-012 only for focus actions.
-- Focus state MUST carry a durable revision so an old action cannot become valid again after a cycle back to the same phase and countdown. Writes and clears based on a loaded session MUST reject a changed session. Migration 0002 adds this revision after the historical baseline established by FEATURE 9 REQ-GOL-001, preserving existing sessions with revision zero.
+- Focus state MUST carry a durable revision so an old action cannot become valid again after a cycle back to the same phase and countdown. Writes and clears based on a loaded session MUST reject a changed session. Migration `0003_focus_revision` adds this revision after `0002_indicator_panels`, preserving existing sessions with revision zero.
 - During queue reconciliation show the next reminder due within the next hour as a quiet, time-limited preview with the scheduled start and Calendar deep link. It MUST expire by the reminder time. Do not deliver a second alert or override per-task Off. Scheduled reminders continue independently when the app is closed. The system controls status icon visibility.

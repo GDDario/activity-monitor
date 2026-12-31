@@ -54,6 +54,11 @@ references. Add numeric charts with textual equivalents. Localize feature-owned
 labels in en-US and pt-BR; preserve user labels. Timers persist start instants
 and stopped draft durations without background permission or notification work.
 
+Type selector (2026-12-27): `TaskTypeSelect` groups the types into a tree with a
+pure function and shows it in a menu anchored to the field. The setup panel picks
+a type and creates one through the same path; the editor's view model owns the
+types and the choice pending after a creation.
+
 ## Patterns and testing strategy
 
 Follow existing task repository compute workers, explicit constructor injection,

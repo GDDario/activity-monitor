@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/use_cases/goal_progress.dart';
@@ -34,6 +34,7 @@ class ProgressStrings {
     'Goals are unavailable right now.',
     'As metas não estão disponíveis agora.',
   );
+  String archivedOf(GoalCadence value) => '$archived, ${cadence(value)}';
   String get retry => tr('Try again', 'Tentar novamente');
   String get loading => tr('Loading goals', 'Carregando metas');
   String showArchived(int count) => tr(
@@ -140,6 +141,15 @@ class ProgressStrings {
 
   // Editor.
   String get editGoal => tr('Edit goal', 'Editar meta');
+  String get createTask => tr('Create a task', 'Criar uma tarefa');
+  String get timeNeedsDuration => tr(
+    'For time goals, choose a task type with Duration.',
+    'Para metas de tempo, escolha um tipo de tarefa com Duração.',
+  );
+  String get newWithGoal => tr(
+    'New task · saved with this goal only if selected',
+    'Nova tarefa · salva com a meta somente se selecionada',
+  );
   String get saving => tr('Saving…', 'Salvando…');
   String get save => tr('Save', 'Salvar');
   String get close => tr('Close', 'Fechar');
@@ -176,6 +186,10 @@ class ProgressStrings {
   String get noTasksToLink => tr(
     'Create a task first, then link it here.',
     'Crie uma tarefa primeiro e depois vincule-a aqui.',
+  );
+  String createTaskOfType(Iterable<String> types) => tr(
+    'No task records this unit yet. Create a task of one of these types, then link it here: ${types.join(', ')}.',
+    'Nenhuma tarefa registra esta unidade ainda. Crie uma tarefa de um destes tipos e depois vincule-a aqui: ${types.join(', ')}.',
   );
   String get chooseUnitFirst =>
       tr('Choose a unit first.', 'Escolha uma unidade primeiro.');
@@ -378,6 +392,9 @@ class ProgressStrings {
           '$amount para alcançar o ritmo esperado',
         );
   String get history => tr('History', 'Histórico');
+  String get periodColumn => tr('Period', 'Período');
+  String get recordedColumn => tr('Recorded', 'Registrado');
+  String get resultColumn => tr('Result', 'Resultado');
   String get noHistory =>
       tr('No closed periods yet.', 'Nenhum período encerrado ainda.');
   String get showEarlier =>
@@ -427,6 +444,7 @@ class ProgressStrings {
   String get archiveGoal => tr('Archive', 'Arquivar');
   String get restoreGoal => tr('Restore', 'Restaurar');
   String get deleteGoal => tr('Delete', 'Excluir');
+  String get deleteGoalAction => tr('Delete goal', 'Excluir meta');
   String get cancel => tr('Cancel', 'Cancelar');
   String deleteTitle(String title) =>
       tr('Delete "$title"?', 'Excluir "$title"?');

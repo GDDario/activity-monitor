@@ -2,9 +2,8 @@ import 'package:app/domain/models/task.dart';
 import 'package:app/ui/tasks/views/task_editor_sheet.dart';
 import 'package:app/ui/tasks/view_models/task_editor_view_model.dart';
 import 'package:app/domain/use_cases/save_task.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -246,6 +245,29 @@ void main() {
             : 'Has no numeric value to add up.',
       );
       expect(_tile(tester, 'en').onChanged, isNotNull);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('offers units without any task Portuguese=$pt', (tester) async {
+      _logs.setups.clear();
+      _logs.taskTypes.addAll(builtinTaskTypes());
+      await _open(tester, pt: pt, dark: pt);
+
+      await _choose(
+        tester,
+        'measure',
+        pt ? 'Total de um valor numérico' : 'Total of a number',
+      );
+      await _choose(tester, 'unit', 'pages');
+
+      final guidance = find.text(
+        pt
+            ? 'Nenhuma tarefa registra esta unidade ainda. Crie uma tarefa de um destes tipos e depois vincule-a aqui: Livro.'
+            : 'No task records this unit yet. Create a task of one of these types, then link it here: Book.',
+        skipOffstage: false,
+      );
+      expect(guidance, findsOneWidget);
+      await tester.ensureVisible(guidance);
       expect(tester.takeException(), isNull);
     });
 

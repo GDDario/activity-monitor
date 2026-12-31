@@ -1,20 +1,86 @@
-import 'package:flutter/material.dart';
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/app/dependencies/notification_dependencies.dart';
 import 'package:app/domain/models/task_reminder.dart';
+import 'package:app/ui/core/layout/window_layout.dart';
+import 'package:app/ui/core/theme/activity_dimensions.dart';
+import 'package:app/ui/core/theme/activity_palette.dart';
+import 'package:app/ui/core/widgets/editor_dialog.dart';
 import 'package:app/ui/notifications/notification_localizations.dart';
 import 'package:app/ui/notifications/view_models/notification_view_model.dart';
 
-Future<void> showNotifications(BuildContext context) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      constraints: const BoxConstraints(maxWidth: 600),
-      builder: (c) => const _NotificationLoader(),
-    );
+/// Opens the notifications: a bottom sheet, or on wide windows a popover under
+/// [context], which is then the button that opens it.
+Future<void> showNotifications(BuildContext context) => isWideWindow(context)
+    ? _showPopover(context)
+    : showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        constraints: const BoxConstraints(maxWidth: 600),
+        builder: (c) => const _NotificationLoader(),
+      );
+
+const _popoverWidth = 400.0;
+
+Future<void> _showPopover(BuildContext context) {
+  final button = context.findRenderObject()! as RenderBox;
+  final anchor =
+      button.localToGlobal(
+        Offset.zero,
+        ancestor: Navigator.of(
+          context,
+          rootNavigator: true,
+        ).overlay!.context.findRenderObject(),
+      ) &
+      button.size;
+  return showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: Colors.transparent,
+    pageBuilder: (context, _, _) {
+      final window = MediaQuery.sizeOf(context);
+      final palette = ActivityPalette.of(context);
+      const double margin = ActivitySpace.md;
+      final left = (anchor.right - _popoverWidth).clamp(
+        margin,
+        max<double>(margin, window.width - _popoverWidth - margin),
+      );
+      // A tall header leaves the popover enough room by overlapping it.
+      final top = min<double>(
+        anchor.bottom + 8,
+        max(margin, window.height - 320),
+      );
+      return Padding(
+        padding: EdgeInsets.only(left: left, top: top, bottom: margin),
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: _popoverWidth,
+            child: Material(
+              color: palette.surface,
+              elevation: 8,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: palette.border),
+              ),
+              child: Theme(
+                data: wideDialogTheme(Theme.of(context)),
+                child: const _NotificationLoader(),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
 
 class _NotificationLoader extends ConsumerWidget {
   const _NotificationLoader();
@@ -56,6 +122,7 @@ class NotificationPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = NotificationLocalizations.of(context), theme = Theme.of(context);
+    final popover = isWideWindow(context);
     final stacked =
         MediaQuery.sizeOf(context).width < 500 &&
         MediaQuery.textScalerOf(context).scale(14) > 20;
@@ -79,12 +146,14 @@ class NotificationPanel extends StatelessWidget {
             maxHeight: MediaQuery.sizeOf(context).height * .85,
           ),
           child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              24,
-              8,
-              24,
-              24 + MediaQuery.viewInsetsOf(context).bottom,
-            ),
+            padding: popover
+                ? const EdgeInsets.fromLTRB(28, 16, 28, 24)
+                : EdgeInsets.fromLTRB(
+                    24,
+                    8,
+                    24,
+                    24 + MediaQuery.viewInsetsOf(context).bottom,
+                  ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -143,26 +212,35 @@ class NotificationPanel extends StatelessWidget {
                         ),
                       ),
                     const SizedBox(height: 24),
-                    Text(l.text('upcoming'), style: theme.textTheme.titleLarge),
+                    Text(
+                      l.text('upcoming'),
+                      style: popover
+                          ? theme.textTheme.labelLarge
+                          : theme.textTheme.titleLarge,
+                    ),
                     const SizedBox(height: 12),
                     if (s.queued.isEmpty) Text(l.text('empty')),
                     for (final r in s.queued)
-                      Card(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(r.title, style: theme.textTheme.titleMedium),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${MaterialLocalizations.of(context).formatFullDate(r.fireAt.toLocal())} · ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(r.fireAt.toLocal()))}',
+                      if (popover)
+                        Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(
+                                color: ActivityPalette.of(context).border,
                               ),
-                            ],
+                            ),
+                          ),
+                          child: _Reminder(r),
+                        )
+                      else
+                        Card(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: _Reminder(r),
                           ),
                         ),
-                      ),
                   ],
                   if (s.enabled &&
                       s.availability == ReminderAvailability.denied)
@@ -195,6 +273,26 @@ class NotificationPanel extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _Reminder extends StatelessWidget {
+  const _Reminder(this.reminder);
+  final TaskReminder reminder;
+  @override
+  Widget build(BuildContext context) {
+    final localizations = MaterialLocalizations.of(context);
+    final at = reminder.fireAt.toLocal();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(reminder.title, style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 4),
+        Text(
+          '${localizations.formatFullDate(at)} · ${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(at))}',
+        ),
+      ],
     );
   }
 }

@@ -7,6 +7,15 @@ import 'package:app/domain/value_objects/reminder_preference.dart';
 
 const _unchanged = Object();
 
+/// The dates and status of a stored occurrence, including deleted slots.
+typedef OccurrenceSlot = ({
+  TaskId taskId,
+  LocalDate scheduledDate,
+  LocalDate effectiveDate,
+  bool completed,
+  bool deleted,
+});
+
 class TaskOccurrence {
   TaskOccurrence({
     required this.id,

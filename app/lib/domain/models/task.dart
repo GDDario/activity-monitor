@@ -349,7 +349,9 @@ class PreparedTaskSave {
     List<TaskOccurrence> reconciled = const [],
     List<OccurrenceId> removed = const [],
     List<TaskOccurrence> generated = const [],
-  }) : reconciled = List.unmodifiable(reconciled),
+    Set<OccurrenceId>? knownFuture,
+  }) : knownFuture = knownFuture == null ? null : Set.unmodifiable(knownFuture),
+       reconciled = List.unmodifiable(reconciled),
        removed = List.unmodifiable(removed),
        generated = List.unmodifiable(generated);
   final TaskAggregate aggregate;
@@ -359,6 +361,11 @@ class PreparedTaskSave {
   final List<TaskOccurrence> reconciled;
   final List<TaskOccurrence> generated;
   final List<OccurrenceId> removed;
+
+  /// The future slots read for a timeline change, null when the timeline is
+  /// unchanged. Untouched future slots outside this set were generated under
+  /// the old rule after that read and are removed by the save.
+  final Set<OccurrenceId>? knownFuture;
 }
 
 class PreparedOccurrenceChange {

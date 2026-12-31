@@ -3,7 +3,7 @@ import 'package:app/domain/models/task_result.dart';
 import 'package:app/ui/tasks/views/task_editor_sheet.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/ui/tasks/view_models/task_editor_view_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:app/domain/models/task_tracking.dart';

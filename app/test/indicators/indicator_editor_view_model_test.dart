@@ -1,0 +1,160 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:app/domain/models/indicator.dart';
+import 'package:app/domain/models/task_tracking.dart';
+import 'package:app/domain/use_cases/load_goal_progress.dart';
+import 'package:app/domain/use_cases/load_indicators.dart';
+import 'package:app/domain/use_cases/measure_indicators.dart';
+import 'package:app/ui/indicators/view_models/indicator_editor_view_model.dart';
+
+import '../helpers/fake_goal_sources.dart';
+
+void main() {
+  final book = builtinTaskTypes().firstWhere(
+    (type) => type.id == builtinBookTypeId,
+  );
+  late FakeLogs tracking;
+  late FakeGoals goals;
+  late FakeCompletions tasks;
+  late IndicatorEditorViewModel editor;
+  late IndicatorCalculator calculate;
+
+  setUp(() {
+    tracking = FakeLogs()..taskTypes.add(book);
+    tracking.setups['book'] = TrackingSetup(type: book);
+    goals = FakeGoals()..goals.add(testGoal('Daily reading'));
+    tasks = FakeCompletions();
+    calculate = (input) async => calculateIndicators(input);
+    DateTime clock() => DateTime(2026, 12, 26);
+    editor = IndicatorEditorViewModel(
+      LoadIndicators(
+        tracking,
+        tasks,
+        LoadGoalProgress(
+          goals,
+          tracking,
+          tasks,
+          clock: clock,
+          calculate: calculateInline,
+        ),
+        clock: clock,
+        calculate: (input) => calculate(input),
+      ),
+      id: 'indicator',
+      panelPeriod: IndicatorPeriod.week,
+      viewedPeriod: IndicatorPeriod.month,
+    );
+    addTearDown(() async {
+      editor.dispose();
+      await goals.changed.close();
+      await tracking.changed.close();
+      await tasks.dispose();
+    });
+  });
+
+  test('offers each additive field and its own type and tasks', () async {
+    await editor.load();
+    final pages = editor.measures.singleWhere(
+      (choice) => choice.fieldId == builtinBookCurrentPageFieldId,
+    );
+    editor.setMeasure(pages);
+    expect(editor.sources.map((s) => (s.kind, s.id)), [
+      (IndicatorSourceKind.type, builtinBookTypeId),
+      (IndicatorSourceKind.task, 'book'),
+    ]);
+  });
+
+  test('changing the measure keeps choices valid for both', () async {
+    await editor.load();
+    editor.setSource(const IndicatorSource.task('book'));
+    editor.setPeriod(IndicatorPeriod.year);
+    editor.setView(IndicatorView.overTime);
+    editor.setName('  My reading  ');
+    final sessions = editor.measures.singleWhere(
+      (m) => m.measure == IndicatorMeasure.sessions,
+    );
+    editor.setMeasure(sessions);
+    final saved = editor.result()!;
+    expect(
+      (saved.source.id, saved.view, saved.period, saved.wide, saved.name),
+      (
+        'book',
+        IndicatorView.overTime,
+        IndicatorPeriod.year,
+        true,
+        'My reading',
+      ),
+    );
+  });
+
+  test('ranking is unavailable when the source is one task', () async {
+    await editor.load();
+    editor.setView(IndicatorView.ranking);
+    editor.setSource(const IndicatorSource.task('book'));
+    expect(editor.views, isNot(contains(IndicatorView.ranking)));
+    expect(editor.result()!.view, IndicatorView.number);
+  });
+
+  test('bars are unavailable for a day', () async {
+    await editor.load();
+    editor.setView(IndicatorView.overTime);
+    editor.setPeriod(IndicatorPeriod.day);
+    expect(editor.views, isNot(contains(IndicatorView.overTime)));
+    expect(editor.result()!.view, IndicatorView.number);
+  });
+
+  test('One goal only offers a goal source and progress', () async {
+    await editor.load();
+    editor.setMeasure(editor.measures.last);
+    final saved = editor.result()!;
+    expect(
+      (saved.source.kind, saved.view, saved.period),
+      (IndicatorSourceKind.goal, IndicatorView.progress, null),
+    );
+  });
+
+  test('the preview uses the panel viewed period', () async {
+    await editor.load();
+    expect(editor.preview?.span.period, IndicatorPeriod.month);
+  });
+
+  test('an older preview cannot replace a later selection', () async {
+    final started = Completer<IndicatorCalculation>();
+    final pending = Completer<List<IndicatorReading>>();
+    calculate = (input) {
+      started.complete(input);
+      return pending.future;
+    };
+    final loading = editor.load();
+    final old = await started.future;
+    calculate = (input) async => calculateIndicators(input);
+    editor.setPeriod(IndicatorPeriod.year);
+    await pumpEventQueue();
+    pending.complete(calculateIndicators(old));
+    await loading;
+    expect(editor.preview?.span.period, IndicatorPeriod.year);
+  });
+
+  test('a failed preview is unavailable independently of the draft', () async {
+    calculate = (_) async => throw StateError('unavailable');
+    await editor.load();
+    expect(editor.previewUnavailable, isTrue);
+    expect(editor.result(), isNotNull);
+  });
+
+  test('a missing saved source is kept when editing a name', () async {
+    editor.reset(
+      Indicator(
+        id: 'indicator',
+        measure: IndicatorMeasure.trackedTime,
+        source: const IndicatorSource.task('gone'),
+        view: IndicatorView.number,
+      ),
+    );
+    await editor.load();
+    editor.setName('Reading time');
+    expect(editor.result()!.source.id, 'gone');
+  });
+}

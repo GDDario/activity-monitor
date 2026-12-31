@@ -1,3 +1,4 @@
+import 'package:app/data/services/database/focus_session_row.dart';
 import 'package:app/data/services/focus_database.dart';
 import 'package:app/domain/models/focus_session.dart';
 
@@ -57,15 +58,7 @@ class FocusRepository implements FocusStore {
   }) async {
     await _request({
       'operation': 'save',
-      'taskId': session.taskId,
-      'occurrenceId': session.occurrenceId,
-      'logId': session.logId,
-      'phase': session.phase.name,
-      'interval': session.interval,
-      'remaining': session.pausedRemaining.inMilliseconds,
-      'endsAt': session.endsAt?.millisecondsSinceEpoch,
-      'runningSince': session.runningSince?.millisecondsSinceEpoch,
-      'revision': session.revision,
+      ...encodeFocusSession(session),
       'expectedLogId': expected?.logId,
       'expectedRevision': expected?.revision,
       'requireEmpty': requireEmpty,

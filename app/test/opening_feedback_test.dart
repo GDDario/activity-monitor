@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -42,7 +42,6 @@ void main() {
               body: TextButton(
                 onPressed: () => openTaskEditor(
                   context,
-                  ref,
                   TaskEditorRequest(date: LocalDate(2024, 2, 29)),
                 ),
                 child: const Text('Open'),

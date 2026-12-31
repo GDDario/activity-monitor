@@ -1,13 +1,18 @@
-import 'package:flutter/material.dart';
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
 
 import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/domain/models/local_profile.dart';
+import 'package:app/ui/core/layout/window_layout.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/profile/profile_localizations.dart';
 import 'package:app/ui/profile/view_models/profile_view_model.dart';
 import 'package:app/ui/profile/widgets/profile_avatar.dart';
+import 'package:app/ui/profile/widgets/profile_choices.dart';
 
-/// The saved identity and preferences, each editable where it is shown.
+/// The saved identity and preferences, each editable where it is shown: cards
+/// on compact windows, explained rows on wide ones (REQ-DSK-018).
 class ProfileSettings extends StatefulWidget {
   const ProfileSettings({
     super.key,
@@ -69,6 +74,181 @@ class _ProfileSettingsState extends State<ProfileSettings> {
     });
   }
 
+  void _nameChanged(String value) =>
+      setState(() => _editingName = value != widget.profile.name.value);
+
+  // Keeps focus on failure so the text can be corrected.
+  void _nameDone() {
+    if (_editingName) {
+      _saveName();
+    } else {
+      _focus.unfocus();
+    }
+  }
+
+  Widget _failureMessage(BuildContext context, ProfileFailure failure) =>
+      Semantics(
+        liveRegion: true,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Text(
+            ProfileLocalizations.of(context).text(
+              failure == ProfileFailure.staleRevision
+                  ? 'conflict'
+                  : 'savingError',
+            ),
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ),
+      );
+
+  Widget _wide(BuildContext context) {
+    final l = ProfileLocalizations.of(context), theme = Theme.of(context);
+    final palette = ActivityPalette.of(context);
+    final profile = widget.profile;
+    final enabled = !model.busy;
+    final failure = model.failure;
+    final error = TextStyle(color: theme.colorScheme.error);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LoadingRegion(
+          loading: model.busy,
+          label: Localizations.localeOf(context).languageCode == 'pt'
+              ? 'Carregando…'
+              : 'Loading…',
+          placeholder: const QuietThread(),
+          child: const SizedBox.shrink(),
+        ),
+        if (failure != null && failure != ProfileFailure.validation)
+          _failureMessage(context, failure),
+        _SettingRow(
+          title: l.text('identity'),
+          explanation: l.text('identityBody'),
+          children: [
+            Row(
+              spacing: 16,
+              children: [
+                Semantics(
+                  label: l.text('avatar'),
+                  image: true,
+                  child: ExcludeSemantics(
+                    child: ProfileImage(
+                      name: profile.name.value,
+                      image: profile.avatar,
+                      radius: 36,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 6,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton(
+                            onPressed: enabled
+                                ? () => _apply(model.chooseAvatar)
+                                : null,
+                            child: Text(l.text('choosePhoto')),
+                          ),
+                          if (profile.avatar != null)
+                            TextButton(
+                              onPressed: enabled
+                                  ? () => _apply(model.removeAvatar)
+                                  : null,
+                              child: Text(l.text('removePhoto')),
+                            ),
+                        ],
+                      ),
+                      Text(
+                        l.text('photoHint'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: palette.subtleText,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (model.avatarFailure case final photo?)
+              Text(l.avatarFailure(photo), style: error),
+            TextField(
+              key: const ValueKey('profile-name'),
+              controller: _name,
+              focusNode: _focus,
+              enabled: enabled,
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.done,
+              style: theme.textTheme.bodyMedium,
+              decoration: InputDecoration(
+                labelText: l.text('name'),
+                floatingLabelBehavior: FloatingLabelBehavior.always,
+                errorMaxLines: 3,
+                errorText: _editingName && failure == ProfileFailure.validation
+                    ? l.text('nameError')
+                    : null,
+              ),
+              onChanged: _nameChanged,
+              onEditingComplete: _nameDone,
+            ),
+            if (_editingName)
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton(
+                    onPressed: enabled ? _saveName : null,
+                    child: Text(l.text('saveName')),
+                  ),
+                  TextButton(
+                    onPressed: enabled ? _cancelName : null,
+                    child: Text(l.text('cancel')),
+                  ),
+                ],
+              ),
+          ],
+        ),
+        _SettingRow(
+          title: l.text('appearance'),
+          explanation: l.text('appearanceBody'),
+          children: [
+            ProfileChoice<ProfileAppearance>(
+              name: 'appearance',
+              title: l.text('appearance'),
+              values: ProfileAppearance.values,
+              selected: profile.appearance,
+              label: l.appearance,
+              onSelected: enabled
+                  ? (v) => _apply(() => model.setAppearance(v))
+                  : null,
+            ),
+          ],
+        ),
+        _SettingRow(
+          title: l.text('language'),
+          explanation: l.text('languageBody'),
+          children: [
+            ProfileChoice<ProfileLanguage>(
+              name: 'language',
+              title: l.text('language'),
+              values: ProfileLanguage.values,
+              selected: profile.language,
+              label: l.language,
+              onSelected: enabled
+                  ? (v) => _apply(() => model.setLanguage(v))
+                  : null,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: model,
@@ -79,6 +259,7 @@ class _ProfileSettingsState extends State<ProfileSettings> {
       final enabled = !model.busy;
       final failure = model.failure;
       final error = TextStyle(color: theme.colorScheme.error);
+      if (isWideWindow(context)) return _wide(context);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -168,16 +349,8 @@ class _ProfileSettingsState extends State<ProfileSettings> {
                       ? null
                       : const Icon(Icons.edit_outlined),
                 ),
-                onChanged: (value) =>
-                    setState(() => _editingName = value != profile.name.value),
-                // Keeps focus on failure so the text can be corrected.
-                onEditingComplete: () {
-                  if (_editingName) {
-                    _saveName();
-                  } else {
-                    _focus.unfocus();
-                  }
-                },
+                onChanged: _nameChanged,
+                onEditingComplete: _nameDone,
               ),
               if (_editingName)
                 OverflowBar(
@@ -198,20 +371,7 @@ class _ProfileSettingsState extends State<ProfileSettings> {
             ],
           ),
           if (failure != null && failure != ProfileFailure.validation)
-            Semantics(
-              liveRegion: true,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(
-                  l.text(
-                    failure == ProfileFailure.staleRevision
-                        ? 'conflict'
-                        : 'savingError',
-                  ),
-                  style: error,
-                ),
-              ),
-            ),
+            _failureMessage(context, failure),
           const SizedBox(height: 16),
           _Section(
             children: [
@@ -242,6 +402,73 @@ class _ProfileSettingsState extends State<ProfileSettings> {
       );
     },
   );
+}
+
+/// A setting's name and explanation beside its control, or above it when text
+/// is enlarged or room is short.
+class _SettingRow extends StatelessWidget {
+  const _SettingRow({
+    required this.title,
+    required this.explanation,
+    required this.children,
+  });
+  final String title, explanation;
+  final List<Widget> children;
+
+  static const _gap = 48.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+    final palette = ActivityPalette.of(context);
+    final heading = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 4,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            title,
+            style: theme.headlineSmall?.copyWith(color: palette.primary),
+          ),
+        ),
+        Text(
+          explanation,
+          style: theme.bodyMedium?.copyWith(color: palette.subtleText),
+        ),
+      ],
+    );
+    final control = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 14,
+      children: children,
+    );
+    final scale = max(1.0, MediaQuery.textScalerOf(context).scale(14) / 14);
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 28),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: palette.border)),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) =>
+            // The narrowest heading and control that still read well.
+            constraints.maxWidth < (200 + _gap + 400) * scale
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 16,
+                children: [heading, control],
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: _gap,
+                children: [
+                  Expanded(child: heading),
+                  Expanded(flex: 2, child: control),
+                ],
+              ),
+      ),
+    );
+  }
 }
 
 class _Section extends StatelessWidget {

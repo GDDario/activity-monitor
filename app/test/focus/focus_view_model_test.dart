@@ -31,13 +31,59 @@ void main() {
       occurrenceId: harness.task('read').occurrence.id.value,
       logId: 'replacement',
     );
-    store.failure = 'staleRevision';
     await model.applyNotificationAction(original.actionToken);
+    expect(model.failure, 'staleRevision');
     expect(model.session?.taskId, 'read');
     expect(model.session?.isRunning, isFalse);
     await model.toggle();
     expect(store.session?.taskId, 'read');
     expect(store.session?.isRunning, isTrue);
+  });
+
+  test(
+    'a command meant for a replaced session leaves the new one alone',
+    () async {
+      final model = harness.model();
+      addTearDown(model.dispose);
+      await model.begin(harness.task('walk'));
+      store.session = FocusSession(
+        taskId: 'read',
+        occurrenceId: harness.task('read').occurrence.id.value,
+        logId: 'replacement',
+      );
+      await model.end();
+      expect(store.session?.logId, 'replacement');
+      expect(model.session?.logId, 'replacement');
+      expect(model.failure, 'staleRevision');
+    },
+  );
+
+  test('a write refused as stale is reloaded, not repeated', () async {
+    final model = harness.model();
+    addTearDown(model.dispose);
+    await model.begin(harness.task('walk'));
+    store.failure = 'staleRevision';
+    await model.toggle();
+    expect(model.failure, 'staleRevision');
+    expect(model.session?.isRunning, isFalse);
+    await model.toggle();
+    expect(store.session?.isRunning, isTrue);
+  });
+
+  test('a notification action survives saving the time so far, once', () async {
+    final model = harness.model();
+    addTearDown(model.dispose);
+    await model.begin(harness.task('walk'));
+    await model.toggle();
+    final shown = model.session!.actionToken;
+    now = now.add(const Duration(minutes: 5));
+    await model.leave();
+    expect(model.session!.actionToken, isNot(shown));
+    await model.applyNotificationAction(shown);
+    expect(store.session!.isRunning, isFalse);
+    // The same action again is about a state that is gone.
+    await model.applyNotificationAction(shown);
+    expect(store.session!.isRunning, isFalse);
   });
 
   test('begin opens a ready session and toggle runs and pauses it', () async {
@@ -257,14 +303,121 @@ void main() {
       expect(store.session!.isRunning, isFalse);
     });
 
+    test('opening a saved running session records elapsed time', () async {
+      await running();
+      after(8);
+      final reopened = harness.model();
+      addTearDown(reopened.dispose);
+      await reopened.load();
+      expect(harness.logs.logs['log-1'], [segment(0, 8)]);
+      expect(reopened.session!.isRunning, isTrue);
+      after(2);
+      await reopened.toggle();
+      expect(harness.logs.logs['log-1'], [segment(0, 10)]);
+    });
+
+    test(
+      'a failed checkpoint retries without duplicating or losing time',
+      () async {
+        final model = await running();
+        after(5);
+        store.failure = 'storageUnavailable';
+        await model.leave();
+        expect(model.failure, 'storageUnavailable');
+        after(3);
+        await model.load();
+        await model.toggle();
+        expect(harness.logs.logs['log-1'], [segment(0, 8)]);
+      },
+    );
+
+    test('ordinary reload does not checkpoint a running session', () async {
+      final model = await running();
+      after(5);
+      await model.load();
+      expect(harness.logs.logs, isEmpty);
+    });
+
     test('leaving the screen keeps a running interval running', () async {
       final model = await running();
       after(5);
       await model.leave();
 
-      expect(harness.logs.logs, isEmpty);
+      expect(harness.logs.logs['log-1'], [segment(0, 5)]);
+      expect(store.session!.isRunning, isTrue);
+      expect(store.session!.endsAt, DateTime.utc(2026, 12, 3, 12, 25));
+      after(3);
+      await model.toggle();
+      expect(harness.logs.logs['log-1'], [segment(0, 8)]);
+    });
+
+    test('a second skip after a failed skip is not applied twice', () async {
+      final model = await running();
+      after(26);
+      store.failure = 'storageUnavailable';
+      await model.skip();
+      expect(model.failure, 'storageUnavailable');
+
+      await model.skip();
+
+      expect(harness.logs.logs['log-1'], [segment(0, 25)]);
+      expect(store.session!.phase, FocusPhase.focus);
+      expect(store.session!.interval, 2);
       expect(store.session!.isRunning, isTrue);
     });
+
+    test('a pause after a failed leave during a break still applies', () async {
+      final model = harness.model();
+      addTearDown(model.dispose);
+      await model.begin(harness.task('walk'));
+      await model.select(FocusPhase.shortBreak);
+      await model.toggle();
+      after(2);
+      store.failure = 'storageUnavailable';
+      await model.leave();
+      expect(model.failure, 'storageUnavailable');
+
+      await model.toggle();
+
+      expect(model.failure, isNull);
+      expect(store.session!.isRunning, isFalse);
+      expect(model.remaining, minute * 3);
+    });
+
+    test('a row removed as the reload reads it is cleared locally', () async {
+      final model = await running();
+      after(5);
+      var loads = 0;
+      // The first read is the check at the start of the command.
+      store.beforeLoad = () {
+        if (++loads == 2) {
+          harness.logs.logs['log-1'] = [segment(0, 4)];
+          store.session = null;
+        }
+      };
+      await model.load();
+
+      expect(harness.logs.logs['log-1'], [segment(0, 4)]);
+      expect(harness.logs.appends, 0);
+      expect(model.session, isNull);
+      expect(store.session, isNull);
+    });
+
+    test(
+      'a new row replacing the removed row while its task loads is kept',
+      () async {
+        final model = await running();
+        after(5);
+        final replacement = FocusSession(taskId: 'read', logId: 'log-2');
+        harness.onLoadTask = () => store.session = replacement;
+        harness.loadFailure = TaskFailureCode.notFound;
+        await model.load();
+
+        expect(harness.logs.appends, 0);
+        expect(model.session, isNull);
+        expect(store.session, same(replacement));
+      },
+    );
 
     test('a task without Duration records nothing and says so', () async {
       harness.logs.withoutDuration.add('walk');

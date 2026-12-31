@@ -14,6 +14,17 @@ class PeopleLocalizations {
   String active(int n) => pt
       ? '$n ${n == 1 ? 'tarefa ativa hoje' : 'tarefas ativas hoje'}'
       : '$n active ${n == 1 ? 'task' : 'tasks'} today';
+  String people(int n) => pt
+      ? '$n ${n == 1 ? 'pessoa' : 'pessoas'}'
+      : '$n ${n == 1 ? 'person' : 'people'}';
+  String todayShared(int n) => n == 0
+      ? text('nothingShared')
+      : pt
+      ? '$n ${n == 1 ? 'tarefa ativa' : 'tarefas ativas'}'
+      : '$n active ${n == 1 ? 'task' : 'tasks'}';
+  String split(int solo, int shared) => pt
+      ? '$solo% solo, $shared% colaborativo'
+      : '$solo% solo, $shared% collaborative';
   String range(int page, int total) => total == 0
       ? text('noHistory')
       : '${page * 20 + 1}–${((page + 1) * 20).clamp(0, total)} ${pt ? 'de' : 'of'} $total';
@@ -21,6 +32,16 @@ class PeopleLocalizations {
       ? '${date.substring(8, 10)}/${date.substring(5, 7)}/${date.substring(0, 4)}'
       : date;
   static const _en = {
+    'dynamicFact': 'Work dynamic today',
+    'personColumn': 'Person',
+    'categoriesColumn': 'Categories',
+    'todayColumn': 'Today',
+    'none': 'None',
+    'noneYet': 'None yet',
+    'nothingShared': 'Nothing shared',
+    'filterPeople': 'Filter people',
+    'details': 'Person details',
+    'order': 'Order',
     'people': 'People',
     'loadingHistory': 'Loading shared activities',
     'directory': 'Shared rhythms',
@@ -79,6 +100,16 @@ class PeopleLocalizations {
     'reload': 'Reload choices',
   };
   static const _pt = {
+    'dynamicFact': 'Dinâmica de hoje',
+    'personColumn': 'Pessoa',
+    'categoriesColumn': 'Categorias',
+    'todayColumn': 'Hoje',
+    'none': 'Nenhuma',
+    'noneYet': 'Nenhuma ainda',
+    'nothingShared': 'Nada compartilhado',
+    'filterPeople': 'Filtrar pessoas',
+    'details': 'Detalhes da pessoa',
+    'order': 'Ordem',
     'people': 'Pessoas',
     'loadingHistory': 'Carregando atividades compartilhadas',
     'directory': 'Ritmos compartilhados',

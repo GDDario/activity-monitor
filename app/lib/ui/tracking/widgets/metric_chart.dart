@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:app/domain/use_cases/tracking_metrics.dart';
 
@@ -9,7 +9,9 @@ class MetricChart extends StatelessWidget {
     super.key,
     required this.points,
     required this.description,
+    this.height = 100,
   });
+  final double height;
   final List<MetricPoint> points;
   final String description;
   @override
@@ -17,7 +19,7 @@ class MetricChart extends StatelessWidget {
     label: description,
     image: true,
     child: SizedBox(
-      height: 100,
+      height: height,
       width: double.infinity,
       child: CustomPaint(
         painter: _ChartPainter(points, Theme.of(context).colorScheme.primary),

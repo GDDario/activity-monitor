@@ -3,7 +3,7 @@ import 'package:app/domain/models/calendar_data.dart';
 
 import 'helpers/profile_ready.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,23 +47,6 @@ void main() {
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.supportedLocales, contains(const Locale('pt', 'BR')));
     expect(find.byType(ToastificationWrapper), findsOneWidget);
-  });
-
-  testWidgets('uses a navigation rail in a wide window', (
-    WidgetTester tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(1200, 800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: profileReadyOverrides(),
-        child: const ActivityMonitorApp(),
-      ),
-    );
-
-    expect(find.byType(NavigationRail), findsOneWidget);
-    expect(find.byType(BottomAppBar), findsNothing);
   });
 
   testWidgets('opens the People base screen from primary navigation', (

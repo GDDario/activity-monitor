@@ -65,6 +65,9 @@ defaults to its selected date, and Today creation defaults to the current local
 date. Today lists occurrences due today and derives its task counts/progress
 from those occurrences. Existing dashboard section labels may adapt to actual
 data; unrelated navigation and focus-session features remain unchanged.
+_(Wide windows ([FEATURE 11](../FEATURE%2011%20-%20desktop%20layout/spec.md)):
+New task in the header and Ctrl+N replace the floating button (REQ-DSK-002 to
+004); Month/Week moves to the header (REQ-DSK-012).)_
 
 Task creation is personal and local to one device. Existing
 participant associations remain visible and survive edits. FEATURE 5 People
@@ -132,6 +135,10 @@ notification delivery are outside this feature. Custom cadence is not offered.
    MUST end after it starts. Disabling it MUST save no time window or reminder.
    Windows are within one local calendar day; overnight windows
    are rejected with field guidance. Past dates are permitted.
+   The date's label MUST say what it does _(2026-12-27)_: the scheduled date of
+   a one-time task; the day a new daily or weekly task starts repeating, with a
+   sentence saying so; and, when editing a repeating task, the date of this
+   occurrence only, apart from the date on which the repetition starts.
 8. **REQ-TSK-008 — Reminder preferences:** Timed tasks MUST support saving and
    reopening a reminder preference. Saving task preferences MUST NOT itself
    prompt for permission or guarantee delivery. Cards and the editor MUST direct
@@ -143,8 +150,8 @@ notification delivery are outside this feature. Custom cadence is not offered.
    Calm Chime is not a sound selector.
 9. **REQ-TSK-009 — Cadence:** The editor MUST support one-time, daily, and
    weekly cadence. Weekly MUST reveal weekday selection and require at least
-   one day. Daily MUST reveal streak tracking and hide the scheduled date.
-   Use the draft date as the start for new daily habits and keep shared
+   one day. Daily MUST reveal streak tracking and show its date as
+   the start of the repetition (REQ-TSK-007), and keep shared
    start editing for existing schedules. The editor MUST offer specific
    time windows without a preferred period picker. Preserve existing daily
    period values when editing unrelated fields (#31, #39). Daily means every calendar
@@ -258,6 +265,9 @@ notification delivery are outside this feature. Custom cadence is not offered.
     footer. Wide layouts MUST offer a bounded dialog with the same form and
     behavior. The keyboard, safe areas, and enlarged text MUST NOT obscure
     the focused field, error guidance, or actions.
+    _(Wide windows ([FEATURE
+    11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): the editor dialog
+    has two columns and ends with Cancel and one main action (REQ-DSK-019).)_
 26. **REQ-TSK-026 — Data safety:** Unavailable storage or failed migration MUST
     preserve existing records and display a safe unavailable state. The app
     MUST NOT silently recreate storage, replace user data with examples, or
@@ -271,12 +281,22 @@ These override earlier presentation statements about cards and the editor.
   date or time, cadence, steps and streak details, badges and companions, a Start
   focus action when pending, and the actions menu. Activating the content opens
   task details.
+  _(Wide windows ([FEATURE
+  11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): Today and Calendar use
+  compact rows, with the details and actions in a pane (REQ-DSK-010 and
+  012).)_
 - **REQ-TSK-028:** The editor MUST show title and notes, then cards for
   scheduling, type and progress, priority and tags, and subtasks, then the folded
   Companions card, above a fixed footer. No Custom cadence is shown.
+  _(Wide windows ([FEATURE
+  11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): the same fields are
+  arranged in two columns (REQ-DSK-019).)_
 - **REQ-TSK-029:** Task details MUST show a type and cadence label, serif title
   and schedule, a focus entry when pending, step progress, tracking content in
   cards, and a footer with Edit, completion and Record progress.
+  _(Wide windows ([FEATURE
+  11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): task details are a
+  page with its actions in the header (REQ-DSK-015).)_
 
 ## Business rules
 
@@ -842,8 +862,15 @@ section at the end of the task editor.
 6. **REQ-FOC-006 — Task context:** The screen MUST show the task title, the
    interval kind, remaining time, interval position, and the occurrence's
    subtasks, which MUST be checkable and saved. It MUST offer Record progress.
-7. **REQ-FOC-007 — In focus:** While a session exists, Today MUST show an In
-   Focus card with its task and remaining time that reopens the session.
+   _(Wide windows ([FEATURE
+   11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): the timer sits beside
+   the task and its steps (REQ-DSK-023).)_
+7. **REQ-FOC-007 — In focus:** While a session exists, the application MUST show
+   its task and remaining time and reopen it. _(Today's card is superseded by the
+   shared focus indicator (#29).)_
+   _(Wide windows ([FEATURE
+   11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): the sidebar shows the
+   session and Today does not repeat it (REQ-DSK-005).)_
 8. **REQ-FOC-008 — Lifecycle:** A session whose occurrence is completed or
    deleted MUST end. Failures MUST be reported without losing the saved session.
    _(Lifecycle superseded by [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md) REQ-GOL-011–015.)_
@@ -897,7 +924,9 @@ The folded Companions section in new and existing tasks MUST offer the People cr
 
 ## Shared focus indicator (#29)
 
-Every main destination MUST show the current session above its content, including paused and ready states. The indicator MUST display task title, phase and remaining time and expose start, pause, resume and return to Focus. Use the single persisted session. Ending a session MUST remove the indicator. It MUST stay reachable while scrolling, without covering content or duplicating the Today banner.
+Every main destination MUST show the current session above its content, including paused and ready states. The indicator MUST display task title, phase and remaining time and expose start, pause, resume and return to Focus. Use the single persisted session. Ending a session MUST remove the indicator. It MUST stay reachable while scrolling, without covering content or being repeated on Today. On wide windows it is the focus card in the sidebar (REQ-DSK-005), with the same start, pause and resume control.
+
+A command given for a session that another one has replaced MUST NOT change the new session. Saving the time so far MUST NOT invalidate an action already shown in a notification.
 
 ## Focus screen layout
 
@@ -905,4 +934,5 @@ The Pomodoro layout MUST center vertically in the safe area when there are no vi
 
 When returning to Focus while a persisted session is being restored, show an empty timer track after 300 ms with one localized loading status. The countdown MUST show only after the session has been restored.
 
-The task editor MUST place the scheduled date after the cadence frequency choices when the date is shown.
+The task editor MUST place the date after the cadence frequency choices.
+

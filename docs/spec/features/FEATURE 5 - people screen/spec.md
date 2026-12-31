@@ -154,6 +154,9 @@ focus status and notifications are not evidence of saved application data.
 
 **REQ-PEO-015 (revised 2026-12-03):** New person MUST sit under the title; one
 summary card holds the counts and work dynamic; directory cards are compact.
+_(Wide windows ([FEATURE 11](../FEATURE%2011%20-%20desktop%20layout/spec.md)):
+New person is the header button (REQ-DSK-003), and a table with a details pane
+replaces the summary and directory cards (REQ-DSK-013).)_
 
 ## Business rules
 

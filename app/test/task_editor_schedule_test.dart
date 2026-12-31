@@ -5,7 +5,7 @@ import 'package:app/domain/value_objects/occurrence_id.dart';
 import 'package:app/domain/value_objects/time_window.dart';
 import 'package:app/ui/tasks/view_models/task_editor_view_model.dart';
 import 'package:app/ui/tasks/views/task_editor_sheet.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -99,6 +99,7 @@ void main() {
     model.setCadence(TaskCadence.daily);
     await tester.pump();
     expect(find.text('Scheduled date'), findsNothing);
+    expect(find.text('Starts on'), findsOneWidget);
     expect(find.text('Preferred time of day'), findsNothing);
     expect(find.text('Specific time window'), findsOneWidget);
     model.setCadence(TaskCadence.oneTime);
@@ -141,7 +142,7 @@ void main() {
       ),
     );
     await tester.scrollUntilVisible(
-      find.text('Shared schedule defaults'),
+      find.text('Repetition starts on'),
       300,
       scrollable: find
           .descendant(
@@ -151,7 +152,7 @@ void main() {
           .first,
     );
     expect(find.text('Preferred time of day'), findsNothing);
-    expect(find.text('Shared schedule defaults'), findsOneWidget);
+    expect(find.text('Repetition starts on'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     model.dispose();
   });

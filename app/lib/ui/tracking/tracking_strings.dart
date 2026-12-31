@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:app/domain/models/task_tracking.dart';
 
@@ -57,11 +57,27 @@ class TrackingStrings {
     'Recorded in $count periods, ending $end. Changing the start moves all of them.',
     'Registrada em $count períodos, com término em $end. Alterar o início move todos eles.',
   );
+  String fieldCount(int count) => count == 1
+      ? tr('1 field', '1 campo')
+      : tr('$count fields', '$count campos');
+  String kind(FieldKind kind) =>
+      kind == FieldKind.date ? tr('Date', 'Data') : text(kind.name);
   String number(num value) {
     final s = value == value.roundToDouble()
         ? value.toInt().toString()
         : value.toStringAsFixed(2);
     return pt ? s.replaceAll('.', ',') : s;
+  }
+
+  /// A length of time in hours and minutes, or in seconds under a minute.
+  String duration(num seconds) {
+    final total = seconds.floor();
+    if (total < 60) return '$total s';
+    final hours = total ~/ 3600, minutes = total ~/ 60 % 60;
+    return [
+      if (hours > 0) '$hours h',
+      if (minutes > 0) '$minutes min',
+    ].join(' ');
   }
 
   static const _en = {
@@ -80,8 +96,27 @@ class TrackingStrings {
     'walk': 'Walking',
     'craft': 'Creative',
     'types': 'Task types',
+    'typesPhrase': 'What each kind of task records',
+    'typesIntro': 'Hidden types stay on the tasks that use them, but are not offered for new ones.',
+    'typeDetails': 'Type details',
+    'hidden': 'Hidden',
+    'builtinNote': 'Comes with the app. Its fields stay the same.',
+    'noFields': 'No fields.',
+    'noFieldsYet': 'No fields yet. Add what you want to record.',
+    'discard': 'Discard',
+    'typeSaved': 'Type saved',
+    'typesUnavailable': 'Could not load your task types.',
+    'finishedPhrase': 'Everything you brought to a close',
+    'finishedUnavailable': 'Could not load your finished tasks.',
+    'taskColumn': 'Task',
+    'lastActivity': 'Last activity',
+    'noActivity': 'No activity yet',
+    'progressValue': 'Progress',
+    'openDetails': 'Open details',
+    'retry': 'Try again',
     'type': 'Task type',
     'newType': 'Create type',
+    'createTaskType': 'Create task type',
     'editType': 'Edit type',
     'name': 'Name',
     'group': 'Group (optional)',
@@ -194,8 +229,27 @@ class TrackingStrings {
     'walk': 'Caminhada',
     'craft': 'Criatividade',
     'types': 'Tipos de tarefa',
+    'typesPhrase': 'O que cada tipo de tarefa registra',
+    'typesIntro': 'Tipos ocultos continuam nas tarefas que os usam, mas não são oferecidos para novas.',
+    'typeDetails': 'Detalhes do tipo',
+    'hidden': 'Oculto',
+    'builtinNote': 'Vem com o aplicativo. Seus campos não mudam.',
+    'noFields': 'Sem campos.',
+    'noFieldsYet': 'Ainda sem campos. Adicione o que você quer registrar.',
+    'discard': 'Descartar',
+    'typeSaved': 'Tipo salvo',
+    'typesUnavailable': 'Não foi possível carregar os tipos de tarefa.',
+    'finishedPhrase': 'Tudo o que você concluiu',
+    'finishedUnavailable': 'Não foi possível carregar as tarefas finalizadas.',
+    'taskColumn': 'Tarefa',
+    'lastActivity': 'Última atividade',
+    'noActivity': 'Nenhuma atividade ainda',
+    'progressValue': 'Progresso',
+    'openDetails': 'Abrir detalhes',
+    'retry': 'Tentar novamente',
     'type': 'Tipo de tarefa',
     'newType': 'Criar tipo',
+    'createTaskType': 'Criar tipo de tarefa',
     'editType': 'Editar tipo',
     'name': 'Nome',
     'group': 'Grupo (opcional)',

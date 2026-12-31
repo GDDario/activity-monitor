@@ -1,5 +1,5 @@
 import 'package:app/ui/core/widgets/loaders.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:app/app/dependencies/task_dependencies.dart';
 import 'package:app/domain/models/task.dart' as task;
 import 'package:app/domain/models/task_result.dart';
@@ -7,7 +7,6 @@ import 'package:app/domain/value_objects/task_id.dart';
 
 import 'helpers/home_fixture.dart';
 
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

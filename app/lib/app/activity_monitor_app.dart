@@ -1,7 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:toastification/toastification.dart';
 import 'package:app/app/dependencies/app_dependencies.dart';
@@ -9,6 +8,7 @@ import 'package:app/app/dependencies/profile_dependencies.dart';
 import 'package:app/app/dependencies/notification_dependencies.dart';
 import 'package:app/domain/models/local_profile.dart';
 import 'package:app/ui/core/theme/activity_theme.dart';
+import 'package:app/ui/core/theme/wide_theme.dart';
 import 'package:app/ui/dashboard/home_localizations.dart';
 import 'package:app/ui/tasks/task_localizations.dart';
 
@@ -40,19 +40,19 @@ class _ActivityMonitorAppState extends ConsumerState<ActivityMonitorApp> {
         if (p != null) ref.watch(notificationViewModelProvider);
         return ToastificationWrapper(
           child: MaterialApp.router(
-            title: 'Activity Monitor',
+            title: ref.watch(runtimeProfileProvider).title,
             debugShowCheckedModeBanner: false,
             theme: ActivityTheme.light(),
             darkTheme: ActivityTheme.dark(),
-            themeMode: switch (p?.appearance) {
+            themeMode: switch (session.state.appearance) {
               ProfileAppearance.light => ThemeMode.light,
               ProfileAppearance.dark => ThemeMode.dark,
-              _ => ThemeMode.system,
+              ProfileAppearance.system => ThemeMode.system,
             },
-            locale: switch (p?.language) {
+            locale: switch (session.state.language) {
               ProfileLanguage.enUs => const Locale('en', 'US'),
               ProfileLanguage.ptBr => const Locale('pt', 'BR'),
-              _ => null,
+              ProfileLanguage.device => null,
             },
             localeListResolutionCallback: (locales, supported) {
               final language = resolveProfileLanguage(
@@ -62,6 +62,7 @@ class _ActivityMonitorAppState extends ConsumerState<ActivityMonitorApp> {
                   ? const Locale('pt', 'BR')
                   : const Locale('en', 'US');
             },
+            builder: (_, child) => WideTheme(child: child!),
             routerConfig: ref.watch(appRouterProvider),
             localizationsDelegates: const [
               TaskLocalizationsDelegate(),

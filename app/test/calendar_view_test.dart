@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:app/ui/core/widgets/desktop_sidebar.dart';
 import 'package:app/ui/calendar/views/calendar_view.dart';
 import 'package:app/app/dependencies/app_dependencies.dart';
 import 'package:app/domain/models/calendar_data.dart';
@@ -959,8 +959,10 @@ void main() {
   testWidgets('wide calendar remains usable with enlarged text', (
     tester,
   ) async {
-    await tester.binding.setSurfaceSize(const Size(1200, 900));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -980,7 +982,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(DesktopSidebar), findsOneWidget);
     expect(find.byTooltip('Next month'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

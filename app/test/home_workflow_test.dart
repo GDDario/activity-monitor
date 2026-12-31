@@ -22,8 +22,9 @@ import 'package:app/ui/dashboard/view_models/today_view_model.dart';
 
 void main() {
   test('file-backed Home projects committed edits actions recovery and restart without another store', () async {
-    final directory = Directory('../.scratches/home-validation')
-        .createTempSync('workflow-');
+    final directory = (Directory(
+      '../.scratches/home-validation',
+    )..createSync(recursive: true)).createTempSync('workflow-');
     addTearDown(() => directory.deleteSync(recursive: true));
     final path = '${directory.path}/home.db';
     initializeDatabaseAtPath(path);

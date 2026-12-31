@@ -1,22 +1,23 @@
 import 'dart:async';
 
-import '../../core/widgets/loaders.dart';
-
-import 'package:flutter/material.dart';
-import 'package:app/app/dependencies/task_dependencies.dart';
-import 'package:app/ui/tasks/views/open_task_editor.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:app/app/dependencies/goal_dependencies.dart';
+import 'package:app/app/dependencies/task_dependencies.dart';
 import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/use_cases/goal_task_compatibility.dart';
 import 'package:app/domain/value_objects/goal_id.dart';
 import 'package:app/domain/value_objects/local_date.dart';
+import 'package:app/ui/core/layout/window_layout.dart';
 import 'package:app/ui/core/theme/activity_dimensions.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
+import 'package:app/ui/core/widgets/editor_dialog.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/ui/progress/progress_strings.dart';
 import 'package:app/ui/progress/view_models/goal_editor_view_model.dart';
 import 'package:app/ui/progress/widgets/goal_select.dart';
+import 'package:app/ui/tasks/views/open_task_editor.dart';
 import 'package:app/ui/tracking/tracking_strings.dart';
 import 'package:app/ui/tracking/widgets/tracking_surface.dart';
 
@@ -88,7 +89,10 @@ class _GoalEditorSheetState extends State<GoalEditorSheet> {
     listenable: model,
     builder: (context, _) {
       final strings = ProgressStrings.of(context);
+      final columns = isWideWindow(context) && editorColumnsFit(context);
       return TrackingSurface(
+        maxWidth: twoColumnDialogWidth,
+        fillsBody: columns && model.canEdit,
         title: model.creating ? strings.newGoal : strings.editGoal,
         busy: model.saving,
         dirty: model.dirty,
@@ -103,21 +107,23 @@ class _GoalEditorSheetState extends State<GoalEditorSheet> {
                   busyLabel: strings.saving,
                 ),
               ),
-        child: _content(strings),
+        child: _content(strings, columns),
       );
     },
   );
 
-  Widget _content(ProgressStrings strings) {
+  Widget _content(ProgressStrings strings, bool columns) {
     return LoadingRegion(
       loading: model.loading,
       label: strings.loading,
       placeholder: const LoadingRows(),
-      child: model.loading ? const SizedBox.shrink() : _loadedContent(strings),
+      child: model.loading
+          ? const SizedBox.shrink()
+          : _loadedContent(strings, columns),
     );
   }
 
-  Widget _loadedContent(ProgressStrings strings) {
+  Widget _loadedContent(ProgressStrings strings, bool columns) {
     if (model.loadFailure case final code?) {
       return _Notice(
         code == 'notFound' ? strings.goalGone : strings.unavailable,
@@ -126,14 +132,27 @@ class _GoalEditorSheetState extends State<GoalEditorSheet> {
       );
     }
     if (!model.canEdit) return _Notice(strings.archivedReadOnly);
-    return _Form(key: ValueKey(model.filled), model: model, problem: _problem);
+    return _Form(
+      key: ValueKey(model.filled),
+      model: model,
+      problem: _problem,
+      columns: columns,
+    );
   }
 }
 
 class _Form extends StatelessWidget {
-  const _Form({super.key, required this.model, required this.problem});
+  const _Form({
+    super.key,
+    required this.model,
+    required this.problem,
+    required this.columns,
+  });
   final GoalEditorViewModel model;
   final GlobalKey problem;
+
+  /// Whether what the goal is and how it is measured sit side by side.
+  final bool columns;
 
   @override
   Widget build(BuildContext context) {
@@ -156,102 +175,104 @@ class _Form extends StatelessWidget {
       if (message(field) case final text?) _Error(text, key: mark()),
     ];
     final failure = model.failure;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: ActivitySpace.md,
-      children: [
-        if (failure != null)
-          _Notice(
-            strings.saveFailure(failure),
-            key: mark(),
-            action: failure == 'storageUnavailable' || failure == 'validation'
-                ? null
-                : strings.reload,
-            onAction: model.reload,
-          ),
-        TextFormField(
-          initialValue: draft.title,
-          onChanged: model.setTitle,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(labelText: strings.titleLabel),
+    final notice = <Widget>[
+      if (failure != null)
+        _Notice(
+          strings.saveFailure(failure),
+          key: mark(),
+          action: failure == 'storageUnavailable' || failure == 'validation'
+              ? null
+              : strings.reload,
+          onAction: model.reload,
         ),
-        ...problemOf('title'),
-        TextFormField(
-          initialValue: draft.description,
-          onChanged: model.setDescription,
-          minLines: 2,
-          maxLines: 6,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(
-            labelText: strings.descriptionLabel,
-            helperText: strings.optional,
-          ),
+    ];
+    final identity = <Widget>[
+      TextFormField(
+        initialValue: draft.title,
+        onChanged: model.setTitle,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: InputDecoration(labelText: strings.titleLabel),
+      ),
+      ...problemOf('title'),
+      TextFormField(
+        initialValue: draft.description,
+        onChanged: model.setDescription,
+        minLines: 2,
+        maxLines: 6,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: InputDecoration(
+          labelText: strings.descriptionLabel,
+          helperText: strings.optional,
         ),
-        ...problemOf('description'),
-        _Heading(strings.measureLabel),
-        GoalSelect<GoalMeasureKind>(
-          key: const ValueKey('measure'),
-          label: strings.measureLabel,
-          value: draft.measure,
+      ),
+      ...problemOf('description'),
+    ];
+    final measure = <Widget>[
+      _Heading(strings.measureLabel),
+      GoalSelect<GoalMeasureKind>(
+        key: const ValueKey('measure'),
+        label: strings.measureLabel,
+        value: draft.measure,
+        options: {
+          for (final m in GoalMeasureKind.values) m: strings.measure(m),
+        },
+        onChanged: model.creating ? model.setMeasure : null,
+      ),
+      if (!model.creating) Text(strings.measureFixed),
+      if (draft.measure == GoalMeasureKind.metric) ...[
+        GoalSelect<String>(
+          key: const ValueKey('unit'),
+          label: strings.unitLabel,
+          value: draft.unit,
           options: {
-            for (final m in GoalMeasureKind.values) m: strings.measure(m),
+            for (final u in model.units) u: u.isEmpty ? strings.noUnit : u,
           },
-          onChanged: model.creating ? model.setMeasure : null,
+          onChanged: model.creating ? model.setUnit : null,
         ),
-        if (!model.creating) Text(strings.measureFixed),
-        if (draft.measure == GoalMeasureKind.metric) ...[
-          GoalSelect<String>(
-            key: const ValueKey('unit'),
-            label: strings.unitLabel,
-            value: draft.unit,
-            options: {
-              for (final u in model.units) u: u.isEmpty ? strings.noUnit : u,
-            },
-            onChanged: model.creating ? model.setUnit : null,
+        ...problemOf('unit'),
+      ],
+      _Heading(strings.cadenceLabel),
+      GoalSelect<GoalCadence>(
+        key: const ValueKey('cadence'),
+        label: strings.cadenceLabel,
+        value: draft.cadence,
+        options: {for (final c in GoalCadence.values) c: strings.cadence(c)},
+        onChanged: model.setCadence,
+      ),
+      _DateButton(
+        label: strings.startDate(draft.startDate),
+        date: draft.startDate,
+        onPicked: model.setStartDate,
+      ),
+      if (draft.cadence == GoalCadence.fixed) ...[
+        if (draft.endDate case final end?)
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _DateButton(
+                label: strings.endDate(end),
+                date: end,
+                onPicked: model.setEndDate,
+              ),
+              IconButton(
+                tooltip: strings.removeEndDate,
+                icon: const Icon(Icons.close),
+                onPressed: () => model.setEndDate(null),
+              ),
+            ],
+          )
+        else
+          _DateButton(
+            label: strings.addEndDate,
+            date: draft.startDate.addDays(1),
+            icon: Icons.add,
+            onPicked: model.setEndDate,
           ),
-          ...problemOf('unit'),
-        ],
-        _Heading(strings.cadenceLabel),
-        GoalSelect<GoalCadence>(
-          key: const ValueKey('cadence'),
-          label: strings.cadenceLabel,
-          value: draft.cadence,
-          options: {for (final c in GoalCadence.values) c: strings.cadence(c)},
-          onChanged: model.setCadence,
-        ),
-        _DateButton(
-          label: strings.startDate(draft.startDate),
-          date: draft.startDate,
-          onPicked: model.setStartDate,
-        ),
-        if (draft.cadence == GoalCadence.fixed) ...[
-          if (draft.endDate case final end?)
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                _DateButton(
-                  label: strings.endDate(end),
-                  date: end,
-                  onPicked: model.setEndDate,
-                ),
-                IconButton(
-                  tooltip: strings.removeEndDate,
-                  icon: const Icon(Icons.close),
-                  onPressed: () => model.setEndDate(null),
-                ),
-              ],
-            )
-          else
-            _DateButton(
-              label: strings.addEndDate,
-              date: draft.startDate.addDays(1),
-              icon: Icons.add,
-              onPicked: model.setEndDate,
-            ),
-          ...problemOf('endDate'),
-        ],
-        _Heading(strings.targetHeading),
-        if (draft.measure == GoalMeasureKind.time) ...[
+        ...problemOf('endDate'),
+      ],
+      _Heading(strings.targetHeading),
+      if (draft.measure == GoalMeasureKind.time)
+        ..._sideBySide(context, [
           _NumberField(
             label: strings.hours,
             value: draft.hours,
@@ -262,100 +283,129 @@ class _Form extends StatelessWidget {
             value: draft.minutes,
             onChanged: model.setMinutes,
           ),
-        ] else
-          _NumberField(
-            key: ValueKey(draft.measure),
-            label: strings.targetAmount,
-            value: draft.amount,
-            decimal: draft.measure == GoalMeasureKind.metric,
-            suffix: draft.unit,
-            onChanged: model.setAmount,
-          ),
-        ...problemOf('target'),
-        if (model.original case final goal?) ...[
-          Text(strings.revisionNote),
-          Text(strings.targetHistory, style: theme.textTheme.titleSmall),
-          for (final target in goal.targets)
-            Text(
-              strings.revision(
-                target.effectiveFrom,
-                strings.amount(
-                  goal.measure.kind,
-                  goal.measure.unit,
-                  target.target,
-                  null,
-                ),
-              ),
-            ),
-        ],
-        _Heading(strings.tasks),
-        if (model.original == null)
-          Consumer(
-            builder: (context, ref, _) => OutlinedButton.icon(
-              onPressed: () => openTaskEditor(
-                context,
-                ref,
-                TaskEditorRequest(date: draft.startDate),
-                stage: model.stageTask,
-              ),
-              icon: const Icon(Icons.add_task),
-              label: Text(strings.tr('Create a task', 'Criar uma tarefa')),
-            ),
-          ),
-        ...problemOf('tasks'),
-        if (model.original == null && draft.measure == GoalMeasureKind.time)
+        ])
+      else
+        _NumberField(
+          key: ValueKey(draft.measure),
+          label: strings.targetAmount,
+          value: draft.amount,
+          decimal: draft.measure == GoalMeasureKind.metric,
+          suffix: draft.unit,
+          onChanged: model.setAmount,
+        ),
+      ...problemOf('target'),
+      if (model.original case final goal?) ...[
+        Text(strings.revisionNote),
+        Text(strings.targetHistory, style: theme.textTheme.titleSmall),
+        for (final target in goal.targets)
           Text(
-            strings.tr(
-              'For time goals, choose a task type with Duration.',
-              'Para metas de tempo, escolha um tipo de tarefa com Duração.',
+            strings.revision(
+              target.effectiveFrom,
+              strings.amount(
+                goal.measure.kind,
+                goal.measure.unit,
+                target.target,
+                null,
+              ),
             ),
           ),
-        if (!model.hasTasks && model.original != null)
-          Text(strings.noTasksToLink),
-        for (final option in model.options)
-          _TaskChoice(model: model, option: option),
-        _Heading(strings.breaks),
-        Text(strings.breaksHelp),
-        for (final pause in model.original?.breaks ?? const <GoalBreak>[])
-          if (pause.kind == GoalBreakKind.pause)
-            Text(strings.pause(pause.from, pause.until)),
-        for (final span in draft.breaks) ...[
-          Wrap(
-            key: ValueKey('break-${span.id}'),
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: ActivitySpace.sm,
-            children: [
-              _DateButton(
-                label: strings.breakFrom(span.from),
-                date: span.from,
-                onPicked: (date) => model.editBreak(span.id, from: date),
-              ),
-              _DateButton(
-                label: strings.breakUntil(span.until!),
-                date: span.until!,
-                onPicked: (date) => model.editBreak(span.id, until: date),
-              ),
-              IconButton(
-                tooltip: strings.removeBreak,
-                icon: const Icon(Icons.delete_outline),
-                onPressed: () => model.removeBreak(span.id),
-              ),
-            ],
-          ),
-          ...problemOf('breaks.${span.id}'),
-        ],
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: TextButton.icon(
-            onPressed: model.addBreak,
-            icon: const Icon(Icons.add),
-            label: Text(strings.addBreak),
+      ],
+    ];
+    final typesToCreate = model.typesToCreate;
+    final tasks = <Widget>[
+      _Heading(strings.tasks),
+      if (model.creating)
+        Builder(
+          builder: (context) => OutlinedButton.icon(
+            onPressed: () => openTaskEditor(
+              context,
+              TaskEditorRequest(date: draft.startDate),
+              stage: model.stageTask,
+            ),
+            icon: const Icon(Icons.add_task),
+            label: Text(strings.createTask),
           ),
         ),
+      ...problemOf('tasks'),
+      if (model.creating && draft.measure == GoalMeasureKind.time)
+        Text(strings.timeNeedsDuration),
+      if (typesToCreate.isNotEmpty)
+        Text(
+          strings.createTaskOfType(
+            typesToCreate.map(TrackingStrings.of(context).type),
+          ),
+        )
+      else if (!model.hasTasks && !model.creating)
+        Text(strings.noTasksToLink),
+      for (final option in model.options)
+        _TaskChoice(model: model, option: option),
+    ];
+    final breaks = <Widget>[
+      _Heading(strings.breaks),
+      Text(strings.breaksHelp),
+      for (final pause in model.original?.breaks ?? const <GoalBreak>[])
+        if (pause.kind == GoalBreakKind.pause)
+          Text(strings.pause(pause.from, pause.until)),
+      for (final span in draft.breaks) ...[
+        Wrap(
+          key: ValueKey('break-${span.id}'),
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: ActivitySpace.sm,
+          children: [
+            _DateButton(
+              label: strings.breakFrom(span.from),
+              date: span.from,
+              onPicked: (date) => model.editBreak(span.id, from: date),
+            ),
+            _DateButton(
+              label: strings.breakUntil(span.until!),
+              date: span.until!,
+              onPicked: (date) => model.editBreak(span.id, until: date),
+            ),
+            IconButton(
+              tooltip: strings.removeBreak,
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => model.removeBreak(span.id),
+            ),
+          ],
+        ),
+        ...problemOf('breaks.${span.id}'),
       ],
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          onPressed: model.addBreak,
+          icon: const Icon(Icons.add),
+          label: Text(strings.addBreak),
+        ),
+      ),
+    ];
+    Widget column(List<Widget> children) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: ActivitySpace.md,
+      children: children,
     );
+    if (columns) {
+      return EditorColumns(
+        left: column([...notice, ...identity, ...tasks]),
+        right: column([...measure, ...breaks]),
+      );
+    }
+    return column([...notice, ...identity, ...measure, ...tasks, ...breaks]);
   }
 }
+
+/// Short fields on one row on wide windows, one below the other otherwise.
+List<Widget> _sideBySide(BuildContext context, List<Widget> fields) =>
+    !isWideWindow(context)
+    ? fields
+    : [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
+          children: [for (final field in fields) Expanded(child: field)],
+        ),
+      ];
 
 /// One task of the picker, with the reason it cannot be chosen.
 class _TaskChoice extends StatelessWidget {
@@ -383,11 +433,7 @@ class _TaskChoice extends StatelessWidget {
     final strings = ProgressStrings.of(context);
     final tracking = TrackingStrings.of(context);
     final note = [
-      if (model.isPending(option.id))
-        strings.tr(
-          'New task · saved with this goal only if selected',
-          'Nova tarefa · salva com a meta somente se selecionada',
-        ),
+      if (model.isPending(option.id)) strings.newWithGoal,
       ?_note(strings),
     ].join('\n');
     final metrics = {

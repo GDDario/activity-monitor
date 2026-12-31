@@ -10,10 +10,19 @@ class ProfileSessionState {
     this.status = ProfileStatus.loading,
     this.profile,
     this.failure,
+    this._previewAppearance = ProfileAppearance.system,
+    this._previewLanguage = ProfileLanguage.device,
   });
   final ProfileStatus status;
   final ProfileFailure? failure;
   final LocalProfile? profile;
+  final ProfileAppearance _previewAppearance;
+  final ProfileLanguage _previewLanguage;
+
+  /// The preferences in effect: the saved ones, or before the first save those
+  /// being chosen in setup.
+  ProfileAppearance get appearance => profile?.appearance ?? _previewAppearance;
+  ProfileLanguage get language => profile?.language ?? _previewLanguage;
 }
 
 class ProfileSessionViewModel extends ChangeNotifier {
@@ -65,6 +74,22 @@ class ProfileSessionViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Shows the choices of an unsaved first-time setup without saving them
+  /// (PRO09). A saved profile always takes precedence.
+  void preview(ProfileAppearance appearance, ProfileLanguage language) {
+    if (_disposed ||
+        state.status != ProfileStatus.setupRequired ||
+        (state.appearance == appearance && state.language == language)) {
+      return;
+    }
+    _state = ProfileSessionState(
+      status: ProfileStatus.setupRequired,
+      previewAppearance: appearance,
+      previewLanguage: language,
+    );
+    notifyListeners();
+  }
+
   void accept(LocalProfile profile) {
     if (_disposed) return;
     if (state.status == ProfileStatus.ready &&
@@ -109,10 +134,12 @@ class ProfileEditorViewModel extends ChangeNotifier {
     required this.avatars,
     required ProfileDraft draft,
     this.onSaved,
+    this.onPreferencesChanged,
   }) : _state = ProfileEditorState(draft: draft);
   final ProfileRepository repository;
   final AvatarRepository avatars;
   final void Function(LocalProfile)? onSaved;
+  final void Function(ProfileAppearance, ProfileLanguage)? onPreferencesChanged;
   ProfileEditorState _state;
   ProfileEditorState get state => _state;
   bool _disposed = false;
@@ -135,6 +162,9 @@ class ProfileEditorViewModel extends ChangeNotifier {
       showErrors: state.showErrors,
     );
     notifyListeners();
+    if (appearance != null || language != null) {
+      onPreferencesChanged?.call(state.draft.appearance, state.draft.language);
+    }
   }
 
   void removeAvatar() {

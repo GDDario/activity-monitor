@@ -23,6 +23,8 @@ class HomeLocalizations {
   String completed(int done, int total) => isPortuguese
       ? '$done de $total ${done == 1 ? 'concluída' : 'concluídas'}'
       : '$done of $total completed';
+  String todayBetween(String start, String end) =>
+      isPortuguese ? 'Hoje, das $start às $end' : 'Today, $start to $end';
   String tasks(int count) => isPortuguese
       ? '$count ${count == 1 ? 'tarefa' : 'tarefas'}'
       : '$count ${count == 1 ? 'task' : 'tasks'}';
@@ -52,6 +54,12 @@ class HomeLocalizations {
     'progress': 'Completion progress',
     'loadingToday': 'Loading today',
     'refreshingToday': 'Refreshing today',
+    'withCompanions': 'With companions',
+    'quickAdd': 'Add a task for today',
+    'enterToSave': 'Enter to save',
+    'quickAddHidden': 'Added. The current filter hides it.',
+    'quickAddTooLong': 'Use a shorter title.',
+    'todayAnyTime': 'Today, any time',
   };
   static const _pt = {
     'morningGreeting': 'Bom dia',
@@ -71,6 +79,12 @@ class HomeLocalizations {
     'progress': 'Progresso de conclusão',
     'loadingToday': 'Carregando o dia de hoje',
     'refreshingToday': 'Atualizando o dia de hoje',
+    'withCompanions': 'Com companhia',
+    'quickAdd': 'Adicionar uma tarefa para hoje',
+    'enterToSave': 'Enter para salvar',
+    'quickAddHidden': 'Adicionada. O filtro atual não a mostra.',
+    'quickAddTooLong': 'Use um título mais curto.',
+    'todayAnyTime': 'Hoje, a qualquer hora',
   };
 }
 

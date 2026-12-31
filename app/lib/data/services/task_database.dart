@@ -39,6 +39,11 @@ Map<String, Object?> _taskDatabaseWorker(Map<String, Object?> request) {
       return commitTaskOccurrence(db, request, restore: op == 'restore');
     }
     final rows = switch (op) {
+      'slots' => readOccurrenceSlots(
+        db,
+        request['from'] as String,
+        request['through'] as String,
+      ),
       'range' => readTaskAggregates(
         db,
         from: request['from'] as String?,

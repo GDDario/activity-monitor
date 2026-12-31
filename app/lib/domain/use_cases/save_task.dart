@@ -306,12 +306,14 @@ class SaveTask {
     );
     final reconciled = <TaskOccurrence>[];
     final removed = <OccurrenceId>[];
+    Set<OccurrenceId>? knownFuture;
     if (timelineChanged) {
       final future = await repository.loadFutureOccurrences(
         draft.taskId,
         today,
       );
       if (!future.isSuccess) return TaskError(future.failure!);
+      knownFuture = {for (final o in future.value!) o.id};
       for (final o in future.value!) {
         if (o.id == occurrence.id ||
             o.completed ||
@@ -355,6 +357,7 @@ class SaveTask {
         reconciled: reconciled,
         removed: removed,
         generated: generated,
+        knownFuture: knownFuture,
       ),
     );
   }

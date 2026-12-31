@@ -108,12 +108,19 @@ baseline; it MUST NOT replace real data with the export's example content.
    saved text available through Edit; preserve full accessible task titles and
    avoid introducing a separate details screen. Reuse the accepted task-card
    visual language where the Home export presents a different sample variant.
+   _(Wide windows ([FEATURE
+   11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): compact rows and a
+   details pane replace the cards (REQ-DSK-010).)_
 8. **REQ-HOM-008 — Creation and recovery:** The floating Create task action
    MUST open the existing personal editor with today's local date. Saving MUST
    refresh groups, counts, filters and Next from committed data. Undo MUST remain
    reachable above the floating action and preserve its remaining recovery
    window when navigating between Home and Calendar. Failure MUST retain the
    existing safe retry/conflict behavior rather than announce success.
+   _(Wide windows ([FEATURE
+   11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): New task is a header
+   button, not a floating action (REQ-DSK-002 to 004), quick add creates from
+   a title (REQ-DSK-011), and Undo is a bounded bar (REQ-DSK-022).)_
 9. **REQ-HOM-009 — Day and lifecycle changes:** Home MUST refresh after
    committed task changes, resuming on a different local day and local midnight.
    Old-day responses MUST NOT replace the new day's state. Calendar's explicit
@@ -141,12 +148,16 @@ baseline; it MUST NOT replace real data with the export's example content.
     workflows remain separate features. The export's decorative presence/unread
     dots and fake portraits are omitted until backed by actual features.
 
-**REQ-HOM-013 (revised 2026-12-03):** Home MUST show the In Focus card when a
-session exists, a compact rhythm card (ring, count, remaining, next and
+**REQ-HOM-013 (revised 2026-12-03):** The shared focus indicator shows an existing
+session above Home (FEATURE 3, #29). Home MUST show a compact rhythm card (ring, count, remaining, next and
 collaborative), text scope chips and the grouped agenda. Task types and Finished
 tasks open from the navigation drawer instead of Home.
 _(Today also shows a compact "This week" goals card; see
 [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md) REQ-GOL-044.)_
+_(Wide windows ([FEATURE 11](../FEATURE%2011%20-%20desktop%20layout/spec.md)):
+the order is that of REQ-DSK-010, the session is shown in the sidebar
+(REQ-DSK-005), and Task types and Finished tasks are destinations
+(REQ-DSK-001, 016 and 017).)_
 
 ## Business rules
 

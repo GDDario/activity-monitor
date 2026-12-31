@@ -1,80 +1,59 @@
 import 'package:flutter/foundation.dart';
-import 'package:app/data/services/database/task_database_operations.dart';
 import 'package:sqlite3/sqlite3.dart';
+
+import 'package:app/data/services/database/database_request.dart';
+import 'package:app/data/services/database/task_database_operations.dart';
 
 /// Goal rows in the application database, read and written in a worker.
 ///
 /// A goal travels as a map of its `goals` columns plus the `tasks`, `targets`,
 /// and `breaks` rows that belong to it.
 class GoalDatabase {
-  const GoalDatabase(this.path);
+  const GoalDatabase(
+    this.path, {
+    this.lockTimeout = const Duration(seconds: 5),
+  });
   final String path;
 
+  /// The limit for each wait for another connection's lock. One save can wait
+  /// twice: to start its transaction and to commit it.
+  final Duration lockTimeout;
+
   Future<Map<String, Object?>> request(Map<String, Object?> request) =>
-      compute(_worker, {...request, 'path': path});
+      compute(_worker, {...request, 'path': path, 'lockTimeout': lockTimeout});
 }
 
-class _Rejected implements Exception {
-  const _Rejected(this.code, [this.fields = const {}]);
-  final String code;
-  final Map<String, String> fields;
-}
+Map<String, Object?> _worker(Map<String, Object?> r) =>
+    runDatabaseRequest(r, (db) {
+      var result = const <String, Object?>{};
+      switch (r['operation']) {
+        case 'load':
+          result = {'goals': _load(db, r)};
+        case 'save':
+          _saveNewTasks(db, r['newTasks'] as List? ?? const []);
+          _save(db, r);
+        case 'delete':
+          _expectRevision(db, r['id'] as String, r['expected'] as int);
+          db.execute('DELETE FROM goals WHERE id=?', [r['id']]);
+        default:
+          throw const DatabaseRejection('storageUnavailable');
+      }
+      return result;
+    });
 
-Map<String, Object?> _worker(Map<String, Object?> r) {
-  Database? db;
+/// Creates the tasks drafted with a goal in the goal's own transaction, so
+/// that neither is stored without the other.
+void _saveNewTasks(Database db, List<Object?> tasks) {
   try {
-    db = sqlite3.open(r['path'] as String, mode: OpenMode.readWrite);
-    db.execute('PRAGMA foreign_keys=ON');
-    db.execute('PRAGMA busy_timeout=5000');
-    // One transaction keeps a goal and its parts consistent, read or written.
-    db.execute(r['operation'] == 'load' ? 'BEGIN' : 'BEGIN IMMEDIATE');
-    var result = const <String, Object?>{};
-    switch (r['operation']) {
-      case 'load':
-        result = {'goals': _load(db, r)};
-      case 'save':
-        for (final task in r['newTasks'] as List? ?? const []) {
-          commitTaskSave(
-            db,
-            Map<String, Object?>.from(task as Map),
-            manageTransaction: false,
-          );
-        }
-        _save(db, r);
-      case 'delete':
-        _expectRevision(db, r['id'] as String, r['expected'] as int);
-        db.execute('DELETE FROM goals WHERE id=?', [r['id']]);
-      default:
-        throw const _Rejected('storageUnavailable');
+    for (final task in tasks) {
+      commitTaskSave(
+        db,
+        Map<String, Object?>.from(task as Map),
+        manageTransaction: false,
+      );
     }
-    db.execute('COMMIT');
-    return result;
   } on TaskDatabaseConflict catch (e) {
-    _rollback(db);
-    return {'failure': e.code, 'fields': e.fields};
-  } on _Rejected catch (e) {
-    _rollback(db);
-    return {'failure': e.code, 'fields': e.fields};
-  } on SqliteException catch (e) {
-    _rollback(db);
-    // 19 is SQLITE_CONSTRAINT.
-    return {
-      'failure': e.resultCode == 19 ? 'validation' : 'storageUnavailable',
-    };
-  } catch (_) {
-    _rollback(db);
-    return {'failure': 'storageUnavailable'};
-  } finally {
-    db?.close();
-  }
-}
-
-void _rollback(Database? db) {
-  if (db == null || db.autocommit) return;
-  try {
-    db.execute('ROLLBACK');
-  } on SqliteException {
-    // Closing the database discards the transaction as well.
+    throw DatabaseRejection(e.code, e.fields);
   }
 }
 
@@ -120,8 +99,10 @@ List<Map<String, Object?>> _load(Database db, Map<String, Object?> r) {
 
 void _expectRevision(Database db, String id, int expected) {
   final rows = db.select('SELECT revision FROM goals WHERE id=?', [id]);
-  if (rows.isEmpty) throw const _Rejected('notFound');
-  if (rows.single['revision'] != expected) throw const _Rejected('conflict');
+  if (rows.isEmpty) throw const DatabaseRejection('notFound');
+  if (rows.single['revision'] != expected) {
+    throw const DatabaseRejection('conflict');
+  }
 }
 
 /// Creates the goal when `expected` is null; otherwise replaces the revision it
@@ -143,7 +124,7 @@ void _save(Database db, Map<String, Object?> r) {
   ];
   if (expected == null) {
     if (db.select('SELECT id FROM goals WHERE id=?', [id]).isNotEmpty) {
-      throw const _Rejected('conflict');
+      throw const DatabaseRejection('conflict');
     }
     db.execute(
       'INSERT INTO goals(title,description,measure,unit,cadence,start_date,end_date,state,archived_on,revision,created_at_utc,id) '
@@ -163,7 +144,7 @@ void _save(Database db, Map<String, Object?> r) {
   for (final (i, task) in (goal['tasks'] as List).indexed) {
     final taskId = (task as Map)['task_id'];
     if (db.select('SELECT id FROM tasks WHERE id=?', [taskId]).isEmpty) {
-      throw _Rejected('validation', {'tasks.$i': 'notFound'});
+      throw DatabaseRejection('validation', {'tasks.$i': 'notFound'});
     }
     db.execute(
       'INSERT INTO goal_tasks(goal_id,task_id,metric_id) VALUES (?,?,?)',

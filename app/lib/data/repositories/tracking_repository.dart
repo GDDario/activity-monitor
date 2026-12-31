@@ -1,13 +1,17 @@
 import 'dart:async';
 
+import 'package:app/data/services/database/focus_session_row.dart';
 import 'package:app/data/services/tracking_codec.dart';
 import 'package:app/data/services/tracking_database.dart';
+import 'package:app/domain/models/focus_session.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/allocate_log_time.dart';
 import 'package:app/domain/use_cases/tracking_metrics.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/local_date_range.dart';
 import 'package:app/domain/value_objects/time_segment.dart';
+
+export 'package:app/domain/models/task_tracking.dart' show TrackedTask;
 
 class TrackingFailure implements Exception {
   const TrackingFailure(this.code, [this.fields = const {}]);
@@ -29,8 +33,13 @@ class TrackingDetail {
   final List<ActivityLog> logs;
 }
 
-/// A task and its current setup.
-typedef TrackedTask = ({String id, String title, TrackingSetup setup});
+/// A finished task, with when its latest log was recorded, if it has any.
+typedef FinishedTask = ({
+  String id,
+  String title,
+  TaskType type,
+  DateTime? lastActivity,
+});
 
 /// What recording focus time needs from tracking storage (REQ-GOL-011).
 abstract interface class FocusLogStore {
@@ -39,6 +48,8 @@ abstract interface class FocusLogStore {
     required String taskId,
     required String logId,
     required TimeSegment segment,
+    FocusSession? session,
+    FocusSession? expected,
   });
 
   /// Whether log [logId] of task [taskId] is stored.
@@ -52,7 +63,10 @@ abstract interface class FocusLogStore {
 const _reads = {'types', 'detail', 'finished', 'logs', 'setups', 'tasks'};
 
 class TrackingRepository implements FocusLogStore {
-  TrackingRepository(this.database);
+  TrackingRepository(this.database, {DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
+
+  final DateTime Function() _clock;
   final _changes = StreamController<String>.broadcast();
   Stream<String> get changes => _changes.stream;
   Future<void> dispose() => _changes.close();
@@ -154,9 +168,18 @@ class TrackingRepository implements FocusLogStore {
       ),
   ];
 
-  Future<List<({String id, String title})>> loadFinished() async => [
+  /// The finished tasks by title, with their type at the latest revision.
+  Future<List<FinishedTask>> loadFinished() async => [
     for (final row in (await _request('finished'))['tasks'] as List)
-      (id: row['id'] as String, title: row['title'] as String),
+      (
+        id: row['id'] as String,
+        title: row['title'] as String,
+        type: decodeTrackingSetup(row['setup']).type,
+        lastActivity: switch (row['lastActivity']) {
+          final String at => DateTime.parse(at),
+          _ => null,
+        },
+      ),
   ];
   Future<void> saveLog(
     ActivityLog log, {
@@ -173,8 +196,14 @@ class TrackingRepository implements FocusLogStore {
   }
 
   /// Adds [segment] and its length to the focus log [logId] of a task, creating
-  /// the log if it does not exist. Appending a segment start that the log
-  /// already holds changes nothing, so a failed write can be repeated.
+  /// the log if it does not exist. A [segment] starting where a stored one ends
+  /// extends that one. Appending a segment start that the log already holds, or
+  /// the end part of a stored segment, changes nothing to it, so a write can be
+  /// repeated.
+  ///
+  /// A [session] is saved as the focus session in the same transaction: after a
+  /// failure neither it nor the time is stored. When the stored session is no
+  /// longer [expected], this fails with `staleRevision`.
   ///
   /// Throws a [TrackingFailure] with `notFound` for an unknown task,
   /// `noDurationField` if there is no Duration field to hold the time,
@@ -185,11 +214,16 @@ class TrackingRepository implements FocusLogStore {
     required String taskId,
     required String logId,
     required TimeSegment segment,
+    FocusSession? session,
+    FocusSession? expected,
   }) async {
     await _request('appendFocusSegment', {
       'taskId': taskId,
       'logId': logId,
       'segment': encodeTimeSegment(segment),
+      if (session != null) 'session': encodeFocusSession(session),
+      'expectedLogId': expected?.logId,
+      'expectedRevision': expected?.revision,
     });
   }
 
@@ -221,6 +255,7 @@ class TrackingRepository implements FocusLogStore {
       'expected': expected,
       'finish': finish,
       'today': today,
+      'now': _clock().millisecondsSinceEpoch,
     });
   }
 }

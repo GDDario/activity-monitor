@@ -167,6 +167,12 @@ updated to point here:
     metric per linked task. All chosen metrics MUST share the same unit text;
     units MUST NOT be converted (G33). Metrics without unit text MAY be
     chosen; a blank unit matches only a blank unit (revised 2026-12-05).
+    A new goal MUST offer every unit the existing tasks record and, even when no
+    task exists, every unit in which a new task of a type that is not hidden
+    could be linked before anything is logged. Units that only exist once
+    logged, such as those of exercise sets and checklists, are offered from then
+    on. While no task can provide the chosen unit, the editor MUST name the task
+    types whose new tasks could (revised 2026-12-27).
 20. **REQ-GOL-020 — Cadence:** A goal MUST be recurring (weekly, monthly,
     quarterly, yearly) or fixed (a start date and an optional end date). Daily
     goals MUST NOT be offered (G26).
@@ -261,6 +267,9 @@ updated to point here:
 40. **REQ-GOL-040 — Progress destination:** A Progress destination MUST be
     added. The compact bottom bar becomes Today · Calendar · Progress; the
     drawer and wide navigation list all destinations (G06).
+    _(Wide windows ([FEATURE
+    11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): the sidebar lists
+    the destinations (REQ-DSK-001).)_
 41. **REQ-GOL-041 — Goals list:** Progress MUST list active and paused goals
     with their current-period result, actual vs. target, and a progress bar,
     grouped by cadence. Archived goals MUST be reachable separately. An empty
@@ -269,6 +278,9 @@ updated to point here:
     (actual, target, remaining, percentage, required pace), period history
     with results and breaks, consistency, target revisions, linked tasks
     (each opening its task details), and, for fixed goals, expected progress.
+    _(Wide windows ([FEATURE
+    11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): the details are
+    shown in a pane beside the list when it fits (REQ-DSK-008 and 014).)_
 43. **REQ-GOL-043 — Task contributions:** Task details MUST list the goals the
     task feeds, with its contribution to each goal's current period, and MUST
     allow linking and unlinking goals (G03).
@@ -276,6 +288,9 @@ updated to point here:
     summarizing weekly goals ("3 of 7 met · 2 in progress") that opens
     Progress. It MUST be hidden when there are no active weekly goals. Goals
     behind pace MUST be presented neutrally (G37).
+    _(Wide windows ([FEATURE
+    11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): the weekly summary
+    is one of the facts above the agenda, not a card (REQ-DSK-010).)_
 45. **REQ-GOL-045 — Language and tone:** Results MUST use calm wording (in
     progress, met, needs attention); "failed" and alarming colors MUST NOT be
     used. No composite or overall "life score" MUST be shown anywhere.
@@ -354,6 +369,7 @@ updated to point here:
 | Target met mid-period | Shown as met/exceeded; remaining 0; no pace; task unaffected. |
 | Task type changed so it no longer records Duration | Past time still counts; the goal shows that the task no longer records time. |
 | Numeric metric field retired or replaced | Past values count; the goal shows the metric is no longer recorded. |
+| Numeric goal started before any task exists | The units of the task types are offered; the editor names the types that provide the chosen unit. Saving still requires a linked task. |
 | Two tasks' logs overlap in time | Both count. |
 | Leap year / DST week | Calendar dates decide periods; a 23- or 25-hour day is still one day. |
 | Device time zone changes | Instants are re-read in the current zone; days may shift. No error. |
@@ -444,13 +460,19 @@ updated to point here:
     enlarged text, keyboard, and a screen reader, then all goal screens and
     numbers are reachable and readable without overflow, including textual
     equivalents for bars.
+27. **AC-GOL-027:** Given no tasks, when a new goal measures the total of a
+    number, then "pages" is offered as a unit; when it is chosen, then the
+    editor names Book as a type that provides it. Given a hidden type and no
+    task of that type, then the units only it records are not offered.
 
 ## Out of scope
 
 Insights/analytics dashboard, forecasts, rolling averages, period comparison,
 objectives, life areas, milestones, reviews, goal sources by task type or tag,
 minimum/standard/stretch targets, daily goals, export, notifications about
-goals, per-participant attribution, and time-zone storage.
+goals, per-participant attribution, and time-zone storage. _(The dashboard and the
+comparison with a previous period are now specified in
+[FEATURE 12](../FEATURE%2012%20-%20indicators/spec.md).)_
 
 ## New tasks in goal creation (#28)
 

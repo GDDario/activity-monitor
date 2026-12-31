@@ -23,7 +23,10 @@ class CalendarViewModel extends ChangeNotifier {
   bool _disposed = false;
   int _loadSequence = 0;
   DateTime? _first, _last;
-  void _navigate() {
+
+  /// Reloads only when what is shown leaves the loaded or loading range.
+  void _navigate(VoidCallback change) {
+    change();
     if (reloadOnNavigation) {
       final days = calendar.visibleDays;
       if (_first == null ||
@@ -65,20 +68,15 @@ class CalendarViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void selectDate(DateTime date) {
+  void selectDate(DateTime date) => _navigate(() {
     calendar.selected = DateTime(date.year, date.month, date.day);
-    _navigate();
-  }
+  });
 
-  void move(int amount) {
-    calendar.move(amount);
-    _navigate();
-  }
+  void move(int amount) => _navigate(() => calendar.move(amount));
 
-  void setWeekMode(bool value) {
+  void setWeekMode(bool value) => _navigate(() {
     calendar.weekMode = value;
-    _navigate();
-  }
+  });
 
   void setCadence(CalendarCadence? value) {
     calendar.cadence = value;

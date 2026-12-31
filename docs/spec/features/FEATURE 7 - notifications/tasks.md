@@ -153,7 +153,7 @@ and iOS native delivery are not claimed as verified by the debug APK check.
 
 ## Android status controls and preview
 
-- [x] Persist focus revisions in migration 0002; verify a running baseline session survives upgrade, stale writes and clears are rejected, and repeated states have distinct action tokens.
+- [x] Persist focus revisions in migration 0003; verify a running baseline session survives upgrade, stale writes and clears are rejected, and repeated states have distinct action tokens.
 - [x] Test Android timer actions, stable IDs, stale taps, localized preview expiry and disabled cleanup.
 - [x] Publish quiet private status and synchronize focus commands without duplicate logs.
 - [x] Connect opt-in, permission, locale, queue and session changes. Verify plugin request data.

@@ -17,6 +17,7 @@ import 'package:app/data/services/tracking_database.dart';
 import 'package:app/domain/models/focus_session.dart';
 import 'package:app/domain/models/task.dart';
 import 'package:app/domain/models/task_tracking.dart';
+import 'package:app/domain/use_cases/record_focus_time.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/occurrence_id.dart';
 import 'package:app/domain/value_objects/task_id.dart';
@@ -351,6 +352,154 @@ void main() {
       expect(owner.detail!.logs.single.id, logId);
     },
   );
+
+  group('recording focus time is one transaction (REQ-GOL-046)', () {
+    DateTime at(int minutes) => now.add(Duration(minutes: minutes));
+
+    void execute(String sql) {
+      final db = sqlite3.open(path);
+      try {
+        db.execute(sql);
+      } finally {
+        db.close();
+      }
+    }
+
+    void failSessionWrites() => execute(
+      'CREATE TRIGGER fail_session BEFORE INSERT ON focus_session '
+      "BEGIN SELECT RAISE(ABORT, 'forced'); END",
+    );
+    void allowSessionWrites() => execute('DROP TRIGGER fail_session');
+
+    RecordFocusTime recorder(TrackingRepository logs) => RecordFocusTime(
+      sessions: focus(),
+      logs: logs,
+      newLogId: () => 'next-log',
+      clock: () => now,
+    );
+
+    test('a failed session write keeps no segment, so reopening records '
+        'the whole time', () async {
+      await focus().save(session().start(now), now);
+      final tracking = trackingRepository();
+      failSessionWrites();
+
+      await expectLater(
+        recorder(tracking)
+            .execute(FocusRecording((await focus().load())!.pause(at(10)))),
+        throwsA(isA<TrackingFailure>()),
+      );
+      expect(await tracking.loadLogs({taskId}), isEmpty);
+      expect((await focus().load())!.runningSince, now);
+
+      // The application is opened again: nothing is kept from the failure.
+      allowSessionWrites();
+      await recorder(trackingRepository())
+          .execute(FocusRecording((await focus().load())!.checkpoint(at(20))));
+
+      final log = (await tracking.loadLogs({taskId})).single;
+      expect(log.segments, [TimeSegment(now, at(20))]);
+      expect(log.values['duration'], 20 * 60);
+      expect((await focus().load())!.runningSince, at(20));
+    });
+
+    test('a retry after a failed write stores the time once', () async {
+      await focus().save(session().start(now), now);
+      final tracking = trackingRepository();
+      var changes = 0;
+      final subscription = tracking.changes.listen((_) => changes++);
+      addTearDown(subscription.cancel);
+      final record = recorder(tracking);
+      final recording = FocusRecording(session().start(now).pause(at(10)));
+      failSessionWrites();
+      await expectLater(
+        record.execute(recording),
+        throwsA(isA<TrackingFailure>()),
+      );
+      await pumpEventQueue();
+      expect(changes, 0);
+
+      allowSessionWrites();
+      await record.execute(recording);
+      await pumpEventQueue();
+
+      expect(changes, 1);
+      final log = (await tracking.loadLogs({taskId})).single;
+      expect(log.segments, [TimeSegment(now, at(10))]);
+      expect(log.values['duration'], 10 * 60);
+      expect((await focus().load())!.isRunning, isFalse);
+    });
+
+    test('time that no longer fits the log stores the new log id with the '
+        'session', () async {
+      final tracking = trackingRepository();
+      final record = recorder(tracking);
+      await record.execute(FocusRecording(session().start(now).pause(at(10))));
+
+      await record.execute(
+        FocusRecording(session().start(at(5)).pause(at(15))),
+      );
+
+      expect((await focus().load())!.logId, 'next-log');
+      expect((await tracking.loadLogs({taskId})).map((l) => l.id), [
+        'log',
+        'next-log',
+      ]);
+    });
+
+    test('a task without a Duration field still saves its session', () async {
+      execute(
+        "UPDATE tasks SET tracking_setup='"
+        '${jsonEncode(encodeTrackingSetup(TrackingSetup(type: generalTaskType())))}'
+        "'",
+      );
+      final tracking = trackingRepository();
+
+      await recorder(tracking)
+          .execute(FocusRecording(session().start(now).pause(at(10))));
+
+      expect(await tracking.loadLogs({taskId}), isEmpty);
+      expect((await focus().load())!.pausedRemaining.inMinutes, 15);
+    });
+  });
+
+  test('leaving and then pausing records one segment, whose finish can '
+      'still be edited (AC-GOL-007)', () async {
+    var clock = now;
+    final tasks = taskRepository();
+    final model = FocusViewModel(
+      store: () async => focus(),
+      newLogId: const Uuid().v7,
+      logs: () async => trackingRepository(),
+      loadTask: tasks.loadTask,
+      loadTaskInfo: (id) => loadFocusTaskInfo(trackingRepository(), id),
+      setSubtask: (_, _, _) async => null,
+      clock: () => clock,
+    );
+    addTearDown(model.dispose);
+    await model.beginTask(taskId, 'Reading');
+    await model.toggle();
+    clock = now.add(const Duration(minutes: 5));
+    await model.leave();
+    clock = now.add(const Duration(minutes: 8));
+    await model.toggle();
+
+    final owner = TrackingViewModel(
+      trackingRepository(),
+      newId: const Uuid().v7,
+      clock: () => clock,
+    );
+    addTearDown(owner.dispose);
+    await owner.load(taskId);
+    final log = owner.detail!.logs.single;
+    expect(log.segments, [
+      TimeSegment(now, now.add(const Duration(minutes: 8))),
+    ]);
+    expect(log.values['duration'], 8 * 60);
+    final editor = LogEditorModel(owner, original: log);
+    addTearDown(editor.dispose);
+    expect(editor.offersFinish, isTrue);
+  });
 
   group('a session without an occurrence (REQ-GOL-049)', () {
     FocusSession taskOnly() => FocusSession(taskId: taskId, logId: 'log');
