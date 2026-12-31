@@ -67,6 +67,12 @@ final _everyKind = [
     IndicatorView.progress,
     source: const IndicatorSource.goal('weekly'),
   ),
+  _indicator(
+    'one goal as a number',
+    IndicatorMeasure.goal,
+    IndicatorView.number,
+    source: const IndicatorSource.goal('weekly'),
+  ),
   _indicator('list', IndicatorMeasure.goalsReached, IndicatorView.list),
   _indicator(
     'nothing planned',

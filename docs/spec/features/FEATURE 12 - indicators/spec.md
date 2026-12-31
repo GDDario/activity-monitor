@@ -107,11 +107,14 @@ the navigation of REQ-DSK-001 and of the compact drawer.
 
    | Presentation | Shows | Available for |
    | --- | --- | --- |
-   | Number | The value and its comparison | every measure except One goal |
+   | Number | The value and its comparison; for One goal, the amount reached and its target instead of a percentage | every measure |
    | Over the period | The value and one bar per part: days for a week or a month, weeks for a quarter, months for a year | completed tasks, tracked time, sessions, progress field |
    | Ranking | The largest contributions: by task type when the source is everything, otherwise by task | completed tasks, tracked time, sessions, progress field; not for one task |
    | Progress | The value against its natural whole | completion rate, goals reached, one goal |
    | List | Each active goal with its progress | goals reached |
+
+   One goal MUST start as Progress, and the user MAY choose Number (requested by
+   the user on 2026-12-31).
 
    Over the period MUST NOT be offered for a day; when a panel is viewed by day,
    such an indicator MUST show its number.
@@ -322,6 +325,12 @@ AC-IND-020
 Given the same tasks and dates in a time goal and in an indicator
 When both are shown
 Then their values are equal
+
+AC-IND-021
+Given a goal of 30 with 1 reached in its current period
+When its One goal indicator is changed from Progress to Number
+Then it shows 1, with "1 of 30" as its detail, and no percentage or ring, also after a restart
+And changing it back to Progress shows 3%
 ```
 
 ## Out of scope

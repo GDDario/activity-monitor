@@ -2,6 +2,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/models/indicator.dart';
 import 'package:app/domain/use_cases/goal_progress.dart';
 import 'package:app/domain/use_cases/measure_indicators.dart';
@@ -410,6 +411,78 @@ void main() {
       findsOneWidget,
     );
     semantics.dispose();
+  });
+
+  testWidgets('one goal as a number shows the amount, not the percentage', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(
+      tester,
+      _reading(
+        measure: IndicatorMeasure.goal,
+        source: const IndicatorSource.goal('goal'),
+        value: 1,
+        whole: 30,
+        goal: (
+          goal: testGoal(
+            'Livros lidos',
+            kind: GoalMeasureKind.occurrences,
+            target: 30,
+          ),
+          progress: GoalProgress(
+            current: GoalPeriodResult(
+              start: LocalDate(2026, 12, 1),
+              end: LocalDate(2026, 12, 31),
+              target: 30,
+              actual: 1,
+              result: GoalResult.inProgress,
+            ),
+          ),
+        ),
+      ),
+      pt: true,
+    );
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('1 de 30 ocorrências'), findsOneWidget);
+    expect(find.textContaining('%'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(
+      find.bySemanticsLabel(RegExp(r'^Livros lidos\. 1\. .*1 de 30')),
+      findsOneWidget,
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('a time goal as a number shows its duration', (tester) async {
+    await _pump(
+      tester,
+      _reading(
+        measure: IndicatorMeasure.goal,
+        source: const IndicatorSource.goal('goal'),
+        value: 7200,
+        whole: 3600,
+        goal: goal,
+      ),
+    );
+    expect(find.text('2 h'), findsOneWidget);
+    expect(find.text('2 h of 1 h'), findsOneWidget);
+    expect(find.textContaining('%'), findsNothing);
+  });
+
+  testWidgets('a goal without a current period shows no number', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _reading(
+        measure: IndicatorMeasure.goal,
+        source: const IndicatorSource.goal('goal'),
+        goal: (goal: goal.goal, progress: GoalProgress()),
+      ),
+    );
+    expect(find.text('0'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   for (final (measure, status, message) in [

@@ -218,6 +218,7 @@ class _TileText {
   String? get value {
     if (status != null) return null;
     if (goal case final goal?) {
+      if (reading.view == IndicatorView.number) return strings.goalActual(goal);
       final percent = goal.progress.current?.percent;
       return percent != null ? strings.progress.percent(percent) : null;
     }

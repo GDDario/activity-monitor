@@ -156,6 +156,21 @@ void main() {
     },
   );
 
+  test('a goal shown as a number survives reopening', () async {
+    final goal = Indicator(
+      id: 'goal',
+      measure: IndicatorMeasure.goal,
+      source: const IndicatorSource.goal('books'),
+      view: IndicatorView.number,
+    );
+    await open().savePanel(_panel('panel', indicators: [goal]));
+    final stored = (await open().loadPanels()).single.indicators.single;
+    expect(
+      (stored.measure, stored.source, stored.view),
+      (goal.measure, goal.source, IndicatorView.number),
+    );
+  });
+
   test('saving appends a new panel to the order', () async {
     final repository = open();
     await repository.savePanel(_panel('z'));
