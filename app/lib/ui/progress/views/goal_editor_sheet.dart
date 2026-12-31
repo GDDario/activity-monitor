@@ -1,6 +1,10 @@
 import 'dart:async';
 
+import '../../core/widgets/loaders.dart';
+
 import 'package:flutter/material.dart';
+import 'package:app/app/dependencies/task_dependencies.dart';
+import 'package:app/ui/tasks/views/open_task_editor.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:app/app/dependencies/goal_dependencies.dart';
@@ -93,13 +97,11 @@ class _GoalEditorSheetState extends State<GoalEditorSheet> {
             ? null
             : FilledButton(
                 onPressed: model.saving ? null : _save,
-                child: model.saving
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(strings.save),
+                child: BusyLabel(
+                  busy: model.saving,
+                  label: strings.save,
+                  busyLabel: strings.saving,
+                ),
               ),
         child: _content(strings),
       );
@@ -107,11 +109,15 @@ class _GoalEditorSheetState extends State<GoalEditorSheet> {
   );
 
   Widget _content(ProgressStrings strings) {
-    if (model.loading) {
-      return Center(
-        child: CircularProgressIndicator(semanticsLabel: strings.loading),
-      );
-    }
+    return LoadingRegion(
+      loading: model.loading,
+      label: strings.loading,
+      placeholder: const LoadingRows(),
+      child: model.loading ? const SizedBox.shrink() : _loadedContent(strings),
+    );
+  }
+
+  Widget _loadedContent(ProgressStrings strings) {
     if (model.loadFailure case final code?) {
       return _Notice(
         code == 'notFound' ? strings.goalGone : strings.unavailable,
@@ -283,8 +289,29 @@ class _Form extends StatelessWidget {
             ),
         ],
         _Heading(strings.tasks),
+        if (model.original == null)
+          Consumer(
+            builder: (context, ref, _) => OutlinedButton.icon(
+              onPressed: () => openTaskEditor(
+                context,
+                ref,
+                TaskEditorRequest(date: draft.startDate),
+                stage: model.stageTask,
+              ),
+              icon: const Icon(Icons.add_task),
+              label: Text(strings.tr('Create a task', 'Criar uma tarefa')),
+            ),
+          ),
         ...problemOf('tasks'),
-        if (!model.hasTasks) Text(strings.noTasksToLink),
+        if (model.original == null && draft.measure == GoalMeasureKind.time)
+          Text(
+            strings.tr(
+              'For time goals, choose a task type with Duration.',
+              'Para metas de tempo, escolha um tipo de tarefa com Duração.',
+            ),
+          ),
+        if (!model.hasTasks && model.original != null)
+          Text(strings.noTasksToLink),
         for (final option in model.options)
           _TaskChoice(model: model, option: option),
         _Heading(strings.breaks),
@@ -355,7 +382,14 @@ class _TaskChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = ProgressStrings.of(context);
     final tracking = TrackingStrings.of(context);
-    final note = _note(strings);
+    final note = [
+      if (model.isPending(option.id))
+        strings.tr(
+          'New task · saved with this goal only if selected',
+          'Nova tarefa · salva com a meta somente se selecionada',
+        ),
+      ?_note(strings),
+    ].join('\n');
     final metrics = {
       for (final m in option.metrics)
         m.id: m.builtin ? tracking.text(m.label) : m.label,
@@ -374,7 +408,7 @@ class _TaskChoice extends StatelessWidget {
               ? (value) => model.toggleTask(option.id, value!)
               : null,
           title: Text(option.title),
-          subtitle: note == null ? null : Text(note),
+          subtitle: note.isEmpty ? null : Text(note),
         ),
         if (option.selected && metrics.length > 1)
           GoalSelect<String>(

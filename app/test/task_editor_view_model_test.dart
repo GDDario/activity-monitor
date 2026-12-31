@@ -61,6 +61,23 @@ void main() {
     return result;
   }
 
+  test('removing a metric clears invalid target input', () {
+    final editor = model();
+    editor.selectMainMetric('pages');
+    editor.changeTrackingTarget('invalid');
+    expect(editor.canSave, isFalse);
+    editor.selectMainMetric(null);
+    expect(editor.canSave, isTrue);
+  });
+  test('validation from storage reaches the setup field', () async {
+    final editor = model(
+      save: (_) async => TaskError(
+        TaskFailure.validation({'tracking.totalPages': 'invalidSequence'}),
+      ),
+    );
+    expect(await editor.save(), isFalse);
+    expect(editor.firstInvalidField, 'tracking.totalPages');
+  });
   test(
     'a failed save retains the full draft and stable identities for retry',
     () async {

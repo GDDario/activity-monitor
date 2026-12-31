@@ -3,6 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:app/domain/models/task_tracking.dart';
 
 class TrackingStrings {
+  static String numericInput(num? value) {
+    if (value == null || !value.isFinite) return '';
+    return value.toString().replaceFirst(RegExp(r'\.0$'), '');
+  }
+
   const TrackingStrings(this.pt);
   final bool pt;
   static TrackingStrings of(BuildContext context) =>
@@ -93,6 +98,7 @@ class TrackingStrings {
     'summary': 'Summary',
     'target': 'Target',
     'choices': 'Choices (one per line)',
+    'saving': 'Saving…',
     'save': 'Save',
     'cancel': 'Cancel',
     'close': 'Close',
@@ -206,6 +212,7 @@ class TrackingStrings {
     'summary': 'Resumo',
     'target': 'Meta',
     'choices': 'Opções (uma por linha)',
+    'saving': 'Salvando…',
     'save': 'Salvar',
     'cancel': 'Cancelar',
     'close': 'Fechar',

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app/domain/models/daily_overview.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +17,7 @@ import 'package:app/domain/models/task_result.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/load_task_contributions.dart';
 import 'package:app/ui/core/theme/activity_theme.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/ui/dashboard/home_localizations.dart';
 import 'package:app/ui/dashboard/view_models/today_view_model.dart';
 import 'package:app/ui/dashboard/views/dashboard_view.dart';
@@ -98,6 +101,61 @@ class _StudyTracking extends FakeTrackingRepository {
 }
 
 void main() {
+  testWidgets('Today keeps its header while waiting for agenda data', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final response = Completer<TaskResult<List<TaskAggregate>>>();
+    final model = TodayViewModel(
+      clock: () => DateTime(2026, 11, 17, 10),
+      load: (_) => response.future,
+    );
+    unawaited(model.load());
+    await showHome(tester, model);
+
+    expect(find.text('Good morning'), findsOneWidget);
+    expect(find.bySemanticsLabel('Loading today'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 301));
+    expect(find.bySemanticsLabel('Loading today'), findsOneWidget);
+    expect(find.byType(EmptyRing), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    response.complete(TaskSuccess([homeTask('Algebra')]));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Loading today'), findsNothing);
+    expect(find.text('Algebra'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('Today retains agenda data while refreshing the same day', (
+    tester,
+  ) async {
+    final response = Completer<TaskResult<List<TaskAggregate>>>();
+    var calls = 0;
+    final model = TodayViewModel(
+      clock: () => DateTime(2026, 11, 17, 10),
+      load: (_) async =>
+          calls++ == 0 ? TaskSuccess([homeTask('Algebra')]) : response.future,
+    );
+    await model.load();
+    await showHome(tester, model);
+    expect(find.text('Algebra'), findsOneWidget);
+    expect(find.byType(QuietThread), findsNothing);
+
+    final refresh = model.load();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 301));
+    expect(find.text('Algebra'), findsOneWidget);
+    expect(find.byType(QuietThread), findsOneWidget);
+    response.complete(TaskSuccess([homeTask('Geometry')]));
+    await refresh;
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(find.text('Geometry'), findsOneWidget);
+    expect(find.byType(QuietThread), findsNothing);
+  });
+
   testWidgets('Today and the task details it opens offer no timer control', (
     tester,
   ) async {

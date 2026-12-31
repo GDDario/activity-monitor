@@ -8,8 +8,13 @@ class FocusFailure implements Exception {
 
 abstract class FocusStore {
   Future<FocusSession?> load();
-  Future<void> save(FocusSession session, DateTime now);
-  Future<void> clear();
+  Future<void> save(
+    FocusSession session,
+    DateTime now, {
+    FocusSession? expected,
+    bool requireEmpty = false,
+  });
+  Future<void> clear({FocusSession? expected});
 }
 
 class FocusRepository implements FocusStore {
@@ -36,6 +41,7 @@ class FocusRepository implements FocusStore {
       logId: row['log_id'] as String,
       phase: FocusPhase.values.byName(row['phase'] as String),
       interval: row['interval_number'] as int,
+      revision: row['revision'] as int,
       remaining: Duration(milliseconds: row['remaining_ms'] as int),
       endsAt: instant('ends_at_ms'),
       runningSince: instant('running_since_ms'),
@@ -43,7 +49,12 @@ class FocusRepository implements FocusStore {
   }
 
   @override
-  Future<void> save(FocusSession session, DateTime now) async {
+  Future<void> save(
+    FocusSession session,
+    DateTime now, {
+    FocusSession? expected,
+    bool requireEmpty = false,
+  }) async {
     await _request({
       'operation': 'save',
       'taskId': session.taskId,
@@ -54,11 +65,19 @@ class FocusRepository implements FocusStore {
       'remaining': session.pausedRemaining.inMilliseconds,
       'endsAt': session.endsAt?.millisecondsSinceEpoch,
       'runningSince': session.runningSince?.millisecondsSinceEpoch,
+      'revision': session.revision,
+      'expectedLogId': expected?.logId,
+      'expectedRevision': expected?.revision,
+      'requireEmpty': requireEmpty,
     });
   }
 
   @override
-  Future<void> clear() async {
-    await _request({'operation': 'clear'});
+  Future<void> clear({FocusSession? expected}) async {
+    await _request({
+      'operation': 'clear',
+      'expectedLogId': expected?.logId,
+      'expectedRevision': expected?.revision,
+    });
   }
 }

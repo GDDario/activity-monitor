@@ -76,7 +76,9 @@ void main() {
     await tester.pump();
     await tester.binding.handlePopRoute();
     await tester.pump();
-    expect(find.text('Saving your task…'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 301));
+    expect(find.text('Saving your task…'), findsWidgets);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
     await tester.pumpWidget(const SizedBox());
     model.dispose();
   });

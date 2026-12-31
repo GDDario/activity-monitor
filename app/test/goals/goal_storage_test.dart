@@ -1,3 +1,5 @@
+import 'package:app/domain/models/task.dart';
+
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -115,6 +117,43 @@ List<(GoalBreakKind, LocalDate, LocalDate?)> _breaks(Goal goal) => [
 ];
 
 void main() {
+  test(
+    'new linked task rolls back with goal links and retries atomically',
+    () async {
+      final store = await _store();
+      final repo = store.open();
+      var i = 0;
+      final draft = TaskDraft.newTask(
+        date: _thursday,
+        newId: () => 'fresh-${++i}',
+      ).copyWith(title: 'New activity');
+      final link = GoalTaskLink(draft.taskId);
+      final bad = _goal(tasks: [link, GoalTaskLink(TaskId('missing'))]);
+      await expectLater(
+        repo.saveGoal(bad, newTasks: [draft]),
+        throwsA(isA<GoalFailure>()),
+      );
+      expect(
+        store.sql(
+          (db) => db.select("SELECT * FROM tasks WHERE title='New activity'"),
+        ),
+        isEmpty,
+      );
+      await repo.saveGoal(_goal(tasks: [link]), newTasks: [draft]);
+      expect(
+        (await store.open().loadGoals()).single.tasks.single.taskId,
+        draft.taskId,
+      );
+      expect(
+        store.sql(
+          (db) => db.select("SELECT * FROM task_occurrences WHERE task_id=?", [
+            draft.taskId.value,
+          ]),
+        ),
+        hasLength(1),
+      );
+    },
+  );
   group('save and load', () {
     test('a goal with links, targets, and breaks survives restart', () async {
       final store = await _store();

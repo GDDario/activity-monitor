@@ -50,6 +50,8 @@ class HomeLocalizations {
     'filterEmpty': 'No tasks match this filter.',
     'reset': 'Show all activities',
     'progress': 'Completion progress',
+    'loadingToday': 'Loading today',
+    'refreshingToday': 'Refreshing today',
   };
   static const _pt = {
     'morningGreeting': 'Bom dia',
@@ -67,6 +69,8 @@ class HomeLocalizations {
     'filterEmpty': 'Nenhuma tarefa corresponde a este filtro.',
     'reset': 'Mostrar todas as atividades',
     'progress': 'Progresso de conclusão',
+    'loadingToday': 'Carregando o dia de hoje',
+    'refreshingToday': 'Atualizando o dia de hoje',
   };
 }
 

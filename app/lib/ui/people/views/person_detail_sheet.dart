@@ -8,9 +8,10 @@ import 'package:app/app/dependencies/people_repository_dependencies.dart';
 import 'package:app/app/dependencies/task_dependencies.dart';
 import 'package:app/domain/models/person.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/ui/people/people_localizations.dart';
 import 'package:app/ui/people/view_models/people_view_model.dart';
-import 'package:app/ui/people/views/people_view.dart';
+import 'package:app/ui/people/views/person_editor_sheet.dart';
 import 'package:app/ui/tasks/views/open_task_editor.dart';
 import 'package:app/ui/tasks/widgets/task_card.dart';
 import 'package:app/ui/tasks/widgets/task_undo_banner.dart';
@@ -154,16 +155,32 @@ class _PersonDetailSheetState extends ConsumerState<PersonDetailSheet> {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    if (s.loading)
-                      const Center(child: CircularProgressIndicator())
-                    else if (s.failure != null) ...[
-                      Text(l.text('unavailable')),
-                      TextButton(
-                        onPressed: widget.model.load,
-                        child: Text(l.text('retry')),
+                    LoadingRegion(
+                      loading: s.loading && page == null,
+                      label: l.text('loadingHistory'),
+                      placeholder: const LoadingRows(),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (s.failure != null) ...[
+                            Text(l.text('unavailable')),
+                            TextButton(
+                              onPressed: widget.model.load,
+                              child: Text(l.text('retry')),
+                            ),
+                          ] else if (page != null) ...[
+                            LoadingRegion(
+                              loading: s.loading,
+                              label: l.text('loadingHistory'),
+                              placeholder: const QuietThread(),
+                              child: const SizedBox.shrink(),
+                            ),
+                            Text(l.range(page.page, page.total)),
+                          ],
+                        ],
                       ),
-                    ] else if (page != null) ...[
-                      Text(l.range(page.page, page.total)),
+                    ),
+                    if (page != null && s.failure == null) ...[
                       for (final entry in page.entries) ...[
                         const SizedBox(height: 16),
                         Text(l.date(entry.occurrence.effectiveDate.toString())),

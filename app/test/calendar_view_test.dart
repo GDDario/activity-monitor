@@ -396,6 +396,8 @@ void main() {
   testWidgets('month heading precedes both navigation controls', (
     tester,
   ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -417,6 +419,11 @@ void main() {
               true,
     );
     expect(heading, findsOneWidget);
+    expect(
+      tester.getTopLeft(heading).dx -
+          tester.getTopLeft(find.byType(Card).first).dx,
+      greaterThanOrEqualTo(12),
+    );
     final text = tester.widget<Text>(heading);
     expect(text.textSpan?.style?.fontFamily, 'Newsreader');
     expect(text.textSpan?.style?.color, ActivityColors.primary);
@@ -434,7 +441,14 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: CalendarView())),
+      ProviderScope(
+        overrides: [
+          calendarDataProvider.overrideWith(
+            (_) async => const CalendarData([], []),
+          ),
+        ],
+        child: const MaterialApp(home: CalendarView()),
+      ),
     );
     expect(find.text('Month'), findsOneWidget);
     expect(find.text('Week'), findsOneWidget);

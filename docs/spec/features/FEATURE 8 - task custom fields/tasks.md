@@ -153,3 +153,18 @@ Verify all approved acceptance scenarios, persistence across restart, and compac
   wide, enlarged Portuguese text, and open-keyboard checks. Visual additions reuse the existing
   palette and editorial headings; there is no supplied exact mockup for the new
   metrics and type-configuration controls.
+
+## Task setup refinements
+
+- [x] Test selected type, finish date removal and numeric prefill at 320px.
+- [x] Separate type choices, align clear and verify whole and fractional values.
+
+## Task type manager
+
+- [x] Test grouped identity, visibility and localized counts on a narrow screen.
+- [x] Verify built-in restrictions, edit and restore actions and type creation.
+
+## Record progress duration display
+
+- [x] Test fractional duration display and preservation on an unchanged save.
+- [x] Truncate the displayed duration to whole seconds and verify the regression.

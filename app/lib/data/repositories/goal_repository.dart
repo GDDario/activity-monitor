@@ -1,5 +1,10 @@
 import 'dart:async';
 
+import 'package:app/domain/models/task.dart';
+import 'package:app/domain/use_cases/save_task.dart';
+import 'package:app/data/repositories/local_task_repository.dart'
+    show encodeTaskSave;
+
 import 'package:app/data/services/goal_database.dart';
 import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/value_objects/goal_id.dart';
@@ -17,7 +22,13 @@ class GoalFailure implements Exception {
 /// Stored goals. Every change names the revision it is based on, or is based
 /// on one read just before, so newer changes are never overwritten.
 class GoalRepository {
-  GoalRepository(this.database, {required this.newId, required this.clock});
+  GoalRepository(
+    this.database, {
+    required this.newId,
+    required this.clock,
+    this.onTasksCreated,
+  });
+  final void Function(TaskChange)? onTasksCreated;
 
   final GoalDatabase database;
   final String Function() newId;
@@ -49,7 +60,11 @@ class GoalRepository {
 
   /// Creates [goal] when [expected] is null; otherwise replaces the stored
   /// revision [expected]. The state only changes through [setState].
-  Future<void> saveGoal(Goal goal, {int? expected}) async {
+  Future<void> saveGoal(
+    Goal goal, {
+    int? expected,
+    List<TaskDraft> newTasks = const [],
+  }) async {
     if (goal.tasks.isEmpty) {
       throw const GoalFailure('validation', {'tasks': 'required'});
     }
@@ -62,7 +77,28 @@ class GoalRepository {
     if (goal.state != state) {
       throw const GoalFailure('validation', {'state': 'notAllowed'});
     }
-    await _write(goal, expected);
+    final prepared = <PreparedTaskSave>[];
+    for (final draft in newTasks) {
+      if (expected != null ||
+          !draft.isNew ||
+          !goal.tasks.any((link) => link.taskId == draft.taskId) ||
+          validateTaskDraft(draft).isNotEmpty) {
+        throw const GoalFailure('validation', {'tasks': 'invalid'});
+      }
+      prepared.add(SaveTask.prepareNew(draft, now: clock(), newId: newId));
+    }
+    await _write(goal, expected, newTasks: prepared);
+    if (prepared.isNotEmpty) {
+      onTasksCreated?.call(
+        TaskChange(
+          taskIds: {for (final p in prepared) p.aggregate.task.id},
+          dates: {
+            for (final p in prepared) p.aggregate.occurrence.effectiveDate,
+          },
+          sharedMetadataChanged: true,
+        ),
+      );
+    }
   }
 
   /// Pausing opens a pause from [today]. Becoming active closes the open pause
@@ -196,10 +232,16 @@ class GoalRepository {
     }
   }
 
-  Future<void> _write(Goal goal, int? expected) async {
+  Future<void> _write(
+    Goal goal,
+    int? expected, {
+    List<PreparedTaskSave> newTasks = const [],
+  }) async {
     await _request({
       'operation': 'save',
       'goal': _encode(goal),
+      if (newTasks.isNotEmpty)
+        'newTasks': newTasks.map(encodeTaskSave).toList(),
       'expected': expected,
       'createdAt': clock().toUtc().toIso8601String(),
     });

@@ -67,6 +67,11 @@ void main() {
             findsOneWidget,
           );
           expect(find.text(l.text('createTask')), findsNWidgets(2));
+          final tags = tester.getRect(find.text(l.text('tags')));
+          final input = tester.getRect(
+            find.widgetWithText(TextField, l.text('addTagName')),
+          );
+          expect(input.top - tags.bottom, greaterThanOrEqualTo(12));
           final title = find.widgetWithText(TextField, l.text('title'));
           expect(
             Theme.of(tester.element(title))

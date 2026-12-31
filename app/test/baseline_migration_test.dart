@@ -5,6 +5,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'package:app/data/services/database/app_database.dart';
 import 'package:app/data/services/database/migrations.dart';
+import 'package:app/data/services/database/migrations/migration_0001_baseline.dart';
 
 import 'helpers/schema_listing.dart';
 
@@ -168,7 +169,7 @@ void main() {
     final db = sqlite3.openInMemory();
     addTearDown(db.close);
 
-    migrateDatabase(db);
+    migrateDatabase(db, migrations: const [Migration0001Baseline()]);
 
     expect(schemaObjects(db), _expectedBaselineSchema());
     expect(db.select('PRAGMA user_version').single.values.single, 1);
@@ -193,7 +194,7 @@ void main() {
     ]) {
       expect(db.select('SELECT * FROM $table'), isEmpty, reason: table);
     }
-    expect(db.select('SELECT * FROM migrations'), hasLength(1));
+    expect(db.select('SELECT * FROM migrations'), hasLength(2));
     // Required rows are not examples: they stay as an upgrade left them.
     expect(db.select('SELECT slot, enabled FROM notification_settings'), [
       {'slot': 1, 'enabled': 0},

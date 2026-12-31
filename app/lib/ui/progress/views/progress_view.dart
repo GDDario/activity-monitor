@@ -6,6 +6,7 @@ import 'package:app/domain/value_objects/goal_id.dart';
 import 'package:app/ui/core/theme/activity_dimensions.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/core/widgets/application_shell.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/ui/core/widgets/screen_title_bar.dart';
 import 'package:app/ui/progress/progress_strings.dart';
 import 'package:app/ui/progress/view_models/progress_view_model.dart';
@@ -23,12 +24,17 @@ class ProgressView extends ConsumerWidget {
   final ValueChanged<GoalId>? onOpenGoal;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => ApplicationShell(
-    destination: AppDestination.progress,
-    child: ref
-        .watch(progressViewModelProvider)
-        .when(
-          loading: () => const _Page(children: [_Loading()]),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(progressViewModelProvider);
+    return ApplicationShell(
+      destination: AppDestination.progress,
+      child: LoadingRegion(
+        loading: state.isLoading && !state.hasValue,
+        label: ProgressStrings.of(context).loading,
+        waiting: const _Page(children: []),
+        placeholder: const _Page(children: [LoadingCard(), LoadingRows()]),
+        child: state.when(
+          loading: () => const _Page(children: []),
           error: (_, _) => _Page(
             children: [
               _Unavailable(
@@ -45,7 +51,9 @@ class ProgressView extends ConsumerWidget {
             builder: (context, _) => _Page(children: _content(context, model)),
           ),
         ),
-  );
+      ),
+    );
+  }
 
   List<Widget> _content(BuildContext context, ProgressViewModel model) {
     final strings = ProgressStrings.of(context);
@@ -59,57 +67,75 @@ class ProgressView extends ConsumerWidget {
     VoidCallback? open(GoalId id) =>
         onOpenGoal == null ? null : () => onOpenGoal!(id);
     return [
-      if (model.unavailable) _Unavailable(onRetry: model.load),
-      if (groups == null) ...[
-        if (!model.unavailable) const _Loading(),
-      ] else ...[
-        if (groups.isEmpty)
-          _Invitation(
-            title: archived.isEmpty
-                ? strings.firstGoalTitle
-                : strings.noCurrentTitle,
-            body: archived.isEmpty
-                ? strings.firstGoalBody
-                : strings.noCurrentBody,
-            action: create,
-          )
-        else
-          Align(alignment: AlignmentDirectional.centerEnd, child: create),
-        for (final group in groups) ...[
-          _Heading(strings.cadence(group.cadence)),
-          for (final total in group.totals) GoalTotalsRow(total: total),
-          for (final (:goal, :progress) in group.goals)
-            GoalCard(
-              key: ValueKey('goal-${goal.id.value}'),
-              goal: goal,
-              progress: progress,
-              onTap: open(goal.id),
-            ),
-        ],
-        if (archived.isNotEmpty) ...[
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              onPressed: model.toggleArchived,
-              icon: Icon(
-                model.showArchived ? Icons.expand_less : Icons.expand_more,
+      LoadingRegion(
+        loading: groups == null && !model.unavailable,
+        label: strings.loading,
+        placeholder: const Column(
+          children: [LoadingCard(), SizedBox(height: 12), LoadingRows()],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (model.unavailable) _Unavailable(onRetry: model.load),
+            if (groups != null) ...[
+              LoadingRegion(
+                loading: model.loading,
+                label: strings.loading,
+                placeholder: const QuietThread(),
+                child: const SizedBox.shrink(),
               ),
-              label: Text(
-                model.showArchived
-                    ? strings.hideArchived
-                    : strings.showArchived(archived.length),
-              ),
-            ),
-          ),
-          if (model.showArchived)
-            for (final goal in archived)
-              GoalCard(
-                key: ValueKey('goal-${goal.id.value}'),
-                goal: goal,
-                onTap: open(goal.id),
-              ),
-        ],
-      ],
+              if (groups.isEmpty)
+                _Invitation(
+                  title: archived.isEmpty
+                      ? strings.firstGoalTitle
+                      : strings.noCurrentTitle,
+                  body: archived.isEmpty
+                      ? strings.firstGoalBody
+                      : strings.noCurrentBody,
+                  action: create,
+                )
+              else
+                Align(alignment: AlignmentDirectional.centerEnd, child: create),
+              for (final group in groups) ...[
+                _Heading(strings.cadence(group.cadence)),
+                for (final total in group.totals) GoalTotalsRow(total: total),
+                for (final (:goal, :progress) in group.goals)
+                  GoalCard(
+                    key: ValueKey('goal-${goal.id.value}'),
+                    goal: goal,
+                    progress: progress,
+                    onTap: open(goal.id),
+                  ),
+              ],
+              if (archived.isNotEmpty) ...[
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: model.toggleArchived,
+                    icon: Icon(
+                      model.showArchived
+                          ? Icons.expand_less
+                          : Icons.expand_more,
+                    ),
+                    label: Text(
+                      model.showArchived
+                          ? strings.hideArchived
+                          : strings.showArchived(archived.length),
+                    ),
+                  ),
+                ),
+                if (model.showArchived)
+                  for (final goal in archived)
+                    GoalCard(
+                      key: ValueKey('goal-${goal.id.value}'),
+                      goal: goal,
+                      onTap: open(goal.id),
+                    ),
+              ],
+            ],
+          ],
+        ),
+      ),
     ];
   }
 }
@@ -158,17 +184,6 @@ class _Heading extends StatelessWidget {
         style: Theme.of(context).textTheme.headlineMedium
             ?.copyWith(color: ActivityPalette.of(context).primary),
       ),
-    ),
-  );
-}
-
-class _Loading extends StatelessWidget {
-  const _Loading();
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: CircularProgressIndicator(
-      semanticsLabel: ProgressStrings.of(context).loading,
     ),
   );
 }

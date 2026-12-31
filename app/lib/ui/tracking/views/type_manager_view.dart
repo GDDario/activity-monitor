@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
+import 'package:app/ui/core/theme/activity_palette.dart';
 
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/ui/tracking/tracking_strings.dart';
@@ -41,7 +43,14 @@ class TypeManagerView extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (model.busy) const LinearProgressIndicator(),
+            LoadingRegion(
+              loading: model.busy,
+              label: Localizations.localeOf(context).languageCode == 'pt'
+                  ? 'Carregando…'
+                  : 'Loading…',
+              placeholder: const QuietThread(),
+              child: const SizedBox.shrink(),
+            ),
             if (model.failure != null) ...[
               Text(l.error(model.failure)),
               TextButton(
@@ -49,53 +58,130 @@ class TypeManagerView extends StatelessWidget {
                 child: Text(l.text('reload')),
               ),
             ],
-            for (final type in model.types)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
+            for (final section in [
+              (
+                l.tr('Custom', 'Personalizados'),
+                model.types.where((t) => !t.hidden && !t.builtin),
+              ),
+              (
+                l.tr('Built-in', 'Padrão'),
+                model.types.where((t) => !t.hidden && t.builtin),
+              ),
+              (l.tr('Hidden', 'Ocultos'), model.types.where((t) => t.hidden)),
+            ])
+              if (section.$2.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 20, bottom: 12),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      '${section.$1} (${section.$2.length})',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                ),
+                Card(
+                  margin: EdgeInsets.zero,
+                  elevation: 0,
+                  color: ActivityPalette.of(context).surface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(color: ActivityPalette.of(context).border),
+                  ),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(trackingIcon(type.icon)),
-                        title: Text(l.type(type)),
-                        subtitle: type.group == null
-                            ? null
-                            : Text(l.group(type.group)),
-                      ),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          if (!type.builtin)
-                            TextButton.icon(
-                              onPressed: () => edit(context, type),
-                              icon: const Icon(Icons.edit_outlined),
-                              label: Text(l.text('edit')),
-                            ),
-                          if (type.id != generalTaskType().id)
-                            TextButton.icon(
-                              onPressed: () => model.visibility(type),
-                              icon: Icon(
-                                type.hidden
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                              ),
-                              label: Text(
-                                l.text(type.hidden ? 'restore' : 'hide'),
-                              ),
-                            ),
-                        ],
-                      ),
+                      for (final type in section.$2) ...[
+                        if (type != section.$2.first)
+                          const Divider(height: 1, indent: 16, endIndent: 16),
+                        _typeRow(context, type),
+                      ],
                     ],
                   ),
                 ),
-              ),
+              ],
           ],
         ),
       );
     },
   );
+  Widget _typeRow(BuildContext context, TaskType type) {
+    final l = TrackingStrings.of(context);
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  color: type.hidden
+                      ? ActivityPalette.of(context).surfaceMuted
+                      : ActivityPalette.of(context).primaryContainer,
+                ),
+                child: Icon(
+                  trackingIcon(type.icon),
+                  color: type.hidden
+                      ? ActivityPalette.of(context).mutedInk
+                      : ActivityPalette.of(context).onContainerAction,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l.type(type),
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      [
+                        if (type.group != null) l.group(type.group),
+                        '${l.text('fields')} · ${type.fields.length}',
+                      ].join('  /  '),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: ActivityPalette.of(context).mutedInk,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (!type.builtin || type.id != generalTaskType().id) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              children: [
+                if (!type.builtin)
+                  TextButton.icon(
+                    onPressed: model.busy ? null : () => edit(context, type),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: Text(l.text('edit')),
+                  ),
+                if (type.id != generalTaskType().id)
+                  TextButton.icon(
+                    onPressed: model.busy ? null : () => model.visibility(type),
+                    icon: Icon(
+                      type.hidden
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
+                    label: Text(l.text(type.hidden ? 'restore' : 'hide')),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 class _TypeEditor extends StatelessWidget {

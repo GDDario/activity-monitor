@@ -415,3 +415,16 @@ before Task 3 removes the old migrations.
 
 11. Assumption: Goal progress is recomputed on every load, without caching, until measured slow (plan). — Impact: LOW
     Assumption answer: Accepted.
+
+## Goal creation with new tasks (#28)
+
+- [x] Cover nested creation, selection, cancellation and storage rollback.
+- [x] Reuse task preparation and storage in a single transaction with goal links.
+- [x] Keep selected drafts through validation and retry. Publish changes after commit.
+- [x] Verify the nested editor and existing goal tests.
+
+## Goal loading presentation
+
+- [x] Test delayed goal placeholders.
+- [x] Add a dedicated test that goal content remains visible during refresh.
+- [x] Apply shared loading regions to goal list, details and task goal section; verify existing progress displays.

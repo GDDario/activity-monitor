@@ -26,8 +26,11 @@ abstract class LocalNotificationService {
 }
 
 class NativeLocalNotificationService implements LocalNotificationService {
-  NativeLocalNotificationService({FlutterLocalNotificationsPlugin? plugin})
-    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+  NativeLocalNotificationService({
+    FlutterLocalNotificationsPlugin? plugin,
+    this.onBackgroundAction,
+  }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+  final DidReceiveBackgroundNotificationResponseCallback? onBackgroundAction;
   final FlutterLocalNotificationsPlugin _plugin;
   final _taps = StreamController<String>.broadcast();
   Future<void>? _ready;
@@ -49,6 +52,7 @@ class NativeLocalNotificationService implements LocalNotificationService {
           requestSoundPermission: false,
         ),
       ),
+      onDidReceiveBackgroundNotificationResponse: onBackgroundAction,
       onDidReceiveNotificationResponse: (response) {
         final payload = response.payload;
         if (payload != null) _taps.add(payload);
@@ -87,7 +91,11 @@ class NativeLocalNotificationService implements LocalNotificationService {
       rethrow;
     }
     final zone = await FlutterTimezone.getLocalTimezone();
-    tz.setLocalLocation(tz.getLocation(zone.identifier));
+    // Android's default GMT alias is absent from the bundled IANA subset.
+    tz.setLocalLocation(switch (zone.identifier) {
+      'GMT' || 'Etc/GMT' || 'UTC' || 'Etc/UTC' => tz.UTC,
+      _ => tz.getLocation(zone.identifier),
+    });
     final android = _plugin
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin

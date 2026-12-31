@@ -1,3 +1,5 @@
+import '../../core/widgets/loaders.dart';
+
 import 'package:flutter/material.dart';
 import 'package:app/domain/models/local_profile.dart';
 import 'package:app/ui/profile/profile_localizations.dart';
@@ -128,7 +130,12 @@ class _ProfileEditorFormState extends State<ProfileEditorForm> {
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall,
             ),
-            if (s.picking) const LinearProgressIndicator(),
+            LoadingRegion(
+              loading: s.picking,
+              label: l.text('pickingPhoto'),
+              placeholder: const QuietThread(),
+              child: const SizedBox.shrink(),
+            ),
             if (s.avatarFailure != null)
               Text(
                 l.avatarFailure(s.avatarFailure!),
@@ -208,13 +215,11 @@ class _ProfileEditorFormState extends State<ProfileEditorForm> {
             const SizedBox(height: 24),
             FilledButton(
               onPressed: enabled ? _save : null,
-              child: s.saving
-                  ? const SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(),
-                    )
-                  : Text(l.text(setup ? 'continue' : 'save')),
+              child: BusyLabel(
+                busy: s.saving,
+                label: l.text(setup ? 'continue' : 'save'),
+                busyLabel: l.text('saving'),
+              ),
             ),
             if (!setup)
               TextButton(

@@ -205,3 +205,8 @@ fixture database before the passing file-backed journey.
 | AC-HOM-012 | State/widget/workflow tests plus existing task atomic-write/editor-save regressions: unavailable/retry, cleared stale metrics, safe failed writes and no action replay. |
 | AC-HOM-013 | Overview/widget tests: zero matching scope, real zero summary and reset to All without writes. |
 | AC-HOM-014 | Both-locale 320px/doubled-text labeled/48px guidelines, keyboard chip navigation/focus, optional two-line notes, Undo contrast/layout, full existing accessibility suite, 80 reviewed captures and native keyboard check. |
+
+## Today loaders
+
+- [x] Reproduce initial loading and same-day refresh behavior in widget tests.
+- [x] Verify the initial skeleton and empty progress track, retained refresh data, localized status, and successful completion.

@@ -130,6 +130,8 @@ focus status and notifications are not evidence of saved application data.
     valid selections and clamp an out-of-range page after data changes.]
 11. **REQ-PEO-011 — Data availability:** Loading, empty directory, no search
     results, no shared history and storage unavailable MUST be distinct states.
+    Initial loading uses content-shaped placeholders with one accessible label;
+    refreshes keep existing content visible with a quiet thread.
     Failures MUST offer Retry without presenting missing data as a successful
     empty result. Repeated save activation MUST NOT create duplicate people.
     Stale responses MUST NOT replace a newer search, person or refresh result.

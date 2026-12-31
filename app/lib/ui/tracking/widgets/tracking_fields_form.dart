@@ -6,7 +6,15 @@ import 'package:app/ui/tracking/tracking_strings.dart';
 import 'package:app/ui/tracking/view_models/tracking_form_model.dart';
 
 class TrackingFieldsForm extends StatefulWidget {
-  const TrackingFieldsForm({super.key, required this.model, this.onChanged});
+  const TrackingFieldsForm({
+    super.key,
+    required this.model,
+    this.onChanged,
+    this.fieldErrors = const {},
+    this.truncateDurationDisplay = false,
+  });
+  final Map<String, String> fieldErrors;
+  final bool truncateDurationDisplay;
   final TrackingFormModel model;
   final ValueChanged<Map<String, Object?>>? onChanged;
   @override
@@ -31,11 +39,17 @@ class _TrackingFieldsFormState extends State<TrackingFieldsForm> {
       model.addListener(_focusError);
       focusedError = null;
     }
+    if (widget.fieldErrors.isEmpty) {
+      focusedError = null;
+    } else if (old.fieldErrors.isEmpty) {
+      _focusError();
+    }
   }
 
   void _focusError() {
-    if (!model.showErrors) return;
-    final id = model.errors.keys.firstOrNull;
+    if (!model.showErrors && widget.fieldErrors.isEmpty) return;
+    final id =
+        widget.fieldErrors.keys.firstOrNull ?? model.errors.keys.firstOrNull;
     if (id == focusedError) return;
     focusedError = id;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -86,10 +100,13 @@ class _TrackingFieldsFormState extends State<TrackingFieldsForm> {
                     () => FocusNode(debugLabel: field.id),
                   ),
                   value: model.values[field.id],
+                  truncateDurationDisplay: widget.truncateDurationDisplay,
                   builtin: model.type.builtin,
-                  error: model.showErrors || model.dirty
-                      ? model.errors[field.id]
-                      : null,
+                  error:
+                      widget.fieldErrors[field.id] ??
+                      ((model.showErrors || model.dirty)
+                          ? model.errors[field.id]
+                          : null),
                   onChanged: (v) {
                     model.set(field.id, v);
                     widget.onChanged?.call(model.values);
@@ -119,9 +136,11 @@ class _FieldInput extends StatelessWidget {
     required this.onChanged,
     required this.builtin,
     required this.focusNode,
+    required this.truncateDurationDisplay,
     this.error,
   });
   final FocusNode focusNode;
+  final bool truncateDurationDisplay;
   final TrackingField field;
   final Object? value;
   final ValueChanged<Object?> onChanged;
@@ -227,9 +246,16 @@ class _FieldInput extends StatelessWidget {
       case FieldKind.duration:
         return TextFormField(
           focusNode: focusNode,
-          initialValue: value is num && (value as num).isFinite
-              ? value.toString()
-              : '',
+          initialValue: TrackingStrings.numericInput(
+            value is num &&
+                    f.kind == FieldKind.duration &&
+                    truncateDurationDisplay &&
+                    (value as num).isFinite
+                ? (value as num).truncate()
+                : value is num
+                ? value as num
+                : null,
+          ),
           keyboardType: const TextInputType.numberWithOptions(
             decimal: true,
             signed: true,

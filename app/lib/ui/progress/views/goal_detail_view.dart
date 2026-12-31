@@ -12,6 +12,7 @@ import 'package:app/domain/value_objects/goal_id.dart';
 import 'package:app/domain/value_objects/task_id.dart';
 import 'package:app/ui/core/theme/activity_dimensions.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/ui/progress/progress_strings.dart';
 import 'package:app/ui/progress/view_models/goal_detail_view_model.dart';
 import 'package:app/ui/progress/views/goal_editor_sheet.dart';
@@ -89,7 +90,12 @@ class GoalDetailView extends StatelessWidget {
             : strings.cadence(standing.goal.cadence).toUpperCase(),
         busy: model.busy,
         onClose: () => Navigator.of(context).maybePop(),
-        child: _content(context, strings, standing),
+        child: LoadingRegion(
+          loading: standing == null && !model.gone && !model.unavailable,
+          label: strings.loading,
+          placeholder: const LoadingCard(),
+          child: _content(context, strings, standing),
+        ),
       );
     },
   );
@@ -108,9 +114,7 @@ class GoalDetailView extends StatelessWidget {
           onAction: model.load,
         );
       }
-      return Center(
-        child: CircularProgressIndicator(semanticsLabel: strings.loading),
-      );
+      return const SizedBox.shrink();
     }
     final goal = standing.goal;
     final progress = standing.progress;
@@ -118,6 +122,12 @@ class GoalDetailView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: ActivitySpace.md,
       children: [
+        LoadingRegion(
+          loading: model.loading,
+          label: strings.loading,
+          placeholder: const QuietThread(),
+          child: const SizedBox.shrink(),
+        ),
         if (model.unavailable)
           _Notice(
             strings.unavailable,

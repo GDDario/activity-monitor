@@ -1,3 +1,4 @@
+import 'package:app/domain/models/task.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:app/data/repositories/goal_repository.dart';
@@ -82,6 +83,31 @@ void main() {
   });
 
   group('creating', () {
+    test(
+      'new linked task stays selected on retry and excludes unchecked drafts',
+      () async {
+        final model = await _filled();
+        TaskDraft draft(String id) =>
+            TaskDraft.newTask(date: _today, newId: () => id).copyWith(
+              title: id,
+              tracking: TrackingSetup(type: studyType()),
+            );
+        model.stageTask(draft('first'));
+        model.stageTask(draft('second'));
+        model.toggleTask(TaskId('first'), false);
+        expect(_option(model, 'second').selected, isTrue);
+        expect(_goals.saves, isEmpty);
+        _goals.saveFailure = const GoalFailure('storageUnavailable');
+        expect(await model.save(), isFalse);
+        _goals.saveFailure = null;
+        expect(await model.save(), isTrue);
+        expect(_goals.created.single.title, 'second');
+        expect(
+          _goals.saves.single.$1.tasks.map((t) => t.taskId.value),
+          containsAll(['study', 'second']),
+        );
+      },
+    );
     test('saves a weekly time goal starting today', () async {
       final model = await _filled();
       model.setDescription('Practice');

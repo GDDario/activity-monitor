@@ -128,7 +128,12 @@ class FocusViewModel extends ChangeNotifier {
         occurrenceId: occurrenceId,
         logId: newLogId(),
       );
-      await (await store()).save(next, clock());
+      await (await store()).save(
+        next,
+        clock(),
+        expected: current == null ? null : _session,
+        requireEmpty: current == null,
+      );
       _session = next;
       _aggregate = aggregate;
       _title = title;
@@ -139,11 +144,13 @@ class FocusViewModel extends ChangeNotifier {
     return opened;
   }
 
-  Future<void> toggle() => _change(
-    (s) => s.isRunning
-        ? s.pause(clock())
-        : (session: s.start(clock()), stopped: null),
-  );
+  Future<void> applyNotificationAction(String token) =>
+      _change(_toggle, token: token);
+
+  Future<void> toggle() => _change(_toggle);
+  FocusStop _toggle(FocusSession s) => s.isRunning
+      ? s.pause(clock())
+      : (session: s.start(clock()), stopped: null);
   Future<void> restart() => _change((s) => s.restart(clock()));
   Future<void> skip() => _change((s) => s.skip(clock()));
   Future<void> select(FocusPhase phase) =>
@@ -155,7 +162,8 @@ class FocusViewModel extends ChangeNotifier {
 
   Future<void> end() => _run(() async {
     final current = _session;
-    if (current != null) await _finish(current);
+    if (current == null) return;
+    await _finish(current);
     await _clear();
   });
 
@@ -176,6 +184,15 @@ class FocusViewModel extends ChangeNotifier {
           await work();
         } on FocusFailure catch (e) {
           _failure = e.code;
+          if (e.code == 'staleRevision') {
+            // Another owner committed first. Never replay this command over it.
+            _pending = null;
+            try {
+              await _reload();
+            } catch (_) {
+              _failure = 'storageUnavailable';
+            }
+          }
         } catch (_) {
           _failure = 'storageUnavailable';
         }
@@ -184,28 +201,40 @@ class FocusViewModel extends ChangeNotifier {
         notifyListeners();
       });
 
-  Future<void> _change(FocusStop Function(FocusSession) change) =>
-      _run(() async {
-        final current = _session;
-        if (current == null) return;
-        // A command interrupted by a failure is completed first; it is what
-        // the user was asking for.
-        if (_pending != null) {
-          await _settle();
-          return;
-        }
-        final settled = current.complete(clock());
-        final next = change(settled.session);
-        await _commit((
-          session: next.session,
-          stopped: settled.stopped ?? next.stopped,
-        ), current.logId);
-      });
+  Future<void> _change(
+    FocusStop Function(FocusSession) change, {
+    String? token,
+  }) => _run(() async {
+    final current = _session;
+    if (current == null) return;
+    // A command interrupted by a failure is completed first; it is what
+    // the user was asking for.
+    if (_pending != null) {
+      await _settle();
+      return;
+    }
+    final settled = current.complete(clock());
+    if (token != null && token != settled.session.actionToken) {
+      if (!identical(settled.session, current)) {
+        await _commit(settled, current);
+      }
+      return;
+    }
+    final next = change(settled.session);
+    await _commit((
+      session: next.session,
+      stopped: settled.stopped ?? next.stopped,
+    ), current);
+  });
 
   /// Records the time of [stop] and saves its session, keeping the stop until
   /// that has succeeded so that it can be repeated unchanged.
-  Future<void> _commit(FocusStop stop, String logId) async {
-    final recording = FocusRecording(stop, logExisted: _knownLogId == logId);
+  Future<void> _commit(FocusStop stop, FocusSession expected) async {
+    final recording = FocusRecording(
+      stop,
+      expected: expected,
+      logExisted: _knownLogId == expected.logId,
+    );
     _pending = recording;
     await _settle();
   }
@@ -224,7 +253,7 @@ class FocusViewModel extends ChangeNotifier {
     } on TrackingFailure catch (e) {
       if (e.code != 'notFound') rethrow;
       // The task is gone: its time cannot be kept and retrying cannot help.
-      await _clear();
+      await _clear(recording.expected);
       return;
     }
     _pending = null;
@@ -237,6 +266,7 @@ class FocusViewModel extends ChangeNotifier {
   Future<void> _finish(FocusSession session) async {
     _pending ??= FocusRecording(
       _stopAll(session),
+      expected: session,
       logExisted: _knownLogId == session.logId,
     );
     await _settle();
@@ -286,7 +316,7 @@ class FocusViewModel extends ChangeNotifier {
       final info = await loadTaskInfo(saved.taskId);
       if (info == null || info.finished) {
         if (info != null) await _finish(saved);
-        await _clear();
+        await _clear(info == null ? saved : null);
         return;
       }
       _title = info.title;
@@ -297,7 +327,7 @@ class FocusViewModel extends ChangeNotifier {
       if (code == TaskFailureCode.notFound || code == TaskFailureCode.deleted) {
         // The time of a deleted occurrence is kept; a missing task has none.
         if (code == TaskFailureCode.deleted) await _finish(saved);
-        await _clear();
+        await _clear(code == TaskFailureCode.notFound ? saved : null);
         return;
       }
       if (result.value?.occurrence.completed == true) {
@@ -308,7 +338,7 @@ class FocusViewModel extends ChangeNotifier {
     }
     final settled = saved.complete(clock());
     if (!identical(settled.session, saved)) {
-      await _commit(settled, saved.logId);
+      await _commit(settled, saved);
       saved = _session!;
     }
     _session = saved;
@@ -320,8 +350,9 @@ class FocusViewModel extends ChangeNotifier {
     if (code != null) _failure = code.name;
   }
 
-  Future<void> _clear() async {
-    await (await store()).clear();
+  Future<void> _clear([FocusSession? expected]) async {
+    final previous = expected ?? _session;
+    if (previous != null) await (await store()).clear(expected: previous);
     _session = null;
     _aggregate = null;
     _title = null;

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -6,11 +8,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:app/app/dependencies/people_dependencies.dart';
 import 'package:app/app/dependencies/people_repository_dependencies.dart';
 import 'package:app/domain/models/person.dart';
+import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/app/dependencies/task_dependencies.dart';
 
 import 'helpers/home_fixture.dart';
 
 import 'package:app/ui/core/theme/activity_theme.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/ui/people/view_models/people_view_model.dart';
 import 'package:app/ui/people/views/people_view.dart';
 
@@ -78,7 +82,86 @@ class HistoryPeople extends FakePeopleRepository {
   }
 }
 
+class DelayedPeople extends FakePeopleRepository {
+  DelayedPeople(super.snapshot);
+  Completer<PeopleResult<PeopleSnapshot>>? pending;
+  @override
+  Future<PeopleResult<PeopleSnapshot>> loadSnapshot(LocalDate today) =>
+      pending?.future ?? super.loadSnapshot(today);
+}
+
+class DelayedHistoryPeople extends HistoryPeople {
+  DelayedHistoryPeople(super.snapshot);
+  Completer<PeopleResult<PersonActivityPage>>? pendingHistory;
+  @override
+  Future<PeopleResult<PersonActivityPage>> loadPersonActivities(
+    String id, {
+    int page = 0,
+    bool ascending = false,
+  }) =>
+      pendingHistory?.future ??
+      super.loadPersonActivities(id, page: page, ascending: ascending);
+}
+
 void main() {
+  testWidgets('refresh retains people and shows a quiet thread', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repo = DelayedPeople(
+      PeopleSnapshot(
+        people: [Person(id: 'a', name: 'Ana')],
+      ),
+    );
+    final model = PeopleViewModel(repo);
+    addTearDown(model.dispose);
+    addTearDown(repo.dispose);
+    await model.load();
+    await showPeople(tester, model);
+    repo.pending = Completer<PeopleResult<PeopleSnapshot>>();
+    final refresh = model.load();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Ana'), findsOneWidget);
+    expect(find.byType(QuietThread), findsOneWidget);
+    repo.pending!.complete(PeopleResult.success(repo.snapshot));
+    await refresh;
+    await tester.pumpAndSettle();
+  });
+  testWidgets('history refresh retains activities and shows a quiet thread', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repo = DelayedHistoryPeople(
+      PeopleSnapshot(
+        people: [Person(id: 'a', name: 'Ana')],
+      ),
+    );
+    final model = PeopleViewModel(repo);
+    addTearDown(model.dispose);
+    addTearDown(repo.dispose);
+    await model.load();
+    await showPeople(tester, model);
+    await tester.tap(find.text('Ana'));
+    await tester.pumpAndSettle();
+    expect(find.text('1–20 of 21'), findsOneWidget);
+    repo.pendingHistory = Completer<PeopleResult<PersonActivityPage>>();
+    await tester.tap(find.text('Oldest first'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('1–20 of 21'), findsOneWidget);
+    expect(find.byType(QuietThread), findsOneWidget);
+    repo.pendingHistory!.complete(
+      PeopleResult.success(PersonActivityPage(entries: [], total: 0, page: 0)),
+    );
+    await tester.pumpAndSettle();
+  });
   testWidgets('directory search shows real people and global overview', (
     tester,
   ) async {

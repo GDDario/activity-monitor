@@ -1,7 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/widgets.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,8 +30,8 @@ void main() {
       expect(await File(path).exists(), isTrue);
       final db = sqlite3.open(path);
       addTearDown(db.close);
-      expect(db.select('PRAGMA user_version').single.values.single, 1);
-      expect(db.select('SELECT * FROM migrations').length, 1);
+      expect(db.select('PRAGMA user_version').single.values.single, 2);
+      expect(db.select('SELECT * FROM migrations').length, 2);
       expect(db.select('SELECT * FROM tasks'), isEmpty);
     },
   );

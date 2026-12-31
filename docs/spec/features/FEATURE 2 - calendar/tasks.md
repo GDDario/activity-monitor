@@ -125,3 +125,14 @@ Outstanding: verify first-use persistence and failure paths on supported native 
 
 ## Review checkpoint
 Verify assumptions, screen against Stitch, data semantics and every acceptance criterion before handoff.
+
+## Loading and compact layouts (#26, #27)
+
+- [x] Test first-frame progress, repeated selection and grid edge visibility.
+- [x] Fit seven columns and verify touch targets in both locales.
+- [x] Reuse range data and group filtered entries once per build. Verify navigation and refresh.
+
+### Populated month checks
+
+- [x] Keep the heading inset while fitting the date grid at 360px.
+- [x] Verify ordinary tasks never load streak history, and enabled streaks are requested once per task.

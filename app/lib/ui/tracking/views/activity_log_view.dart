@@ -1,3 +1,5 @@
+import '../../core/widgets/loaders.dart';
+
 import 'package:flutter/material.dart';
 
 import 'package:app/ui/tracking/tracking_strings.dart';
@@ -47,20 +49,18 @@ class _ActivityLogViewState extends State<ActivityLogView> {
         onClose: close,
         footer: FilledButton(
           onPressed: model.busy ? null : save,
-          child: model.busy
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Text(l.text('save')),
+          child: BusyLabel(
+            busy: model.busy,
+            label: l.text('save'),
+            busyLabel: l.text('saving'),
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _SessionTimeInput(model: model, errorKey: _timeError),
             const SizedBox(height: 16),
-            TrackingFieldsForm(model: model),
+            TrackingFieldsForm(model: model, truncateDurationDisplay: true),
           ],
         ),
       );

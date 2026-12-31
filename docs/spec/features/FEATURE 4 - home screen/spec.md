@@ -242,3 +242,7 @@ Their identifiers are retained for traceability in the plan and future checklist
 | H05 | Morning, afternoon/evening and any-time groups; pending-first ordering inside each group; Calendar unchanged. |
 | H06 | Optional two-line Home notes preview with full text through Edit; accepted shared task-card behavior. |
 | H07 | Preserve current destinations; focus sessions follow Tasks REQ-FOC; new collaboration/profile/notification workflows remain outside this delivery. |
+
+## Today loading presentation
+
+The Today header and navigation MUST remain available while the initial data loads. An initial load that lasts 300 ms MUST show an empty progress track and summary and agenda skeletons. A same-day refresh MUST retain the last loaded content and show a quiet thread during a sustained refresh. Loading shapes MUST be hidden from assistive technology and each loading region MUST expose one localized status.

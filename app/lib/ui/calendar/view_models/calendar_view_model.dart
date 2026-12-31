@@ -22,10 +22,26 @@ class CalendarViewModel extends ChangeNotifier {
   bool hasError = false;
   bool _disposed = false;
   int _loadSequence = 0;
+  DateTime? _first, _last;
+  void _navigate() {
+    if (reloadOnNavigation) {
+      final days = calendar.visibleDays;
+      if (_first == null ||
+          days.first.isBefore(_first!) ||
+          days.last.isAfter(_last!)) {
+        unawaited(load());
+        return;
+      }
+    }
+    notifyListeners();
+  }
 
   Future<void> load() async {
     if (_disposed) return;
     final sequence = ++_loadSequence;
+    final days = calendar.visibleDays;
+    _first = days.first;
+    _last = days.last;
     isLoading = true;
     hasError = false;
     notifyListeners();
@@ -40,6 +56,7 @@ class CalendarViewModel extends ChangeNotifier {
     } catch (error) {
       if (_disposed || sequence != _loadSequence) return;
       debugPrint('Calendar data loading failed (${error.runtimeType}).');
+      _first = _last = null;
       calendar.data = null;
       streaks = const {};
       hasError = true;
@@ -50,20 +67,17 @@ class CalendarViewModel extends ChangeNotifier {
 
   void selectDate(DateTime date) {
     calendar.selected = DateTime(date.year, date.month, date.day);
-    notifyListeners();
-    if (reloadOnNavigation) unawaited(load());
+    _navigate();
   }
 
   void move(int amount) {
     calendar.move(amount);
-    notifyListeners();
-    if (reloadOnNavigation) unawaited(load());
+    _navigate();
   }
 
   void setWeekMode(bool value) {
     calendar.weekMode = value;
-    notifyListeners();
-    if (reloadOnNavigation) unawaited(load());
+    _navigate();
   }
 
   void setCadence(CalendarCadence? value) {

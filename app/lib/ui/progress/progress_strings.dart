@@ -140,6 +140,7 @@ class ProgressStrings {
 
   // Editor.
   String get editGoal => tr('Edit goal', 'Editar meta');
+  String get saving => tr('Saving…', 'Salvando…');
   String get save => tr('Save', 'Salvar');
   String get close => tr('Close', 'Fechar');
   String get reload => tr('Reload', 'Recarregar');

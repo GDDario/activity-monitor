@@ -22,6 +22,7 @@ class PeopleLocalizations {
       : date;
   static const _en = {
     'people': 'People',
+    'loadingHistory': 'Loading shared activities',
     'directory': 'Shared rhythms',
     'new': 'New Person',
     'create': 'Create Person',
@@ -52,6 +53,7 @@ class PeopleLocalizations {
     'name': 'Full name',
     'role': 'Role (optional)',
     'categories': 'Category tags',
+    'saving': 'Saving…',
     'save': 'Save person',
     'cancel': 'Cancel',
     'close': 'Close',
@@ -78,6 +80,7 @@ class PeopleLocalizations {
   };
   static const _pt = {
     'people': 'Pessoas',
+    'loadingHistory': 'Carregando atividades compartilhadas',
     'directory': 'Ritmos compartilhados',
     'new': 'Nova pessoa',
     'create': 'Criar pessoa',
@@ -108,6 +111,7 @@ class PeopleLocalizations {
     'name': 'Nome completo',
     'role': 'Função (opcional)',
     'categories': 'Categorias',
+    'saving': 'Salvando…',
     'save': 'Salvar pessoa',
     'cancel': 'Cancelar',
     'close': 'Fechar',

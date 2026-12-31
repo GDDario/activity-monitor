@@ -7,10 +7,9 @@ import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/focus/focus_strings.dart';
 import 'package:app/ui/focus/views/open_focus.dart';
 
-/// REQ-FOC-007: Today's way back into the current session.
+/// Shared controls for the one persisted focus session.
 class FocusBanner extends ConsumerWidget {
   const FocusBanner({super.key});
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final model = ref.watch(focusViewModelProvider);
@@ -18,69 +17,72 @@ class FocusBanner extends ConsumerWidget {
       listenable: model,
       builder: (context, _) {
         final session = model.session, title = model.title;
-        if (session == null || title == null) {
-          return const SizedBox.shrink();
-        }
-        final l = FocusStrings.of(context), theme = Theme.of(context);
-        final palette = ActivityPalette.of(context);
+        if (session == null || title == null) return const SizedBox.shrink();
+        final l = FocusStrings.of(context),
+            palette = ActivityPalette.of(context);
         final ink = palette.onContainerAction;
-        final background = palette.dark
-            ? palette.primaryContainer
-            : palette.primary;
-        return Padding(
-          padding: const EdgeInsets.only(top: 16),
-          child: Material(
-            color: background,
-            borderRadius: BorderRadius.circular(16),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => openFocus(context, ref),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Expanded(
+        return Material(
+          color: palette.primaryContainer,
+          child: Row(
+            children: [
+              Expanded(
+                child: Tooltip(
+                  message: l.openSession,
+                  child: InkWell(
+                    onTap: () => openFocus(context, ref),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
                       child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${l.inFocus} · ${l.interval(session.interval).toUpperCase()}',
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: ink,
-                            ),
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(color: ink),
                           ),
                           Text(
-                            FocusStrings.clock(model.remaining),
-                            style: theme.textTheme.displayLarge?.copyWith(
-                              fontSize: 38,
-                              height: 1.2,
-                              color: ink,
-                            ),
-                          ),
-                          Text(
-                            '$title · ${l.openSession}',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: ink,
-                            ),
+                            [
+                              FocusStrings.clock(model.remaining),
+                              l.label(session.phase),
+                              l.status(session),
+                            ].join(' · '),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(color: ink),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    CircleAvatar(
-                      radius: 24,
-                      backgroundColor: palette.dark
-                          ? palette.surface
-                          : palette.primarySoft,
-                      child: Icon(
-                        Icons.play_arrow_rounded,
-                        color: palette.primary,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ),
+              IconButton(
+                tooltip: l.action(session),
+                icon: Icon(
+                  session.isRunning
+                      ? Icons.pause_circle_filled
+                      : Icons.play_circle_fill,
+                  color: ink,
+                  size: 32,
+                ),
+                onPressed: () async {
+                  await model.toggle();
+                  if (context.mounted && model.failure != null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(l.failure(model.failure!))),
+                    );
+                  }
+                },
+              ),
+              const SizedBox(width: 8),
+            ],
           ),
         );
       },

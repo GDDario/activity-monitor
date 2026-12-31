@@ -15,6 +15,10 @@ class FocusStrings {
   );
   String get startFocus => tr('Start focus', 'Iniciar foco');
   String get openSession => tr('Open session', 'Abrir sessão');
+  String get loadingSession =>
+      tr('Loading focus session', 'Carregando a sessão de foco');
+  String get starting =>
+      tr('Starting focus session', 'Iniciando a sessão de foco');
   String get inFocus => tr('IN FOCUS', 'EM FOCO');
   String get back => tr('Back, keep session', 'Voltar e manter a sessão');
   String get restart => tr('Restart interval', 'Reiniciar intervalo');

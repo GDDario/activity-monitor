@@ -15,6 +15,7 @@ import 'package:app/domain/value_objects/goal_id.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/task_id.dart';
 import 'package:app/ui/core/theme/activity_theme.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/ui/progress/views/progress_view.dart';
 
 import '../helpers/fake_goal_sources.dart';
@@ -26,6 +27,13 @@ final _now = DateTime.utc(2027, 1, 20, 15);
 late FakeGoals _goals;
 late FakeLogs _logs;
 late FakeCompletions _tasks;
+
+class _DelayedGoals extends FakeGoals {
+  Completer<List<Goal>>? pending;
+  @override
+  Future<List<Goal>> loadGoals({bool includeArchived = false}) =>
+      pending?.future ?? super.loadGoals(includeArchived: includeArchived);
+}
 
 Future<void> _pump(
   WidgetTester tester, {
@@ -102,11 +110,30 @@ void main() {
       await _pump(tester, repository: () => pending.future, settle: false);
       await tester.pump();
 
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(LoadingCard), findsWidgets);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
 
       pending.complete(_goals);
       await tester.pumpAndSettle();
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(LoadingCard), findsNothing);
+    });
+
+    testWidgets('refresh retains goals while showing a quiet thread', (
+      tester,
+    ) async {
+      final goals = _DelayedGoals()..goals.add(_timed('English', 150));
+      _goals = goals;
+      await _pump(tester);
+      expect(find.text('English'), findsWidgets);
+      goals.pending = Completer<List<Goal>>();
+      goals.changed.add(GoalId('English'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('English'), findsWidgets);
+      expect(find.byType(QuietThread), findsOneWidget);
+      goals.pending!.complete(goals.goals);
+      await tester.pumpAndSettle();
     });
 
     for (final pt in [false, true]) {

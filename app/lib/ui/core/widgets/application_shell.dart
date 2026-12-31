@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:app/ui/focus/widgets/focus_banner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -70,7 +71,12 @@ class ApplicationShell extends ConsumerWidget {
                   child: Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 1120),
-                      child: child,
+                      child: Column(
+                        children: [
+                          const FocusBanner(),
+                          Expanded(child: child),
+                        ],
+                      ),
                     ),
                   ),
                 ),

@@ -43,12 +43,9 @@ class TodayViewModel extends ChangeNotifier {
     required Future<TaskResult<List<TaskAggregate>>> Function(LocalDateRange)
     load,
     Stream<TaskChange>? changes,
-    Future<TaskResult<Map<TaskId, int>>> Function(Set<TaskId>, LocalDate)?
-    loadStreaks,
-    BuildDailyOverview overview = const BuildDailyOverview(),
-  }) : _loadRange = load,
-       _loadStreaks = loadStreaks,
-       _overview = overview {
+    this._loadStreaks,
+    this._overview = const BuildDailyOverview(),
+  }) : _loadRange = load {
     _state = TodayState(now: clock().toLocal());
     _subscription = changes?.listen((_) => unawaited(this.load()));
     _scheduleMinute();
@@ -92,7 +89,9 @@ class TodayViewModel extends ChangeNotifier {
     final now = clock().toLocal();
     final requested = scope ?? _state.scope;
     final data =
-        !_state.isLoading && _state.failure == null && _loadedDay == today
+        (!_state.isLoading || _state.overview != null) &&
+            _state.failure == null &&
+            _loadedDay == today
         ? _overview.execute(entries: _state.entries, now: now, scope: requested)
         : null;
     _state = TodayState(
@@ -116,6 +115,7 @@ class TodayViewModel extends ChangeNotifier {
       now: clock().toLocal(),
       entries: _state.entries,
       scope: _state.scope,
+      overview: _loadedDay == date ? _state.overview : null,
       streaks: _state.streaks,
     );
     notifyListeners();

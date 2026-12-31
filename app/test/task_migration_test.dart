@@ -103,12 +103,12 @@ void main() {
     );
     expect(db.select('SELECT * FROM unrelated').single['value'], 'keep');
     expect(db.select('PRAGMA foreign_key_check'), isEmpty);
-    expect(db.select('PRAGMA user_version').single.values.single, 1);
+    expect(db.select('PRAGMA user_version').single.values.single, 2);
     expect(
       db
           .select('SELECT migration FROM migrations ORDER BY id')
           .map((r) => r['migration']),
-      ['0001_baseline'],
+      ['0001_baseline', '0002_focus_revision'],
     );
     final stored = _snapshot(db);
     migrateDatabase(db);
@@ -140,7 +140,7 @@ void main() {
         expect(injected, isTrue);
         expect(_snapshot(db), original);
         migrateDatabase(db);
-        expect(db.select('SELECT * FROM migrations'), hasLength(1));
+        expect(db.select('SELECT * FROM migrations'), hasLength(2));
       },
     );
   }

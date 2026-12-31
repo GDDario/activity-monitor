@@ -109,6 +109,7 @@ class TaskEditorViewModel extends ChangeNotifier {
   }
 
   void selectMainMetric(String? id) {
+    if (id == null) _inputErrors.remove('trackingTarget');
     final current = state.draft.tracking;
     change(
       state.draft.copyWith(
@@ -147,6 +148,7 @@ class TaskEditorViewModel extends ChangeNotifier {
 
   void selectType(TaskType type) {
     if (!canEdit) return;
+    _inputErrors.remove('trackingTarget');
     change(
       state.draft.copyWith(tracking: state.draft.tracking.changeType(type)),
     );
@@ -158,6 +160,20 @@ class TaskEditorViewModel extends ChangeNotifier {
   List<Person> get people => state.peopleChoices.people;
   bool get peopleLoading => state.peopleChoices.loading;
   PeopleFailure? get peopleFailure => state.peopleChoices.failure;
+  Future<void> includePerson(Person person) async {
+    if (!canEdit) return;
+    final draft = state.draft;
+    final selected = draft.participants ?? const <TaskParticipant>[];
+    if (!selected.any((p) => p.id == person.id)) {
+      change(
+        draft.copyWith(
+          participants: [...selected, TaskParticipant(person.id, person.name)],
+        ),
+      );
+    }
+    await refreshPeople();
+  }
+
   Future<void> refreshPeople() async {
     if (loadPeople == null || _disposed || peopleLoading) return;
     _set(
@@ -229,7 +245,11 @@ class TaskEditorViewModel extends ChangeNotifier {
       showErrors: showErrors ?? _state.showErrors,
       failure: failure,
       overlaps: keepOverlap ? (overlaps ?? _state.overlaps) : overlaps,
-      fieldErrors: {..._validate(nextDraft), ..._inputErrors},
+      fieldErrors: {
+        ..._validate(nextDraft),
+        ..._inputErrors,
+        ...?failure?.fields,
+      },
     );
     notifyListeners();
   }
@@ -286,6 +306,12 @@ class TaskEditorViewModel extends ChangeNotifier {
 
   void change(TaskDraft draft) {
     if (!canEdit) return;
+    if (draft.cadence == TaskCadence.oneTime ||
+        !draft.hasOccurrenceOverride ||
+        draft.occurrenceTimeWindow == null) {
+      _inputErrors.remove('occurrenceTimeWindow');
+    }
+    if (draft.timeWindow == null) _inputErrors.remove('timeWindow');
     _set(draft: draft, dirty: true);
     if (_checkOverlap == null) return;
     _advisoryTimer?.cancel();

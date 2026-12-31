@@ -13,7 +13,7 @@ void main() {
       db
           .select('SELECT migration FROM migrations ORDER BY id')
           .map((row) => row['migration']),
-      ['0001_baseline'],
+      ['0001_baseline', '0002_focus_revision'],
     );
   });
 }

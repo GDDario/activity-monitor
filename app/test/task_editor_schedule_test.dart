@@ -19,6 +19,8 @@ void main() {
       occurrenceId: OccurrenceId('occ'),
       date: LocalDate(2024, 1, 1),
       cadence: TaskCadence.daily,
+      hasOccurrenceOverride: true,
+      occurrenceTimeWindow: TimeWindow(540, 600),
       recurrenceEnabled: true,
       expected: ExpectedRevisions(
         taskId: taskId,
@@ -48,6 +50,17 @@ void main() {
           .first,
     );
     expect(find.text('Time window for this occurrence'), findsOneWidget);
+    model.setInputError('occurrenceTimeWindow', 'invalid');
+    await tester.pump();
+    expect(find.text('End time must be after start time.'), findsOneWidget);
+    model.change(
+      model.state.draft.copyWith(
+        hasOccurrenceOverride: false,
+        occurrenceTimeWindow: null,
+      ),
+    );
+    await tester.pump();
+    expect(model.canSave, isTrue);
     await tester.pumpWidget(const SizedBox());
     model.dispose();
   });
@@ -79,6 +92,17 @@ void main() {
           )
           .first,
     );
+    expect(
+      tester.getTopLeft(find.text('Scheduled date')).dy,
+      greaterThan(tester.getTopLeft(find.text('One-Time')).dy),
+    );
+    model.setCadence(TaskCadence.daily);
+    await tester.pump();
+    expect(find.text('Scheduled date'), findsNothing);
+    expect(find.text('Preferred time of day'), findsNothing);
+    expect(find.text('Specific time window'), findsOneWidget);
+    model.setCadence(TaskCadence.oneTime);
+    await tester.pump();
     await tester.tap(find.text('Scheduled date'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('2').last);
@@ -126,6 +150,7 @@ void main() {
           )
           .first,
     );
+    expect(find.text('Preferred time of day'), findsNothing);
     expect(find.text('Shared schedule defaults'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     model.dispose();

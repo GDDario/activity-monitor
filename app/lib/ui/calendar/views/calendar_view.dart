@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/app/dependencies/app_dependencies.dart';
 import 'package:app/app/dependencies/task_dependencies.dart';
 import 'package:app/domain/models/calendar_data.dart';
@@ -26,7 +27,10 @@ class CalendarView extends ConsumerWidget {
     final model = ref.watch(calendarViewModelProvider);
     return ListenableBuilder(
       listenable: model,
-      builder: (context, _) => _buildCalendar(context, model, ref),
+      builder: (context, _) => LayoutBuilder(
+        builder: (context, constraints) =>
+            _buildCalendar(context, model, ref, constraints.maxWidth),
+      ),
     );
   }
 
@@ -34,6 +38,7 @@ class CalendarView extends ConsumerWidget {
     BuildContext context,
     CalendarViewModel model,
     WidgetRef ref,
+    double width,
   ) {
     final actions = ref.watch(taskActionsViewModelProvider);
     final taskStrings = TaskLocalizations.of(context);
@@ -46,7 +51,17 @@ class CalendarView extends ConsumerWidget {
       LocalDate(days.first.year, days.first.month, days.first.day),
       LocalDate(days.last.year, days.last.month, days.last.day),
     );
-    final selectedEntries = calendar.selectedEntries;
+    final entriesByDate = <DateTime, List<CalendarEntry>>{};
+    for (final entry in calendar.matchingEntries) {
+      (entriesByDate[DateUtils.dateOnly(entry.date)] ??= []).add(entry);
+    }
+    List<CalendarEntry> entriesOn(DateTime day) =>
+        entriesByDate[day] ?? const [];
+    final selectedEntries = entriesOn(calendar.selected);
+
+    final inset = ((width - 336) / 2).clamp(0.0, 16.0);
+    final outer = width < 336 ? ((width - 310) / 2).clamp(0.0, 5.0) : inset;
+
     final doneCount = selectedEntries.where((entry) => entry.isDone).length;
     final pendingCount = selectedEntries.length - doneCount;
     void createTask() => openTaskEditor(
@@ -74,7 +89,7 @@ class CalendarView extends ConsumerWidget {
       child: Stack(
         children: [
           ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 192),
+            padding: EdgeInsets.fromLTRB(outer, 16, outer, 192),
             children: [
               ScreenTitleBar(
                 title: tr('Calendar', 'Calendário'),
@@ -94,15 +109,30 @@ class CalendarView extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 12),
+              LoadingRegion(
+                loading: model.isLoading,
+                label: tr('Loading calendar…', 'Carregando calendário…'),
+                placeholder: const QuietThread(),
+                child: const SizedBox.shrink(),
+              ),
               Card(
+                margin: EdgeInsets.zero,
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: EdgeInsets.symmetric(
+                    vertical: 16,
+                    horizontal: width >= 400 ? 16 : 0,
+                  ),
                   child: Column(
                     children: [
                       Row(
                         children: [
                           Expanded(
-                            child: _MonthHeading(date: calendar.selected),
+                            child: Padding(
+                              padding: EdgeInsetsDirectional.only(
+                                start: width >= 400 ? 0 : 16,
+                              ),
+                              child: _MonthHeading(date: calendar.selected),
+                            ),
                           ),
                           IconButton(
                             tooltip: calendar.weekMode
@@ -121,210 +151,171 @@ class CalendarView extends ConsumerWidget {
                         ],
                       ),
                       const SizedBox(height: 16),
-                      _CalendarGridViewport(
-                        selected: calendar.selected,
-                        weekMode: calendar.weekMode,
-                        child: Column(
-                          children: [
+                      Column(
+                        children: [
+                          Row(
+                            children: [
+                              for (final weekday in l.narrowWeekdays)
+                                Expanded(child: Center(child: Text(weekday))),
+                            ],
+                          ),
+                          for (var row = 0; row < days.length; row += 7)
                             Row(
                               children: [
-                                for (final weekday in l.narrowWeekdays)
-                                  Expanded(child: Center(child: Text(weekday))),
-                              ],
-                            ),
-                            for (var row = 0; row < days.length; row += 7)
-                              Row(
-                                children: [
-                                  for (final day in days.skip(row).take(7))
-                                    Expanded(
-                                      child: Semantics(
-                                        button: true,
-                                        onTap: () => model.selectDate(day),
-                                        selected: DateUtils.isSameDay(
+                                for (final day in days.skip(row).take(7))
+                                  Expanded(
+                                    child: Semantics(
+                                      button: true,
+                                      onTap: () => model.selectDate(day),
+                                      selected: DateUtils.isSameDay(
+                                        day,
+                                        calendar.selected,
+                                      ),
+                                      label: [
+                                        l.formatFullDate(day),
+                                        if (entriesOn(
                                           day,
-                                          calendar.selected,
-                                        ),
-                                        label: [
-                                          l.formatFullDate(day),
-                                          if (calendar.matchingEntries.any(
-                                            (e) =>
-                                                DateUtils.isSameDay(
-                                                  e.date,
-                                                  day,
-                                                ) &&
-                                                e.participantIds.isEmpty,
-                                          ))
-                                            tr(
-                                              'Solo / Habit',
-                                              'Individual / Hábito',
-                                            ),
-                                          if (calendar.matchingEntries.any(
-                                            (e) =>
-                                                DateUtils.isSameDay(
-                                                  e.date,
-                                                  day,
-                                                ) &&
-                                                e.participantIds.isNotEmpty,
-                                          ))
-                                            tr('Collaborative', 'Colaborativo'),
-                                          if (calendar.matchingEntries.any(
-                                            (e) =>
-                                                DateUtils.isSameDay(
-                                                  e.date,
-                                                  day,
-                                                ) &&
-                                                e.cadence !=
-                                                    CalendarCadence.oneTime,
-                                          ))
-                                            tr(
-                                              'Cadence active',
-                                              'Cadência ativa',
-                                            ),
-                                        ].join(', '),
-                                        child: ExcludeSemantics(
-                                          child: TextButton(
-                                            onPressed: () =>
-                                                model.selectDate(day),
-                                            style: TextButton.styleFrom(
-                                              padding: EdgeInsets.zero,
-                                              foregroundColor:
-                                                  day.month ==
-                                                      calendar.selected.month
-                                                  ? ActivityPalette.of(context)
-                                                        .ink
-                                                  : Theme.of(context)
-                                                        .disabledColor,
-                                            ),
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Container(
-                                                  constraints:
-                                                      const BoxConstraints(
-                                                        minWidth: 32,
-                                                        minHeight: 32,
-                                                      ),
-                                                  padding: const EdgeInsets.all(
-                                                    6,
-                                                  ),
-                                                  decoration:
-                                                      DateUtils.isSameDay(
-                                                        day,
-                                                        calendar.selected,
+                                        ).any((e) => e.participantIds.isEmpty))
+                                          tr(
+                                            'Solo / Habit',
+                                            'Individual / Hábito',
+                                          ),
+                                        if (entriesOn(day).any(
+                                          (e) => e.participantIds.isNotEmpty,
+                                        ))
+                                          tr('Collaborative', 'Colaborativo'),
+                                        if (entriesOn(day).any(
+                                          (e) =>
+                                              e.cadence !=
+                                              CalendarCadence.oneTime,
+                                        ))
+                                          tr(
+                                            'Cadence active',
+                                            'Cadência ativa',
+                                          ),
+                                      ].join(', '),
+                                      child: ExcludeSemantics(
+                                        child: TextButton(
+                                          onPressed: () =>
+                                              model.selectDate(day),
+                                          style: TextButton.styleFrom(
+                                            padding: EdgeInsets.zero,
+                                            foregroundColor:
+                                                day.month ==
+                                                    calendar.selected.month
+                                                ? ActivityPalette.of(context)
+                                                      .ink
+                                                : Theme.of(context)
+                                                      .disabledColor,
+                                          ),
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Container(
+                                                constraints:
+                                                    const BoxConstraints(
+                                                      minWidth: 32,
+                                                      minHeight: 32,
+                                                    ),
+                                                padding: const EdgeInsets.all(
+                                                  6,
+                                                ),
+                                                decoration:
+                                                    DateUtils.isSameDay(
+                                                      day,
+                                                      calendar.selected,
+                                                    )
+                                                    ? BoxDecoration(
+                                                        color:
+                                                            ActivityPalette.of(
+                                                              context,
+                                                            ).primary,
+                                                        shape: BoxShape.circle,
                                                       )
-                                                      ? BoxDecoration(
-                                                          color:
-                                                              ActivityPalette.of(
-                                                                context,
-                                                              ).primary,
-                                                          shape:
-                                                              BoxShape.circle,
+                                                    : null,
+                                                child: Center(
+                                                  child: Text(
+                                                    '${day.day}',
+                                                    style:
+                                                        DateUtils.isSameDay(
+                                                          day,
+                                                          calendar.selected,
                                                         )
-                                                      : null,
-                                                  child: Center(
-                                                    child: Text(
-                                                      '${day.day}',
-                                                      style:
+                                                        ? TextStyle(
+                                                            color:
+                                                                ActivityPalette.of(
+                                                                  context,
+                                                                ).onPrimary,
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                          )
+                                                        : null,
+                                                  ),
+                                                ),
+                                              ),
+                                              if (DateUtils.isSameDay(
+                                                    day,
+                                                    calendar.selected,
+                                                  ) &&
+                                                  entriesOn(day).any(
+                                                    (entry) =>
+                                                        DateUtils.isSameDay(
+                                                          entry.date,
+                                                          day,
+                                                        ),
+                                                  ))
+                                                const SizedBox(height: 4),
+                                              Wrap(
+                                                alignment: WrapAlignment.center,
+                                                spacing: 1,
+                                                children: [
+                                                  if (entriesOn(day).any(
+                                                    (e) => e
+                                                        .participantIds
+                                                        .isEmpty,
+                                                  ))
+                                                    _CalendarIndicator.solo(
+                                                      selected:
                                                           DateUtils.isSameDay(
                                                             day,
                                                             calendar.selected,
-                                                          )
-                                                          ? TextStyle(
-                                                              color:
-                                                                  ActivityPalette.of(
-                                                                    context,
-                                                                  ).onPrimary,
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .bold,
-                                                            )
-                                                          : null,
-                                                    ),
-                                                  ),
-                                                ),
-                                                if (DateUtils.isSameDay(
-                                                      day,
-                                                      calendar.selected,
-                                                    ) &&
-                                                    calendar.matchingEntries.any(
-                                                      (entry) =>
-                                                          DateUtils.isSameDay(
-                                                            entry.date,
-                                                            day,
                                                           ),
-                                                    ))
-                                                  const SizedBox(height: 4),
-                                                Wrap(
-                                                  alignment:
-                                                      WrapAlignment.center,
-                                                  spacing: 1,
-                                                  children: [
-                                                    if (calendar.matchingEntries
-                                                        .any(
-                                                          (e) =>
-                                                              DateUtils.isSameDay(
-                                                                e.date,
-                                                                day,
-                                                              ) &&
-                                                              e
-                                                                  .participantIds
-                                                                  .isEmpty,
-                                                        ))
-                                                      _CalendarIndicator.solo(
-                                                        selected:
-                                                            DateUtils.isSameDay(
-                                                              day,
-                                                              calendar.selected,
-                                                            ),
-                                                      ),
-                                                    if (calendar.matchingEntries
-                                                        .any(
-                                                          (e) =>
-                                                              DateUtils.isSameDay(
-                                                                e.date,
-                                                                day,
-                                                              ) &&
-                                                              e
-                                                                  .participantIds
-                                                                  .isNotEmpty,
-                                                        ))
-                                                      _CalendarIndicator.collaborative(
-                                                        selected:
-                                                            DateUtils.isSameDay(
-                                                              day,
-                                                              calendar.selected,
-                                                            ),
-                                                      ),
-                                                    if (calendar.matchingEntries
-                                                        .any(
-                                                          (e) =>
-                                                              DateUtils.isSameDay(
-                                                                e.date,
-                                                                day,
-                                                              ) &&
-                                                              e.cadence !=
-                                                                  CalendarCadence
-                                                                      .oneTime,
-                                                        ))
-                                                      _CalendarIndicator.cadence(
-                                                        selected:
-                                                            DateUtils.isSameDay(
-                                                              day,
-                                                              calendar.selected,
-                                                            ),
-                                                      ),
-                                                  ],
-                                                ),
-                                              ],
-                                            ),
+                                                    ),
+                                                  if (entriesOn(day).any(
+                                                    (e) => e
+                                                        .participantIds
+                                                        .isNotEmpty,
+                                                  ))
+                                                    _CalendarIndicator.collaborative(
+                                                      selected:
+                                                          DateUtils.isSameDay(
+                                                            day,
+                                                            calendar.selected,
+                                                          ),
+                                                    ),
+                                                  if (entriesOn(day).any(
+                                                    (e) =>
+                                                        e.cadence !=
+                                                        CalendarCadence.oneTime,
+                                                  ))
+                                                    _CalendarIndicator.cadence(
+                                                      selected:
+                                                          DateUtils.isSameDay(
+                                                            day,
+                                                            calendar.selected,
+                                                          ),
+                                                    ),
+                                                ],
+                                              ),
+                                            ],
                                           ),
                                         ),
                                       ),
                                     ),
-                                ],
-                              ),
-                          ],
-                        ),
+                                  ),
+                              ],
+                            ),
+                        ],
                       ),
                       const SizedBox(height: 16),
                       Wrap(
@@ -351,8 +342,8 @@ class CalendarView extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              if (model.isLoading)
-                Text(tr('Loading calendar…', 'Carregando calendário…'))
+              if (model.isLoading && calendar.data == null)
+                const SizedBox.shrink()
               else if (model.hasError)
                 Text(
                   tr(
@@ -631,92 +622,6 @@ class _CalendarModeToggle extends StatelessWidget {
       ],
     );
   }
-}
-
-class _CalendarGridViewport extends StatefulWidget {
-  const _CalendarGridViewport({
-    required this.selected,
-    required this.weekMode,
-    required this.child,
-  });
-
-  final DateTime selected;
-  final bool weekMode;
-  final Widget child;
-
-  @override
-  State<_CalendarGridViewport> createState() => _CalendarGridViewportState();
-}
-
-class _CalendarGridViewportState extends State<_CalendarGridViewport> {
-  final _scrollController = ScrollController();
-
-  @override
-  void initState() {
-    super.initState();
-    _revealSelected();
-  }
-
-  @override
-  void didUpdateWidget(covariant _CalendarGridViewport oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.selected != widget.selected ||
-        oldWidget.weekMode != widget.weekMode) {
-      _revealSelected();
-    }
-  }
-
-  void _revealSelected() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scrollController.hasClients) return;
-      final position = _scrollController.position;
-      if (position.maxScrollExtent == 0) return;
-      final gridWidth = position.viewportDimension + position.maxScrollExtent;
-      final width = gridWidth / 7;
-      final left = (widget.selected.weekday % 7) * width;
-      final right = left + width;
-      var offset = position.pixels;
-      if (left < offset) offset = left;
-      if (right > offset + position.viewportDimension) {
-        offset = right - position.viewportDimension;
-      }
-      _scrollController.jumpTo(offset.clamp(0.0, position.maxScrollExtent));
-    });
-  }
-
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      // Keep whole date targets visible at either edge when revealing selection.
-      final viewportWidth = constraints.maxWidth < 336
-          ? (constraints.maxWidth / 48).floor() * 48.0
-          : constraints.maxWidth;
-      return Align(
-        alignment: Alignment.centerLeft,
-        child: SizedBox(
-          width: viewportWidth,
-          child: Scrollbar(
-            controller: _scrollController,
-            thumbVisibility: constraints.maxWidth < 336,
-            child: SingleChildScrollView(
-              controller: _scrollController,
-              scrollDirection: Axis.horizontal,
-              child: SizedBox(
-                width: constraints.maxWidth < 336 ? 336 : constraints.maxWidth,
-                child: widget.child,
-              ),
-            ),
-          ),
-        ),
-      );
-    },
-  );
 }
 
 class _CalendarEntryCard extends StatelessWidget {

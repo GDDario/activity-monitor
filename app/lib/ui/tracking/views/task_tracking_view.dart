@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/domain/models/task.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/tracking_metrics.dart';
@@ -92,7 +93,14 @@ class _TaskTrackingViewState extends State<TaskTrackingView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (model.busy) const LinearProgressIndicator(),
+            LoadingRegion(
+              loading: model.busy,
+              label: Localizations.localeOf(context).languageCode == 'pt'
+                  ? 'Carregando…'
+                  : 'Loading…',
+              placeholder: const QuietThread(),
+              child: const SizedBox.shrink(),
+            ),
             if (model.failure != null) ...[
               Text(l.error(model.failure)),
               TextButton(

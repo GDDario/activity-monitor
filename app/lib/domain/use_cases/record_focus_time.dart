@@ -10,12 +10,13 @@ import 'package:app/domain/value_objects/time_segment.dart';
 /// segment is always resent: storage ignores a repeated segment start, so a
 /// retry with a different end would lose time.
 class FocusRecording {
-  FocusRecording(FocusStop stop, {this.logExisted = false})
+  FocusRecording(FocusStop stop, {this.logExisted = false, this.expected})
     : session = stop.session,
       segment = stop.stopped;
 
   /// The session to save once the time is stored; its log id may change.
   FocusSession session;
+  final FocusSession? expected;
 
   /// The focus time to store; null when no focus interval was running.
   final TimeSegment? segment;
@@ -58,7 +59,11 @@ class RecordFocusTime {
       await _store(recording, segment);
       recording._stored = true;
     }
-    await sessions.save(recording.session, clock());
+    await sessions.save(
+      recording.session,
+      clock(),
+      expected: recording.expected,
+    );
     return recording.session;
   }
 

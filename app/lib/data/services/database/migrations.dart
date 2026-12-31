@@ -2,12 +2,17 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'package:app/data/services/database/database_migration.dart';
 import 'package:app/data/services/database/migrations/migration_0001_baseline.dart';
+import 'package:app/data/services/database/migrations/migration_0002_focus_revision.dart';
 
 export 'package:app/data/services/database/database_migration.dart';
 
 void migrateDatabase(Database db, {List<DatabaseMigration>? migrations}) {
   final steps =
-      migrations ?? const <DatabaseMigration>[Migration0001Baseline()];
+      migrations ??
+      const <DatabaseMigration>[
+        Migration0001Baseline(),
+        Migration0002FocusRevision(),
+      ];
   for (var i = 0; i < steps.length; i++) {
     if (steps[i].version != i + 1) {
       throw StateError(

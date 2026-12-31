@@ -1,5 +1,9 @@
-import 'package:flutter/material.dart' hide DayPeriod;
+import '../../core/widgets/loaders.dart';
+
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:app/ui/people/views/person_editor_sheet.dart';
 
 import 'package:app/domain/models/task.dart';
 import 'package:app/domain/value_objects/local_date.dart';
@@ -13,12 +17,14 @@ import 'package:app/ui/tasks/widgets/task_companion_selector.dart';
 import 'package:app/ui/tracking/widgets/task_tracking_setup_panel.dart';
 
 class TaskEditorSheet extends StatefulWidget {
-  const TaskEditorSheet({super.key, required this.model});
+  const TaskEditorSheet({super.key, required this.model, this.stage});
+  final ValueChanged<TaskDraft>? stage;
   final TaskEditorViewModel model;
   static Future<void> show(
     BuildContext context,
-    TaskEditorViewModel model,
-  ) async {
+    TaskEditorViewModel model, {
+    ValueChanged<TaskDraft>? stage,
+  }) async {
     final key = GlobalKey<_TaskEditorSheetState>();
     await showGeneralDialog<void>(
       context: context,
@@ -88,7 +94,11 @@ class TaskEditorSheet extends StatefulWidget {
                               ),
                             ),
                           ),
-                          child: TaskEditorSheet(key: key, model: model),
+                          child: TaskEditorSheet(
+                            key: key,
+                            model: model,
+                            stage: stage,
+                          ),
                         ),
                       ),
                     ),
@@ -140,7 +150,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
 
   void focusFirstError() {
     final field = model.firstInvalidField;
-    if (field == null) return;
+    if (field == null || field.startsWith('tracking.')) return;
     FocusNode node;
     if (field == 'title') {
       node = titleFocus;
@@ -230,7 +240,10 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
       final result = start
           ? TimeWindow(next, window.endMinute)
           : TimeWindow(window.startMinute, next);
-      model.setInputError('timeWindow', null);
+      model.setInputError(
+        occurrence ? 'occurrenceTimeWindow' : 'timeWindow',
+        null,
+      );
       model.change(
         occurrence
             ? model.state.draft.copyWith(
@@ -240,7 +253,10 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
             : model.state.draft.copyWith(timeWindow: result),
       );
     } on ArgumentError {
-      model.setInputError('timeWindow', 'invalid');
+      model.setInputError(
+        occurrence ? 'occurrenceTimeWindow' : 'timeWindow',
+        'invalid',
+      );
     }
   }
 
@@ -411,22 +427,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                                       .headlineSmall,
                                 ),
                               ),
-                              ListTile(
-                                tileColor: ActivityPalette.of(context)
-                                    .inputSurface,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                ),
-                                title: Text(l.text('date')),
-                                subtitle: Text(
-                                  localizations.formatFullDate(date),
-                                ),
-                                trailing: const Icon(Icons.calendar_today),
-                                onTap: () => pickDate(),
-                              ),
+                              const SizedBox(height: 12),
                               if (!d.isNew && d.cadence != TaskCadence.oneTime)
                                 ListTile(
                                   contentPadding: EdgeInsets.zero,
@@ -503,7 +504,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                                 ),
                                 if (state.fieldErrors.containsKey('timeWindow'))
                                   Text(
-                                    l.text('invalidValue'),
+                                    l.text('invalidWindow'),
                                     style: TextStyle(
                                       color: Theme.of(context)
                                           .colorScheme
@@ -541,6 +542,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                               ],
                               const SizedBox(height: 12),
                               Text(l.text('cadence')),
+                              const SizedBox(height: 12),
                               Wrap(
                                 spacing: 8,
                                 children: [
@@ -565,6 +567,24 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                                     ),
                                 ],
                               ),
+                              const SizedBox(height: 12),
+                              if (d.cadence != TaskCadence.daily)
+                                ListTile(
+                                  tileColor: ActivityPalette.of(context)
+                                      .inputSurface,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                  title: Text(l.text('date')),
+                                  subtitle: Text(
+                                    localizations.formatFullDate(date),
+                                  ),
+                                  trailing: const Icon(Icons.calendar_today),
+                                  onTap: () => pickDate(),
+                                ),
                               if (!d.isNew &&
                                   d.cadence != TaskCadence.oneTime &&
                                   !d.recurrenceEnabled)
@@ -635,25 +655,6 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                                     d.copyWith(streakEnabled: v),
                                   ),
                                 ),
-                                DropdownButtonFormField<DayPeriod?>(
-                                  initialValue: d.dayPeriod,
-                                  decoration: InputDecoration(
-                                    labelText: l.text('dayPeriod'),
-                                  ),
-                                  items: [
-                                    DropdownMenuItem(
-                                      value: null,
-                                      child: Text(l.text('noPreference')),
-                                    ),
-                                    for (final p in DayPeriod.values)
-                                      DropdownMenuItem(
-                                        value: p,
-                                        child: Text(l.text(p.name)),
-                                      ),
-                                  ],
-                                  onChanged: (v) =>
-                                      model.change(d.copyWith(dayPeriod: v)),
-                                ),
                               ],
                               if (!d.isNew &&
                                   d.cadence != TaskCadence.oneTime) ...[
@@ -679,7 +680,10 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                                     value: d.occurrenceTimeWindow != null,
                                     onChanged: (enabled) {
                                       if (!enabled) {
-                                        model.setInputError('timeWindow', null);
+                                        model.setInputError(
+                                          'occurrenceTimeWindow',
+                                          null,
+                                        );
                                       }
                                       model.change(
                                         d.copyWith(
@@ -724,6 +728,17 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                                     Text(
                                       '${l.text('duration')}: ${l.minutes(occurrenceWindow.durationMinutes)}',
                                     ),
+                                    if (state.fieldErrors.containsKey(
+                                      'occurrenceTimeWindow',
+                                    ))
+                                      Text(
+                                        l.text('invalidWindow'),
+                                        style: TextStyle(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .error,
+                                        ),
+                                      ),
                                     DropdownButtonFormField<int?>(
                                       initialValue:
                                           d.occurrenceReminder.minutesBefore,
@@ -772,6 +787,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                           _EditorCard(
                             children: [
                               Text(l.text('priority')),
+                              const SizedBox(height: 12),
                               DecoratedBox(
                                 decoration: BoxDecoration(
                                   color: ActivityPalette.of(context)
@@ -948,6 +964,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                               ),
                               const SizedBox(height: 12),
                               Text(l.text('tags')),
+                              const SizedBox(height: 12),
                               if ((state.isDirty || state.showErrors) &&
                                   state.fieldErrors.keys.any(
                                     (key) =>
@@ -1018,6 +1035,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                                     .textTheme
                                     .headlineSmall,
                               ),
+                              const SizedBox(height: 12),
                               if ((state.isDirty || state.showErrors) &&
                                   state.fieldErrors.containsKey('subtasks'))
                                 Text(
@@ -1032,6 +1050,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                                   d.subtasks.length,
                                 ),
                               ),
+                              const SizedBox(height: 12),
                               ReorderableListView(
                                 shrinkWrap: true,
                                 physics: const NeverScrollableScrollPhysics(),
@@ -1040,26 +1059,14 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                                     model.moveSubtask(oldIndex, newIndex),
                                 children: [
                                   for (var i = 0; i < d.subtasks.length; i++)
-                                    Row(
+                                    Padding(
                                       key: ValueKey(d.subtasks[i].id),
-                                      children: [
-                                        ReorderableDragStartListener(
-                                          index: i,
-                                          child: const SizedBox(
-                                            width: 48,
-                                            height: 48,
-                                            child: Icon(Icons.drag_handle),
-                                          ),
-                                        ),
-                                        Checkbox(
-                                          value: d.subtasks[i].completed,
-                                          onChanged: (v) => model.changeSubtask(
-                                            i,
-                                            completed: v,
-                                          ),
-                                        ),
-                                        Expanded(
-                                          child: TextFormField(
+                                      padding: const EdgeInsets.only(
+                                        bottom: 16,
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          TextFormField(
                                             key: ValueKey(d.subtasks[i].id),
                                             enabled: model.canEdit,
                                             focusNode: subtaskFocus.putIfAbsent(
@@ -1086,34 +1093,67 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                                             onChanged: (v) => model
                                                 .changeSubtask(i, title: v),
                                           ),
-                                        ),
-                                        IconButton(
-                                          tooltip: l.text('moveUp'),
-                                          onPressed: i == 0
-                                              ? null
-                                              : () =>
-                                                    model.moveSubtask(i, i - 1),
-                                          icon: const Icon(Icons.arrow_upward),
-                                        ),
-                                        IconButton(
-                                          tooltip: l.text('moveDown'),
-                                          onPressed: i == d.subtasks.length - 1
-                                              ? null
-                                              : () =>
-                                                    model.moveSubtask(i, i + 1),
-                                          icon: const Icon(
-                                            Icons.arrow_downward,
+                                          Wrap(
+                                            alignment:
+                                                WrapAlignment.spaceBetween,
+                                            children: [
+                                              ReorderableDragStartListener(
+                                                index: i,
+                                                child: const SizedBox(
+                                                  width: 48,
+                                                  height: 48,
+                                                  child: Icon(
+                                                    Icons.drag_handle,
+                                                  ),
+                                                ),
+                                              ),
+                                              Checkbox(
+                                                value: d.subtasks[i].completed,
+                                                onChanged: (v) =>
+                                                    model.changeSubtask(
+                                                      i,
+                                                      completed: v,
+                                                    ),
+                                              ),
+                                              IconButton(
+                                                tooltip: l.text('moveUp'),
+                                                onPressed: i == 0
+                                                    ? null
+                                                    : () => model.moveSubtask(
+                                                        i,
+                                                        i - 1,
+                                                      ),
+                                                icon: const Icon(
+                                                  Icons.arrow_upward,
+                                                ),
+                                              ),
+                                              IconButton(
+                                                tooltip: l.text('moveDown'),
+                                                onPressed:
+                                                    i == d.subtasks.length - 1
+                                                    ? null
+                                                    : () => model.moveSubtask(
+                                                        i,
+                                                        i + 1,
+                                                      ),
+                                                icon: const Icon(
+                                                  Icons.arrow_downward,
+                                                ),
+                                              ),
+                                              IconButton(
+                                                tooltip: l.text(
+                                                  'deleteSubtask',
+                                                ),
+                                                onPressed: () =>
+                                                    model.removeSubtask(i),
+                                                icon: const Icon(
+                                                  Icons.delete_outline,
+                                                ),
+                                              ),
+                                            ],
                                           ),
-                                        ),
-                                        IconButton(
-                                          tooltip: l.text('deleteSubtask'),
-                                          onPressed: () =>
-                                              model.removeSubtask(i),
-                                          icon: const Icon(
-                                            Icons.delete_outline,
-                                          ),
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
                                 ],
                               ),
@@ -1130,9 +1170,14 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                             _EditorCard(
                               key: const ValueKey('companionCard'),
                               children: [
-                                TaskCompanionSelector(
-                                  key: const ValueKey('companionSection'),
-                                  model: model,
+                                Consumer(
+                                  builder: (context, ref, _) =>
+                                      TaskCompanionSelector(
+                                        key: const ValueKey('companionSection'),
+                                        model: model,
+                                        create: () =>
+                                            editPerson(context, ref, null),
+                                      ),
                                 ),
                               ],
                             ),
@@ -1165,6 +1210,11 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                         child: FilledButton(
                           onPressed: model.canSave
                               ? () async {
+                                  if (widget.stage case final stage?) {
+                                    stage(model.state.draft);
+                                    Navigator.pop(context);
+                                    return;
+                                  }
                                   final saved = await model.save();
                                   if (!context.mounted) return;
                                   if (saved) {
@@ -1177,26 +1227,17 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                                   }
                                 }
                               : null,
-                          child: state.isSaving
-                              ? Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Flexible(child: Text(l.text('saving'))),
-                                  ],
-                                )
-                              : Text(
-                                  l.text(
-                                    d.isNew ? 'createTask' : 'saveChanges',
-                                  ),
-                                ),
+                          child: BusyLabel(
+                            busy: state.isSaving,
+                            busyLabel: l.text('saving'),
+                            label: l.text(
+                              widget.stage != null
+                                  ? 'addToGoal'
+                                  : d.isNew
+                                  ? 'createTask'
+                                  : 'saveChanges',
+                            ),
+                          ),
                         ),
                       ),
                     ],

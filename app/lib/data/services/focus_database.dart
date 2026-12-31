@@ -22,13 +22,26 @@ Map<String, Object?> _worker(Map<String, Object?> r) {
       };
     }
     db.execute('BEGIN IMMEDIATE');
+    final expected = r['expectedLogId'];
+    if (expected != null || r['requireEmpty'] == true) {
+      final rows = db.select('SELECT log_id, revision FROM focus_session');
+      final matches = expected == null
+          ? rows.isEmpty
+          : rows.isNotEmpty &&
+                rows.single['log_id'] == expected &&
+                rows.single['revision'] == r['expectedRevision'];
+      if (!matches) {
+        db.execute('ROLLBACK');
+        return {'failure': 'staleRevision'};
+      }
+    }
     if (r['operation'] == 'clear') {
       db.execute('DELETE FROM focus_session');
     } else {
       // One row holds the session.
       db.execute(
-        'INSERT OR REPLACE INTO focus_session(singleton,task_id,occurrence_id,log_id,phase,interval_number,remaining_ms,ends_at_ms,running_since_ms) '
-        'VALUES (1,?,?,?,?,?,?,?,?)',
+        'INSERT OR REPLACE INTO focus_session(singleton,task_id,occurrence_id,log_id,phase,interval_number,remaining_ms,ends_at_ms,running_since_ms,revision) '
+        'VALUES (1,?,?,?,?,?,?,?,?,?)',
         [
           r['taskId'],
           r['occurrenceId'],
@@ -38,6 +51,7 @@ Map<String, Object?> _worker(Map<String, Object?> r) {
           r['remaining'],
           r['endsAt'],
           r['runningSince'],
+          r['revision'],
         ],
       );
     }

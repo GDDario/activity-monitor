@@ -148,3 +148,16 @@ emulator; enlarged text is covered by widget tests only.
 - [x] `dart format`, `flutter analyze` (info notices only), `flutter test`
 - [x] Android emulator check at default text size; dark theme and enlarged text
   are covered by widget tests only
+
+## Loading redesign
+- [x] Verify fast, sustained, repeated and reduced-motion loading with accessible labels.
+- [x] Integrate startup, calendar, settings, tracking and notification states.
+- [x] Verify all screens with analysis and regression tests.
+
+## Opening feedback (2026-12-20)
+- [x] Specify timed inline status for work that runs before a surface opens.
+- [x] Test that fast work shows nothing and slow work shows labelled status for at least 500 ms (`test/loaders_test.dart`).
+- [x] Test that a slow task editor shows status until it opens (`test/opening_feedback_test.dart`).
+- [x] Apply the status to the task editor, task tracking, type manager, focus log, finished tasks and focus start.
+- [x] Run the full regression suite and analysis (1,123 tests pass; analysis has no errors or warnings, `.scratches/opening-full.txt`).
+- [x] Compare loaders with `.scratches/loaders/loader-redesign.html` on the Android 15 emulator in light, dark, 1.5× text and reduced motion, using a temporary 1.5 s fixture that was removed afterwards (`.scratches/opening/`).

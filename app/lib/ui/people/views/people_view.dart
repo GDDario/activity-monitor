@@ -5,6 +5,7 @@ import 'package:app/app/dependencies/task_dependencies.dart';
 import 'package:app/domain/models/person.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/core/widgets/application_shell.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/ui/core/widgets/screen_title_bar.dart';
 import 'package:app/ui/people/people_localizations.dart';
 import 'package:app/ui/people/view_models/people_view_model.dart';
@@ -12,28 +13,6 @@ import 'package:app/ui/people/widgets/people_overview.dart';
 import 'package:app/ui/people/views/person_editor_sheet.dart';
 import 'package:app/ui/people/views/person_detail_sheet.dart';
 import 'package:app/ui/tasks/widgets/task_undo_banner.dart';
-
-Future<void> editPerson(
-  BuildContext context,
-  WidgetRef ref,
-  Person? person,
-) async {
-  PersonEditorViewModel? model;
-  try {
-    model = await ref.read(personEditorFactoryProvider)(person);
-    if (context.mounted) await PersonEditorSheet.show(context, model);
-  } catch (_) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(PeopleLocalizations.of(context).text('unavailable')),
-        ),
-      );
-    }
-  } finally {
-    model?.dispose();
-  }
-}
 
 class PeopleView extends ConsumerWidget {
   const PeopleView({super.key});
@@ -46,21 +25,30 @@ class PeopleView extends ConsumerWidget {
       child: Stack(
         children: [
           Positioned.fill(
-            child: asyncModel.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (_, _) => Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(l.text('unavailable')),
-                    TextButton(
-                      onPressed: () => ref.invalidate(peopleViewModelProvider),
-                      child: Text(l.text('retry')),
-                    ),
-                  ],
-                ),
+            child: LoadingRegion(
+              loading: asyncModel.isLoading && !asyncModel.hasValue,
+              label: l.text('loadingPeople'),
+              placeholder: const SingleChildScrollView(
+                padding: EdgeInsets.all(16),
+                child: LoadingRows(),
               ),
-              data: (model) => _PeopleBody(model: model),
+              child: asyncModel.when(
+                loading: () => const SizedBox.shrink(),
+                error: (_, _) => Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(l.text('unavailable')),
+                      TextButton(
+                        onPressed: () =>
+                            ref.invalidate(peopleViewModelProvider),
+                        child: Text(l.text('retry')),
+                      ),
+                    ],
+                  ),
+                ),
+                data: (model) => _PeopleBody(model: model),
+              ),
             ),
           ),
           Positioned(
@@ -151,66 +139,81 @@ class _PeopleBodyState extends ConsumerState<_PeopleBody> {
             ),
           ),
           const SizedBox(height: 12),
-          if (s.loading && snapshot == null)
-            const Center(child: CircularProgressIndicator())
-          else if (s.failure != null) ...[
-            Text(l.text('unavailable')),
-            TextButton.icon(
-              onPressed: model.load,
-              icon: const Icon(Icons.refresh),
-              label: Text(l.text('retry')),
+          LoadingRegion(
+            loading: s.loading && snapshot == null,
+            label: l.text('loadingPeople'),
+            placeholder: const LoadingRows(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (s.failure != null) ...[
+                  Text(l.text('unavailable')),
+                  TextButton.icon(
+                    onPressed: model.load,
+                    icon: const Icon(Icons.refresh),
+                    label: Text(l.text('retry')),
+                  ),
+                ] else if (snapshot != null) ...[
+                  LoadingRegion(
+                    loading: s.loading,
+                    label: l.text('loadingPeople'),
+                    placeholder: const QuietThread(),
+                    child: const SizedBox.shrink(),
+                  ),
+                  PeopleOverview(snapshot: snapshot),
+                  const SizedBox(height: 24),
+                  _Filters(selected: s.filter, onSelected: model.setFilter),
+                  const SizedBox(height: 16),
+                  if (people.isEmpty) ...[
+                    Text(
+                      l.text(snapshot.people.isEmpty ? 'empty' : 'noResults'),
+                    ),
+                    if (snapshot.people.isNotEmpty)
+                      TextButton(
+                        onPressed: () {
+                          search.clear();
+                          model.setQuery('');
+                          model.setFilter('all');
+                        },
+                        child: Text(l.text('reset')),
+                      ),
+                  ],
+                  for (final person in people)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _PersonCard(
+                        person: person,
+                        stats: snapshot.stats[person.id] ?? const PersonStats(),
+                        onTap: () async {
+                          PersonDetailViewModel? detail;
+                          try {
+                            detail = await ref.read(
+                              personDetailFactoryProvider,
+                            )(person.id);
+                            if (context.mounted) {
+                              await PersonDetailSheet.show(
+                                context,
+                                detail,
+                                model,
+                                person,
+                              );
+                            }
+                          } catch (_) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(l.text('unavailable'))),
+                              );
+                            }
+                          } finally {
+                            detail?.dispose();
+                          }
+                        },
+                      ),
+                    ),
+                ],
+              ],
             ),
-          ] else if (snapshot != null) ...[
-            if (s.loading) const LinearProgressIndicator(),
-            PeopleOverview(snapshot: snapshot),
-            const SizedBox(height: 24),
-            _Filters(selected: s.filter, onSelected: model.setFilter),
-            const SizedBox(height: 16),
-            if (people.isEmpty) ...[
-              Text(l.text(snapshot.people.isEmpty ? 'empty' : 'noResults')),
-              if (snapshot.people.isNotEmpty)
-                TextButton(
-                  onPressed: () {
-                    search.clear();
-                    model.setQuery('');
-                    model.setFilter('all');
-                  },
-                  child: Text(l.text('reset')),
-                ),
-            ],
-            for (final person in people)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: _PersonCard(
-                  person: person,
-                  stats: snapshot.stats[person.id] ?? const PersonStats(),
-                  onTap: () async {
-                    PersonDetailViewModel? detail;
-                    try {
-                      detail = await ref.read(personDetailFactoryProvider)(
-                        person.id,
-                      );
-                      if (context.mounted) {
-                        await PersonDetailSheet.show(
-                          context,
-                          detail,
-                          model,
-                          person,
-                        );
-                      }
-                    } catch (_) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(l.text('unavailable'))),
-                        );
-                      }
-                    } finally {
-                      detail?.dispose();
-                    }
-                  },
-                ),
-              ),
-          ],
+          ),
         ],
       );
     },

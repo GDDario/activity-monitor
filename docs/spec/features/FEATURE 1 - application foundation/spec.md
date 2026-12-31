@@ -181,3 +181,6 @@ Given a compact or wide window with increased text scale
 When a primary destination is displayed
 Then essential content and navigation remain accessible without clipping
 ```
+
+## Loading feedback
+Slow operations MUST show localized, single-region feedback after 300 ms for at least 500 ms while mounted. Fast results MUST render immediately. Known layouts use fading skeletons, refreshes retain content with a 4px thread, panels use inline status, and saves use a stable label with a 16px ring. Startup uses a centered 40px ring. Reduced motion MUST disable loops and use a stationary 30% arc. Determinate measurements retain their values. Work that must finish before a surface opens, such as loading the task editor, task tracking, task types, an activity log or finished tasks, or starting a focus session, MUST show the same timed inline status over the current screen and MUST block repeated activation while it is shown.

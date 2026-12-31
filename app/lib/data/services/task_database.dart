@@ -75,7 +75,10 @@ Map<String, Object?> _taskDatabaseWorker(Map<String, Object?> request) {
     };
     return {'rows': rows};
   } on TaskDatabaseConflict catch (failure) {
-    return {'failure': failure.code};
+    return {
+      'failure': failure.code,
+      if (failure.fields.isNotEmpty) 'fields': failure.fields,
+    };
   } catch (_) {
     return {'failure': 'storageUnavailable'};
   } finally {

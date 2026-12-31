@@ -107,9 +107,12 @@ final calendarViewModelProvider = Provider<CalendarViewModel>((ref) {
     reloadOnNavigation: true,
     loadStreaks: (data) async {
       final ids = data.entries
-          .map((e) => e.taskAggregate?.task.id)
+          .map((e) => e.taskAggregate?.task)
           .nonNulls
+          .where((task) => task.schedule.streakEnabled)
+          .map((task) => task.id)
           .toSet();
+      if (ids.isEmpty) return const {};
       final now = ref.read(taskClockProvider)().toLocal();
       final result = await ref.read(taskStreakLoaderProvider)(
         ids,

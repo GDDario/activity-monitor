@@ -236,32 +236,35 @@ class TaskCard extends StatelessWidget {
                         label: Text(FocusStrings.of(context).startFocus),
                       ),
                     ),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      _TaskBadge(
-                        label: l.text(cadence),
-                        color: task.schedule.cadence == TaskCadence.oneTime
-                            ? ActivityPalette.of(context).neutralBadge
-                            : ActivityPalette.of(context).selectedBadge,
-                      ),
-                      if (task.priority != TaskPriority.low)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 12, right: 8),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
                         _TaskBadge(
-                          label: l.text(task.priority.name),
-                          color: task.priority == TaskPriority.medium
-                              ? ActivityPalette.of(context).mediumBadge
-                              : ActivityPalette.of(context).highBadge,
-                          foreground: task.priority == TaskPriority.medium
-                              ? ActivityPalette.of(context).mediumInk
-                              : ActivityPalette.of(context).highInk,
+                          label: l.text(cadence),
+                          color: task.schedule.cadence == TaskCadence.oneTime
+                              ? ActivityPalette.of(context).neutralBadge
+                              : ActivityPalette.of(context).selectedBadge,
                         ),
-                      for (final tag in task.tags)
-                        _TaskBadge(
-                          label: '#${tag.name.value}',
-                          color: ActivityPalette.of(context).neutralBadge,
-                        ),
-                    ],
+                        if (task.priority != TaskPriority.low)
+                          _TaskBadge(
+                            label: l.text(task.priority.name),
+                            color: task.priority == TaskPriority.medium
+                                ? ActivityPalette.of(context).mediumBadge
+                                : ActivityPalette.of(context).highBadge,
+                            foreground: task.priority == TaskPriority.medium
+                                ? ActivityPalette.of(context).mediumInk
+                                : ActivityPalette.of(context).highInk,
+                          ),
+                        for (final tag in task.tags)
+                          _TaskBadge(
+                            label: '#${tag.name.value}',
+                            color: ActivityPalette.of(context).neutralBadge,
+                          ),
+                      ],
+                    ),
                   ),
                 ],
               ),

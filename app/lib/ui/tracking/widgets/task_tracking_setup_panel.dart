@@ -34,14 +34,49 @@ class TaskTrackingSetupPanel extends ConsumerWidget {
               labelText: l.text('type'),
               prefixIcon: Icon(trackingIcon(s.type.icon)),
             ),
+            itemHeight: null,
+            selectedItemBuilder: (context) => [
+              for (final t in model.types.where(
+                (t) => !t.hidden || t.id == s.type.id,
+              ))
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(l.type(t), overflow: TextOverflow.ellipsis),
+                ),
+            ],
             items: [
               for (final t in model.types.where(
                 (t) => !t.hidden || t.id == s.type.id,
               ))
                 DropdownMenuItem(
                   value: t.id,
-                  child: Text(
-                    '${t.group == null ? '' : '${l.group(t.group)} › '}${l.type(t)}',
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          color: Theme.of(context).dividerColor,
+                        ),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(trackingIcon(t.icon)),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            t.group == null
+                                ? l.type(t)
+                                : '${l.group(t.group)} › ${l.type(t)}',
+                          ),
+                        ),
+                        if (t.id == s.type.id)
+                          Icon(
+                            Icons.check,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                      ],
+                    ),
                   ),
                 ),
             ],
@@ -92,6 +127,12 @@ class TaskTrackingSetupPanel extends ConsumerWidget {
           TrackingFieldsForm(
             key: ValueKey('${s.type.id}-${s.type.revision}'),
             model: form,
+            fieldErrors: {
+              for (final entry in model.state.fieldErrors.entries)
+                if (entry.key.startsWith('tracking.') &&
+                    (model.state.isDirty || model.state.showErrors))
+                  entry.key.substring('tracking.'.length): entry.value,
+            },
           ),
         DropdownButtonFormField<String>(
           key: ValueKey('metric-${s.type.id}-${s.mainMetric}'),
@@ -118,7 +159,7 @@ class TaskTrackingSetupPanel extends ConsumerWidget {
           const SizedBox(height: 16),
           TextFormField(
             key: ValueKey('target-${s.type.id}'),
-            initialValue: s.target?.toString() ?? '',
+            initialValue: TrackingStrings.numericInput(s.target),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
               labelText: l.text('target'),
@@ -130,40 +171,40 @@ class TaskTrackingSetupPanel extends ConsumerWidget {
           ),
         ],
         const SizedBox(height: 16),
-        Wrap(
-          spacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        Row(
           children: [
-            TextButton.icon(
-              icon: const Icon(Icons.event_outlined),
-              label: Text(
-                '${l.text('finishDate')}${s.finishDate == null ? '' : ': ${MaterialLocalizations.of(context).formatMediumDate(DateTime(s.finishDate!.year, s.finishDate!.month, s.finishDate!.day))}'}',
-              ),
-              onPressed: () async {
-                final now = DateTime.now();
-                final date = s.finishDate;
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate: date == null
-                      ? now
-                      : DateTime(date.year, date.month, date.day),
-                  firstDate: DateTime(1900),
-                  lastDate: DateTime(9999),
-                );
-                if (picked != null) {
-                  model.change(
-                    model.state.draft.copyWith(
-                      tracking: model.state.draft.tracking.copyWith(
-                        finishDate: LocalDate(
-                          picked.year,
-                          picked.month,
-                          picked.day,
+            Expanded(
+              child: TextButton.icon(
+                icon: const Icon(Icons.event_outlined),
+                label: Text(
+                  '${l.text('finishDate')}${s.finishDate == null ? '' : ': ${MaterialLocalizations.of(context).formatMediumDate(DateTime(s.finishDate!.year, s.finishDate!.month, s.finishDate!.day))}'}',
+                ),
+                onPressed: () async {
+                  final now = DateTime.now();
+                  final date = s.finishDate;
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: date == null
+                        ? now
+                        : DateTime(date.year, date.month, date.day),
+                    firstDate: DateTime(1900),
+                    lastDate: DateTime(9999),
+                  );
+                  if (picked != null) {
+                    model.change(
+                      model.state.draft.copyWith(
+                        tracking: model.state.draft.tracking.copyWith(
+                          finishDate: LocalDate(
+                            picked.year,
+                            picked.month,
+                            picked.day,
+                          ),
                         ),
                       ),
-                    ),
-                  );
-                }
-              },
+                    );
+                  }
+                },
+              ),
             ),
             if (s.finishDate != null)
               IconButton(

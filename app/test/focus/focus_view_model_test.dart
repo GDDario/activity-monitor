@@ -21,6 +21,25 @@ void main() {
       ..add(homeTask('read'));
   });
 
+  test('a stale action reloads the current session and never retries a superseded command', () async {
+    final model = harness.model();
+    addTearDown(model.dispose);
+    await model.begin(harness.task('walk'));
+    final original = model.session!;
+    store.session = FocusSession(
+      taskId: 'read',
+      occurrenceId: harness.task('read').occurrence.id.value,
+      logId: 'replacement',
+    );
+    store.failure = 'staleRevision';
+    await model.applyNotificationAction(original.actionToken);
+    expect(model.session?.taskId, 'read');
+    expect(model.session?.isRunning, isFalse);
+    await model.toggle();
+    expect(store.session?.taskId, 'read');
+    expect(store.session?.isRunning, isTrue);
+  });
+
   test('begin opens a ready session and toggle runs and pauses it', () async {
     final model = harness.model();
     addTearDown(model.dispose);

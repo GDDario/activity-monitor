@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/domain/models/local_profile.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/profile/profile_localizations.dart';
@@ -81,7 +82,14 @@ class _ProfileSettingsState extends State<ProfileSettings> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (model.busy) const LinearProgressIndicator(),
+          LoadingRegion(
+            loading: model.busy,
+            label: Localizations.localeOf(context).languageCode == 'pt'
+                ? 'Carregando…'
+                : 'Loading…',
+            placeholder: const QuietThread(),
+            child: const SizedBox.shrink(),
+          ),
           _Section(
             children: [
               Center(

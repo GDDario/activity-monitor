@@ -30,7 +30,7 @@ void main() {
           .map((r) => Map<String, Object?>.from(r))
           .toList();
       migrateDatabase(db);
-      expect(db.select('PRAGMA user_version').single.values.single, 1);
+      expect(db.select('PRAGMA user_version').single.values.single, 2);
       expect(
         db
             .select('SELECT id,title FROM tasks')

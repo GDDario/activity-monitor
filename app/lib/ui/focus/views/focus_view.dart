@@ -34,14 +34,20 @@ class FocusView extends StatelessWidget {
       }
       final resting = session.phase != FocusPhase.focus;
       final accent = resting ? palette.secondary : palette.primary;
+      final aggregate = model.aggregate;
+      final steps = aggregate == null
+          ? const <Widget>[]
+          : _steps(context, aggregate);
       return Scaffold(
         body: SafeArea(
           child: Align(
-            alignment: Alignment.topCenter,
+            alignment: steps.isEmpty ? Alignment.center : Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                padding: steps.isEmpty
+                    ? const EdgeInsets.symmetric(horizontal: 16, vertical: 16)
+                    : const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 child: Column(
                   children: [
                     Row(
@@ -195,8 +201,7 @@ class FocusView extends StatelessWidget {
                       _Advice(text: l.notCounted),
                     ],
                     const SizedBox(height: 20),
-                    if (model.aggregate case final aggregate?)
-                      ..._steps(context, aggregate),
+                    ...steps,
                     Wrap(
                       alignment: WrapAlignment.center,
                       spacing: 8,

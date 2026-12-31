@@ -1,3 +1,7 @@
+import 'package:app/domain/models/task.dart';
+import 'package:app/ui/tasks/views/task_editor_sheet.dart';
+import 'package:app/ui/tasks/view_models/task_editor_view_model.dart';
+import 'package:app/domain/use_cases/save_task.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -45,6 +49,17 @@ TrackingSetup _pagesIn(String unit) => TrackingSetup(
 );
 
 List<Override> _overrides() => [
+  taskEditorFactoryProvider.overrideWithValue(
+    (request) async => TaskEditorViewModel(
+      draft: TaskDraft.newTask(
+        date: request.date,
+        newId: () => 'newTask',
+      ).copyWith(tracking: TrackingSetup(type: studyType())),
+      newId: () => 'sub',
+      validate: validateTaskDraft,
+      save: (_) async => throw StateError('must not persist before goal save'),
+    ),
+  ),
   goalCalculatorProvider.overrideWithValue(calculateInline),
   ...profileReadyOverrides(),
   taskClockProvider.overrideWithValue(() => _now),
@@ -130,6 +145,25 @@ void _expectIn(Finder container, String text) => expect(
 );
 
 void main() {
+  testWidgets('new linked task opens inside goal creation', (tester) async {
+    await _open(tester, scale: 1);
+    final button = find.text('Create a task');
+    expect(button, findsOneWidget);
+    await _tap(tester, button);
+    expect(find.text('Add to goal'), findsOneWidget);
+    await tester.enterText(
+      find
+          .descendant(
+            of: find.byType(TaskEditorSheet),
+            matching: find.byType(TextField),
+          )
+          .first,
+      'New practice',
+    );
+    await _tap(tester, find.text('Add to goal'));
+    expect(_tile(tester, 'newTask').value, isTrue);
+    expect(_goals.saves, isEmpty);
+  });
   setUp(() {
     _goals = FakeGoals();
     _logs = FakeLogs()

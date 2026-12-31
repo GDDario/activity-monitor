@@ -6,12 +6,14 @@ import 'package:app/app/dependencies/task_dependencies.dart';
 import 'package:app/app/dependencies/tracking_dependencies.dart';
 import 'package:app/domain/models/task.dart';
 import 'package:app/domain/value_objects/task_id.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/ui/focus/views/open_focus.dart';
 import 'package:app/ui/progress/widgets/task_goals_section.dart';
 import 'package:app/ui/tasks/task_localizations.dart';
 import 'package:app/ui/tasks/view_models/task_actions_view_model.dart';
 import 'package:app/ui/tracking/tracking_strings.dart';
 import 'package:app/ui/tracking/view_models/log_editor_model.dart';
+import 'package:app/ui/tracking/view_models/tracking_view_model.dart';
 import 'package:app/ui/tracking/views/activity_log_view.dart';
 import 'package:app/ui/tracking/views/task_tracking_view.dart';
 import 'package:app/ui/tracking/views/type_manager_view.dart';
@@ -19,9 +21,14 @@ import 'package:app/ui/tracking/widgets/tracking_surface.dart';
 
 Future<void> openTypeManager(BuildContext context, WidgetRef ref) async {
   try {
-    final model = await ref.read(trackingFactoryProvider)();
+    final model = await _prepare(
+      context,
+      ref,
+      TrackingStrings.of(context)
+          .tr('Loading task types…', 'Carregando tipos de tarefa…'),
+      (m) => m.loadTypes(),
+    );
     try {
-      await model.loadTypes();
       if (!context.mounted) return;
       await showDialog<void>(
         context: context,
@@ -44,9 +51,14 @@ Future<void> openTaskTracking(
   TaskAggregate? aggregate,
 }) async {
   try {
-    final model = await ref.read(trackingFactoryProvider)();
+    final model = await _prepare(
+      context,
+      ref,
+      TrackingStrings.of(context)
+          .tr('Loading task details…', 'Carregando detalhes da tarefa…'),
+      (m) => m.load(id),
+    );
     try {
-      await model.load(id);
       if (!context.mounted) return;
       if (model.detail == null) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -147,9 +159,14 @@ Future<void> openFocusLog(
   String logId,
 ) async {
   try {
-    final model = await ref.read(trackingFactoryProvider)();
+    final model = await _prepare(
+      context,
+      ref,
+      TrackingStrings.of(context)
+          .tr('Loading activity log…', 'Carregando registro de atividade…'),
+      (m) => m.load(taskId),
+    );
     try {
-      await model.load(taskId);
       if (!context.mounted) return;
       if (model.detail == null) {
         _unavailable(context);
@@ -179,9 +196,14 @@ Future<void> openFocusLog(
 
 Future<void> openFinishedTasks(BuildContext context, WidgetRef ref) async {
   try {
-    final model = await ref.read(trackingFactoryProvider)();
+    final model = await _prepare(
+      context,
+      ref,
+      TrackingStrings.of(context)
+          .tr('Loading finished tasks…', 'Carregando tarefas finalizadas…'),
+      (m) => m.loadFinished(),
+    );
     try {
-      await model.loadFinished();
       if (!context.mounted) return;
       await showDialog<void>(
         context: context,
@@ -221,6 +243,23 @@ Future<void> openFinishedTasks(BuildContext context, WidgetRef ref) async {
     if (context.mounted) _unavailable(context);
   }
 }
+
+/// Creates a tracking model and runs [load] on it, with inline status when slow.
+Future<TrackingViewModel> _prepare(
+  BuildContext context,
+  WidgetRef ref,
+  String label,
+  Future<void> Function(TrackingViewModel) load,
+) => whileLoading(context, label, () async {
+  final model = await ref.read(trackingFactoryProvider)();
+  try {
+    await load(model);
+  } catch (_) {
+    model.dispose();
+    rethrow;
+  }
+  return model;
+});
 
 void _unavailable(BuildContext context) {
   if (context.mounted) {

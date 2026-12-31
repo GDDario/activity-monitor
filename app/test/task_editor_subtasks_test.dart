@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets('checklist supports dragging to reorder', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     var id = 0;
     final draft =
         TaskDraft.newTask(
@@ -42,9 +44,17 @@ void main() {
           .first,
     );
     expect(find.byIcon(Icons.drag_handle), findsNWidgets(2));
-    await tester.drag(
+    final first = tester.getRect(find.widgetWithText(TextFormField, 'First'));
+    expect(first.width, greaterThanOrEqualTo(180));
+    final second = tester.getRect(find.widgetWithText(TextFormField, 'Second'));
+    final actions = tester.getRect(find.byIcon(Icons.drag_handle).first);
+    expect(second.top - actions.center.dy - 24, greaterThanOrEqualTo(12));
+    await tester.ensureVisible(find.byIcon(Icons.drag_handle).last);
+    await tester.pumpAndSettle();
+    await tester.timedDrag(
       find.byIcon(Icons.drag_handle).first,
-      const Offset(0, 160),
+      Offset(0, second.top - first.top + 80),
+      const Duration(milliseconds: 600),
     );
     await tester.pumpAndSettle();
     expect(model.state.draft.subtasks.first.title, 'Second');

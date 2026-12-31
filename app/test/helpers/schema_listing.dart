@@ -24,7 +24,7 @@ String schemaListing(Database db) =>
 
 /// Reads the objects back from the text written by [schemaListing].
 Map<String, String> parseSchemaListing(String listing) => Map.fromEntries(
-  listing.trimRight().split('\n\n').map((block) {
+  listing.replaceAll('\r\n', '\n').trimRight().split('\n\n').map((block) {
     final header = block.indexOf('\n');
     return MapEntry(
       block.substring('-- '.length, header),

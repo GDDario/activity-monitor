@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:app/data/services/database/task_database_operations.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 /// Goal rows in the application database, read and written in a worker.
@@ -32,6 +33,13 @@ Map<String, Object?> _worker(Map<String, Object?> r) {
       case 'load':
         result = {'goals': _load(db, r)};
       case 'save':
+        for (final task in r['newTasks'] as List? ?? const []) {
+          commitTaskSave(
+            db,
+            Map<String, Object?>.from(task as Map),
+            manageTransaction: false,
+          );
+        }
         _save(db, r);
       case 'delete':
         _expectRevision(db, r['id'] as String, r['expected'] as int);
@@ -41,6 +49,9 @@ Map<String, Object?> _worker(Map<String, Object?> r) {
     }
     db.execute('COMMIT');
     return result;
+  } on TaskDatabaseConflict catch (e) {
+    _rollback(db);
+    return {'failure': e.code, 'fields': e.fields};
   } on _Rejected catch (e) {
     _rollback(db);
     return {'failure': e.code, 'fields': e.fields};

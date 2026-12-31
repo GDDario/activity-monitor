@@ -32,6 +32,7 @@ class ProfileLocalizations {
     'dark': 'Dark',
     'language': 'Language',
     'device': 'Follow device',
+    'saving': 'Saving…',
     'save': 'Save profile',
     'saveName': 'Save name',
     'conflict': 'This profile changed elsewhere. The latest version is shown; try again.',
@@ -55,6 +56,7 @@ class ProfileLocalizations {
     'invalidImage': 'This photo could not be read. Choose another image.',
     'tooLarge': 'Choose a photo no larger than 5 MiB.',
     'photoHint': 'JPEG or PNG, up to 5 MiB.',
+    'pickingPhoto': 'Selecting photo',
     'openProfile': 'Open profile for',
   };
   static const _pt = {
@@ -75,6 +77,7 @@ class ProfileLocalizations {
     'dark': 'Escura',
     'language': 'Idioma',
     'device': 'Seguir o dispositivo',
+    'saving': 'Salvando…',
     'save': 'Salvar perfil',
     'saveName': 'Salvar nome',
     'conflict': 'Este perfil mudou em outro lugar. Exibimos a versão atual; tente de novo.',
@@ -101,6 +104,7 @@ class ProfileLocalizations {
     'invalidImage': 'Não foi possível ler esta foto. Escolha outra imagem.',
     'tooLarge': 'Escolha uma foto de até 5 MiB.',
     'photoHint': 'JPEG ou PNG, até 5 MiB.',
+    'pickingPhoto': 'Selecionando foto',
     'openProfile': 'Abrir perfil de',
   };
 }
