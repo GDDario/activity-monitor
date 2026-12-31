@@ -392,4 +392,69 @@ void main() {
     expect(actions.undoSequence, sequence);
     expect(actions.messageKey, 'taskCompleted');
   });
+
+  test('the action message ends together with its recovery window', () async {
+    final actions = model();
+    await actions.perform(TaskAction.complete, selected);
+    elapsed = const Duration(milliseconds: 4900);
+    actions.refreshRemaining();
+    expect(actions.messageKey, 'taskCompleted');
+    var notifications = 0;
+    actions.addListener(() => notifications++);
+    elapsed = const Duration(seconds: 5);
+    actions.refreshRemaining();
+    expect(actions.canUndo, isFalse);
+    expect(actions.messageKey, isNull);
+    expect(notifications, 1);
+  });
+
+  test('a message without recovery is hidden after five seconds', () async {
+    final actions = model();
+    await actions.perform(TaskAction.complete, selected);
+    elapsed = const Duration(seconds: 3);
+    await actions.undoLatest();
+    expect(actions.messageKey, 'taskRestored');
+    elapsed = const Duration(milliseconds: 7900);
+    actions.refreshRemaining();
+    expect(actions.messageKey, 'taskRestored');
+    var notifications = 0;
+    actions.addListener(() => notifications++);
+    elapsed = const Duration(seconds: 8);
+    actions.refreshRemaining();
+    expect(actions.messageKey, isNull);
+    expect(notifications, 1);
+  });
+
+  test('a failure is hidden after ten seconds', () async {
+    final actions = model(
+      command: (id, expected) async =>
+          TaskError(TaskFailure(TaskFailureCode.storageUnavailable)),
+    );
+    elapsed = const Duration(minutes: 1);
+    await actions.perform(TaskAction.complete, selected);
+    elapsed = const Duration(minutes: 1, milliseconds: 9900);
+    actions.refreshRemaining();
+    expect(actions.failure, isNotNull);
+    var notifications = 0;
+    actions.addListener(() => notifications++);
+    elapsed = const Duration(minutes: 1, seconds: 10);
+    actions.refreshRemaining();
+    expect(actions.failure, isNull);
+    expect(notifications, 1);
+  });
+
+  test('a recovery window ending within a millisecond is announced', () async {
+    final actions = model();
+    await actions.perform(TaskAction.complete, selected);
+    elapsed = const Duration(microseconds: 4999500);
+    actions.refreshRemaining();
+    expect(actions.canUndo, isTrue);
+    expect(actions.remainingSeconds, 1);
+    var notifications = 0;
+    actions.addListener(() => notifications++);
+    elapsed = const Duration(seconds: 5);
+    actions.refreshRemaining();
+    expect(actions.messageKey, isNull);
+    expect(notifications, 1);
+  });
 }

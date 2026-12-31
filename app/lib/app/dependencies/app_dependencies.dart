@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'package:app/data/services/calendar_database.dart';
+import 'package:app/data/services/database/wait_for_locks.dart';
 import 'package:app/app/dependencies/database_dependencies.dart';
 import 'package:app/app/dependencies/indicator_dependencies.dart';
 import 'package:app/app/dependencies/task_dependencies.dart';
@@ -178,6 +179,7 @@ final calendarViewModelProvider = Provider<CalendarViewModel>((ref) {
 Future<CalendarData> _readCalendar((String, LocalDateRange) input) async {
   final database = sqlite3.open(input.$1, mode: OpenMode.readWrite);
   try {
+    waitForLocks(database, const Duration(seconds: 5));
     database.execute('PRAGMA foreign_keys = ON');
     return await CalendarRepository(CalendarDatabase(() async => database))
         .load(range: input.$2);

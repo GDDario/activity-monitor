@@ -136,3 +136,8 @@ Verify assumptions, screen against Stitch, data semantics and every acceptance c
 
 - [x] Keep the heading inset while fitting the date grid at 360px.
 - [x] Verify ordinary tasks never load streak history, and enabled streaks are requested once per task.
+
+## Concurrent writes and retry (#43)
+
+- [x] Test loading while another connection holds a write lock, then wait for it.
+- [x] Test the compact retry and the singular Portuguese counts.

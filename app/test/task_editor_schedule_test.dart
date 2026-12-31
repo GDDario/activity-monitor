@@ -192,4 +192,42 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     model.dispose();
   });
+
+  testWidgets('choosing a start after the end moves the end', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    var id = 0;
+    final model = TaskEditorViewModel(
+      draft: TaskDraft.newTask(
+        date: LocalDate(2024, 1, 1),
+        newId: () => '${id++}',
+      ).copyWith(timeWindow: TimeWindow(540, 600)),
+      newId: () => '${id++}',
+      validate: (_) => {},
+      save: (_) async => throw StateError('unused'),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: TaskEditorSheet(model: model)),
+      ),
+    );
+    final start = find.textContaining('9:00 AM');
+    await tester.ensureVisible(start);
+    await tester.pumpAndSettle();
+    await tester.tap(start);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.keyboard_outlined));
+    await tester.pumpAndSettle();
+    final dialog = find.byType(TimePickerDialog);
+    await tester.enterText(
+      find.descendant(of: dialog, matching: find.byType(TextField)).first,
+      '11',
+    );
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(model.state.draft.timeWindow, TimeWindow(660, 720));
+    expect(find.text('End time must be after start time.'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    model.dispose();
+  });
 }

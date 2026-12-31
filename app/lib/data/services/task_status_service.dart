@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import 'package:app/data/services/notification_text.dart';
 import 'package:app/domain/models/focus_session.dart';
 import 'package:app/domain/models/task_reminder.dart';
 
@@ -67,7 +68,8 @@ class TaskStatusService {
         : session.pausedRemaining == session.phase.length
         ? (pt ? 'Iniciar' : 'Start')
         : (pt ? 'Retomar' : 'Resume');
-    final seconds = session.pausedRemaining.inSeconds;
+    // Rounded up, like the clock in the app.
+    final seconds = (session.pausedRemaining.inMilliseconds / 1000).ceil();
     final time =
         '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
     await _plugin.show(
@@ -110,8 +112,7 @@ class TaskStatusService {
     final key = (r.payload, r.title, r.startAt, r.fireAt, pt);
     if (_shown[previewId] == key) return;
     final start = r.startAt.toLocal();
-    final time =
-        '${start.hour.toString().padLeft(2, '0')}:${start.minute.toString().padLeft(2, '0')}';
+    final time = notificationTime(start, pt: pt);
     await _plugin.show(
       id: previewId,
       title: r.title,

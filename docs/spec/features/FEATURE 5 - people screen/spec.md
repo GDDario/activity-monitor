@@ -116,7 +116,7 @@ focus status and notifications are not evidence of saved application data.
    present and already saved future occurrences without materializing unbounded
    recurrence. Changing person or sort resets to the first page. Last activity
    is the latest completed, nondeleted associated occurrence with effective
-   date no later than today; it displays that date and title. It does not claim
+   date no later than today; it displays that date, in the selected language, and title. It does not claim
    when a companion personally completed anything.]
 9. **REQ-PEO-009 — Activity actions:** Selecting a history activity MUST use
    existing task editing and mutations, preserving completion, postponement,

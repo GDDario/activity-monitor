@@ -160,13 +160,31 @@ class TaskEditorViewModel extends ChangeNotifier {
     return type;
   }
 
+  /// The setup before the first type change of this edit.
+  TrackingSetup? _replaced;
+
+  /// The draft's setup with [next] as its type. Only a saved setup becomes a
+  /// previous one, not the types tried on the way.
+  TrackingSetup _withType(TaskType next) {
+    final current = state.draft.tracking;
+    if (next.id == current.type.id) return current.changeType(next);
+    if (state.draft.isNew) {
+      return TrackingSetup(type: next, finishDate: current.finishDate);
+    }
+    final replaced = _replaced ??= current;
+    return replaced
+        .changeType(next)
+        .copyWith(
+          finishDate: current.finishDate,
+          clearDate: current.finishDate == null,
+        );
+  }
+
   void selectType(TaskType type) {
     if (!canEdit) return;
     _createdType = null;
     _inputErrors.remove('trackingTarget');
-    change(
-      state.draft.copyWith(tracking: state.draft.tracking.changeType(type)),
-    );
+    change(state.draft.copyWith(tracking: _withType(type)));
     _bindTracking();
     notifyListeners();
   }
@@ -273,6 +291,7 @@ class TaskEditorViewModel extends ChangeNotifier {
     final load = _load;
     if (load == null || _state.isSaving || _disposed) return;
     final sequence = ++_loadSequence;
+    _replaced = null;
     _advisoryTimer?.cancel();
     _advisorySequence++;
     _set(

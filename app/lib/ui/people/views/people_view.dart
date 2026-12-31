@@ -444,7 +444,7 @@ class _PersonCard extends StatelessWidget {
               Text(
                 stats.lastDate == null
                     ? l.text('noLast')
-                    : '${l.text('last')}: ${l.date(stats.lastDate!)} · ${stats.lastTitle}',
+                    : '${l.text('last')}: ${l.date(context, stats.lastDate!)} · ${stats.lastTitle}',
                 style: t.bodySmall,
               ),
             ],

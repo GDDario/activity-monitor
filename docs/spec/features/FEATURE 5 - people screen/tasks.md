@@ -217,3 +217,7 @@ The user's preexisting lockfile edits remain unstaged.
 - [x] Test retained directory content during refresh.
 - [x] Add a dedicated test for retained history content during refresh.
 - [x] Apply shared loading regions and verify directory and history tests.
+
+## Localized dates (#43)
+
+- [x] Test and localize the last activity date and the shared activity dates.

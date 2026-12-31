@@ -188,3 +188,7 @@ Verify all approved acceptance scenarios, persistence across restart, and compac
 
 - [x] Test fractional duration display and preservation on an unchanged save.
 - [x] Truncate the displayed duration to whole seconds and verify the regression.
+- [x] Test and show readable durations in compact task details.
+- [x] Test and mark missing names, labels and choices when saving a type or field.
+- [x] Test and read a custom duration in seconds when it names no unit.
+- [x] Test and keep only saved setups as previous ones when changing the type.

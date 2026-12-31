@@ -63,11 +63,8 @@ class DesktopCalendarDay extends StatelessWidget {
                 ),
                 if (!model.hasError && !loading)
                   Text(
-                    calendarText(
-                      context,
-                      '${entries.length - done} pending · $done done',
-                      '${entries.length - done} pendentes · $done concluídas',
-                    ),
+                    TaskLocalizations.of(context)
+                        .counts(entries.length - done, done),
                     style: theme.bodyMedium?.copyWith(
                       color: palette.subtleText,
                     ),

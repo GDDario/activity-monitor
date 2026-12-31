@@ -7,7 +7,7 @@ import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/tracking/tracking_strings.dart';
 
-/// Whether values in [unit] are read as hours and minutes on wide windows.
+/// Whether values in [unit] are read as hours and minutes.
 bool isDurationUnit(String? unit) => unit == 'seconds';
 
 /// A saved value of a setup or log field, in words. A [unit] of seconds reads
@@ -118,7 +118,7 @@ class _TaskHistoryTableState extends State<TaskHistoryTable> {
             l,
             log.values[id],
             builtin: log.type.builtin && f.kind == FieldKind.choice,
-            unit: f.unit,
+            unit: f.measuredUnit,
           )
         else
           '—',
