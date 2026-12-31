@@ -367,4 +367,26 @@ void main() {
       },
     );
   }
+
+  testWidgets('the last shared activity shows a readable date', (tester) async {
+    tester.view.physicalSize = const Size(600, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repo = FakePeopleRepository(
+      PeopleSnapshot(
+        people: [Person(id: 'a', name: 'Ana')],
+        stats: const {
+          'a': PersonStats(lastDate: '2026-12-31', lastTitle: 'Read chapter'),
+        },
+      ),
+    );
+    final model = PeopleViewModel(repo);
+    addTearDown(model.dispose);
+    addTearDown(repo.dispose);
+    await model.load();
+    await showPeople(tester, model);
+    expect(find.textContaining('Dec 31, 2026 · Read chapter'), findsOneWidget);
+    expect(find.textContaining('2026-12-31'), findsNothing);
+  });
 }

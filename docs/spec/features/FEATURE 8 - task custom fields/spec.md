@@ -95,7 +95,8 @@ in this specification, rather than only basic fields in the task editor.)
    Numeric fields MUST support charts over time. Numeric values and targets
    MUST be finite. (CF06, approved: Signed decimal values are supported for
    generic numbers; units are display labels of at most 32 characters and are
-   never automatically converted. Domain-specific counts and durations have
+   never automatically converted. A duration without a unit is in seconds.
+   Domain-specific counts and durations have
    their own nonnegative or positive constraints.)
 9. **REQ-CFL-009 — Structured fields:** Custom types MUST also support reusable
    exercise-set, episode-list, and checklist fields with predefined controls.
@@ -114,7 +115,8 @@ in this specification, rather than only basic fields in the task editor.)
     MUST use the new type. Incompatible metrics MUST remain separate.
     (CF08, approved: Switching types does not copy values by matching labels;
     previous setup values remain readable as history and new setup values are
-    entered explicitly.)
+    entered explicitly. Types picked before saving leave no previous setup;
+    returning to the saved type restores its values.)
 
 ### Task detail and activity logs
 
@@ -179,6 +181,8 @@ in this specification, rather than only basic fields in the task editor.)
 20. **REQ-CFL-020 — Study and work:** Study and Work tasks MUST support session
     duration and notes.
 
+    Task details MUST show durations in hours and minutes, or in seconds under
+    a minute, in metrics, targets, chart values and history.
     In Record progress, displayed duration values MUST be truncated to whole
     seconds. Opening and saving without editing the duration MUST preserve the
     stored value and its precision.

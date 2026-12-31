@@ -158,3 +158,4 @@ and iOS native delivery are not claimed as verified by the debug APK check.
 - [x] Publish quiet private status and synchronize focus commands without duplicate logs.
 - [x] Connect opt-in, permission, locale, queue and session changes. Verify plugin request data.
 - [x] Build Android and exercise notification shade, background actions and status icons on a device. Android 15 (API 35) showed a silent upcoming reminder and current focus entry. Start, pause at 24:53, and resume kept the in-app timer synchronized. A GMT emulator uncovered a missing zone alias. The regression test and native delivery passed after mapping GMT to UTC.
+- [x] Test and match the app's rounding of the paused time and its clock format.

@@ -216,10 +216,10 @@ class _FieldInput extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = TrackingStrings.of(context), f = field;
     final label = '${l.field(f, builtin: builtin)}${f.required ? ' *' : ''}';
-    final unit = f.unit.isEmpty
+    final unit = f.measuredUnit.isEmpty
         ? null
-        : builtin
-        ? l.text(f.unit)
+        : builtin || f.unit.isEmpty
+        ? l.text(f.measuredUnit)
         : f.unit;
     // Beside large text on a narrow screen, the unit would clip the value.
     final unitBelow =

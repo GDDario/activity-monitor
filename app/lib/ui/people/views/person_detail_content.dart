@@ -292,7 +292,7 @@ class PersonDetailContent extends ConsumerWidget {
     const SizedBox(height: 16),
     Text(
       PeopleLocalizations.of(context)
-          .date(entry.occurrence.effectiveDate.toString()),
+          .date(context, entry.occurrence.effectiveDate.toString()),
     ),
     const SizedBox(height: 4),
     TaskCard(

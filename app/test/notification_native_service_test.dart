@@ -166,6 +166,45 @@ void main() {
     },
   );
 
+  test('status times read like the ones in the app', () async {
+    final now = DateTime.utc(2027, 1, 2, 9);
+    final reminder = notificationFixture(
+      'a',
+      fireAt: now.add(const Duration(minutes: 10)),
+    );
+    final paused = FocusSession(
+      taskId: 'x',
+      logId: 'log',
+    ).start(now).pause(now.add(const Duration(milliseconds: 90400))).session;
+    final start = reminder.startAt.toLocal();
+    final minute = start.minute.toString().padLeft(2, '0');
+    final hour12 = start.hour % 12 == 0 ? 12 : start.hour % 12;
+    for (final (pt, time) in [
+      (false, '$hour12:$minute ${start.hour < 12 ? 'AM' : 'PM'}'),
+      (true, '${start.hour.toString().padLeft(2, '0')}:$minute'),
+    ]) {
+      calls.clear();
+      await TaskStatusService().update(
+        status: ReminderSnapshot(
+          enabled: true,
+          availability: ReminderAvailability.ready,
+          queued: [reminder],
+        ),
+        session: paused,
+        title: 'Walk',
+        pt: pt,
+        now: now,
+      );
+      final bodies = [
+        for (final c in calls.where((c) => c.method == 'show'))
+          (c.arguments as Map)['body'] as String,
+      ];
+      // 23:29.6 is left, which the app shows as 23:30.
+      expect(bodies, contains(endsWith('· 23:30')));
+      expect(bodies, contains(endsWith(' $time')));
+    }
+  });
+
   test('native initialization has no permission prompt and supports cold-launch payload', () async {
     final service = NativeLocalNotificationService();
     addTearDown(service.dispose);
@@ -196,7 +235,11 @@ void main() {
         calls.singleWhere((c) => c.method == 'zonedSchedule').arguments as Map;
     expect(args['id'], 17);
     expect(args['timeZoneName'], 'America/Sao_Paulo');
+    final start = reminder.startAt;
+    final day = start.day.toString().padLeft(2, '0');
+    final month = start.month.toString().padLeft(2, '0');
     expect(args['body'], contains('Sua tarefa'));
+    expect(args['body'], contains(' em $day/$month/${start.year} às '));
     expect(args['title'], 'Authored title');
     expect(args['payload'], reminder.payload);
     expect(args['platformSpecifics']['scheduleMode'], isNotNull);

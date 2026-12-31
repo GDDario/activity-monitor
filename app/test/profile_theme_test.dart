@@ -31,4 +31,13 @@ void main() {
       expect(p.canvas, isNot(Colors.white));
     },
   );
+
+  test('time periods and progress tracks use the palette', () {
+    for (final theme in [ActivityTheme.light(), ActivityTheme.dark()]) {
+      final p = theme.extension<ActivityPalette>()!;
+      expect(theme.colorScheme.tertiaryContainer, p.selectedBadge);
+      expect(theme.colorScheme.onTertiaryContainer, p.badgeInk);
+      expect(theme.progressIndicatorTheme.linearTrackColor, p.surfaceStrong);
+    }
+  });
 }

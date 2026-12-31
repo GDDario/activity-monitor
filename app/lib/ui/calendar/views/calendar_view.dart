@@ -220,14 +220,22 @@ class CalendarView extends ConsumerWidget {
                         const SizedBox(height: 16),
                         if (model.isLoading && calendar.data == null)
                           const SizedBox.shrink()
-                        else if (model.hasError)
+                        else if (model.hasError) ...[
                           Text(
                             tr(
                               'Calendar data is currently unavailable.',
                               'Os dados do calendário estão indisponíveis no momento.',
                             ),
-                          )
-                        else ...[
+                          ),
+                          const SizedBox(height: 12),
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: OutlinedButton(
+                              onPressed: model.load,
+                              child: Text(tr('Try again', 'Tentar novamente')),
+                            ),
+                          ),
+                        ] else ...[
                           SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
                             child: Row(
@@ -253,9 +261,8 @@ class CalendarView extends ConsumerWidget {
                             style: Theme.of(context).textTheme.headlineSmall,
                           ),
                           Text(
-                            pt
-                                ? '$pendingCount pendentes · $doneCount concluídas'
-                                : '$pendingCount pending · $doneCount done',
+                            TaskLocalizations.of(context)
+                                .counts(pendingCount, doneCount),
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                           for (final entry in selectedEntries)

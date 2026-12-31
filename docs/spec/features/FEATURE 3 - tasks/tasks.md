@@ -887,4 +887,12 @@ decisions first. P05 includes the user's explicit clarification answer.
   actions after saving time, and a session whose log was deleted.
 - [x] `dart format`, `flutter analyze`, `flutter test`, Windows and Android debug
   builds.
-- [ ] Check notification actions and compact screens again on an Android device.
+- [x] Check notification actions and compact screens again on an Android device.
+
+## Fixes after the integration (#43)
+
+- [x] Test and close action messages and failures when their time ends.
+- [x] Test and keep the duration when the start moves past the end.
+- [x] Test and restore the spacing of the compact editor's reminder, tags and
+  checklist.
+- [x] Use palette colors for the time period selector and progress tracks.

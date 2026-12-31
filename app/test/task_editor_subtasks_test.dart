@@ -1,3 +1,4 @@
+import 'package:app/domain/value_objects/time_window.dart';
 import 'package:app/domain/models/task.dart';
 import 'package:app/domain/use_cases/save_task.dart';
 import 'package:app/domain/value_objects/local_date.dart';
@@ -136,6 +137,65 @@ void main() {
           .first,
     );
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    model.dispose();
+  });
+
+  testWidgets('compact tags, reminder and checklist are spaced apart', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    var id = 0;
+    final model = TaskEditorViewModel(
+      draft:
+          TaskDraft.newTask(
+            date: LocalDate(2024, 1, 1),
+            newId: () => '${id++}',
+          ).copyWith(
+            timeWindow: TimeWindow(540, 600),
+            subtasks: [DraftSubtask(id: SubtaskId('a'), title: 'First')],
+          ),
+      newId: () => '${id++}',
+      validate: (_) => {},
+      save: (_) async => throw StateError('unused'),
+    );
+    model.addTag('deep work');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: TaskEditorSheet(model: model)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    double gap(Finder above, Finder below) =>
+        tester.getRect(below).top - tester.getRect(above).bottom;
+    final title = find.widgetWithText(TextFormField, 'First');
+    expect(
+      gap(find.text('Subtasks checklist'), find.text('0 of 1 done')),
+      greaterThanOrEqualTo(4),
+    );
+    expect(gap(find.text('0 of 1 done'), title), greaterThanOrEqualTo(12));
+    expect(
+      gap(find.byType(InputChip), find.widgetWithText(TextField, 'Tag name')),
+      greaterThanOrEqualTo(8),
+    );
+    expect(
+      gap(
+        find.textContaining('Duration:'),
+        find.byType(DropdownButtonFormField<int?>),
+      ),
+      greaterThanOrEqualTo(12),
+    );
+    // The controls span the title: dragging on the left, deleting on the right.
+    final row = tester.getRect(title);
+    expect(
+      tester.getRect(find.byIcon(Icons.drag_handle)).left - row.left,
+      lessThan(24),
+    );
+    expect(
+      row.right - tester.getRect(find.byIcon(Icons.delete_outline)).right,
+      lessThan(24),
+    );
     await tester.pumpWidget(const SizedBox());
     model.dispose();
   });

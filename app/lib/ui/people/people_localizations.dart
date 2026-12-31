@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 
 class PeopleLocalizations {
   const PeopleLocalizations(this.locale);
@@ -28,9 +28,8 @@ class PeopleLocalizations {
   String range(int page, int total) => total == 0
       ? text('noHistory')
       : '${page * 20 + 1}–${((page + 1) * 20).clamp(0, total)} ${pt ? 'de' : 'of'} $total';
-  String date(String date) => pt
-      ? '${date.substring(8, 10)}/${date.substring(5, 7)}/${date.substring(0, 4)}'
-      : date;
+  String date(BuildContext context, String date) =>
+      MaterialLocalizations.of(context).formatShortDate(DateTime.parse(date));
   static const _en = {
     'dynamicFact': 'Work dynamic today',
     'personColumn': 'Person',

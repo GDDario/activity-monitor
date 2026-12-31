@@ -134,7 +134,9 @@ notification delivery are outside this feature. Custom cadence is not offered.
    enabling it MUST reveal editable start/end times and duration. A window
    MUST end after it starts. Disabling it MUST save no time window or reminder.
    Windows are within one local calendar day; overnight windows
-   are rejected with field guidance. Past dates are permitted.
+   are rejected with field guidance. Choosing a start at or after the end MUST
+   move the end, keeping the duration as far as the day allows.
+   Past dates are permitted.
    The date's label MUST say what it does _(2026-12-27)_: the scheduled date of
    a one-time task; the day a new daily or weekly task starts repeating, with a
    sentence saying so; and, when editing a repeating task, the date of this
@@ -218,6 +220,8 @@ notification delivery are outside this feature. Custom cadence is not offered.
     Only the latest undoable action has an active banner; replacing it ends
     the previous window. Windows pause while the banner has keyboard or
     assistive-technology focus and respect accessible timeout extensions.
+    The message MUST close with its recovery window. A message without Undo
+    closes after five seconds and a failure after ten.
 18. **REQ-TSK-018 — Editor states:** The editor MUST implement populated edit,
     empty create, validation/error, and saving states. Labels MUST stay
     visible when fields contain text. Invalid fields MUST expose inline

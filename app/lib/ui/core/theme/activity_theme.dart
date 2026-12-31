@@ -18,6 +18,10 @@ abstract final class ActivityTheme {
           onSecondary: dark ? const Color(0xff321200) : Colors.white,
           secondaryContainer: palette.secondarySoft,
           onSecondaryContainer: palette.onSecondaryContainer,
+          tertiary: palette.primary,
+          onTertiary: palette.onPrimary,
+          tertiaryContainer: palette.selectedBadge,
+          onTertiaryContainer: palette.badgeInk,
           error: palette.error,
           onError: dark ? const Color(0xff601410) : Colors.white,
           surface: palette.surface,
@@ -133,6 +137,9 @@ abstract final class ActivityTheme {
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: palette.outline),
         ),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        linearTrackColor: palette.surfaceStrong,
       ),
       dividerTheme: DividerThemeData(color: palette.border),
       cardTheme: CardThemeData(

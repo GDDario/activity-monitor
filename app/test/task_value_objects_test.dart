@@ -1,3 +1,4 @@
+import 'package:app/domain/value_objects/time_window.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:app/domain/value_objects/task_title.dart';
 import 'package:app/domain/value_objects/subtask_title.dart';
@@ -33,5 +34,14 @@ void main() {
   test('legacy identifiers have value equality', () {
     expect(TaskId('legacy-id'), TaskId('legacy-id'));
     expect(TaskId('legacy-id').hashCode, TaskId('legacy-id').hashCode);
+  });
+
+  test('a time window keeps its length when it starts at or after its end', () {
+    final window = TimeWindow(540, 600);
+    expect(window.startingAt(555), TimeWindow(555, 600));
+    expect(window.startingAt(600), TimeWindow(600, 660));
+    expect(window.startingAt(840), TimeWindow(840, 900));
+    expect(window.startingAt(1410), TimeWindow(1410, 1439));
+    expect(() => window.startingAt(1439), throwsArgumentError);
   });
 }

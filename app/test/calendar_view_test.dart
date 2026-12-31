@@ -1129,4 +1129,45 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('compact failure can be retried and counts read in singular', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(600, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final day = DateTime(2024, 1, 15);
+    var fails = true;
+    final model = CalendarViewModel(day, () async {
+      if (fails) throw StateError('locked');
+      return CalendarData([
+        for (final done in [false, true])
+          CalendarEntry(
+            id: '$done',
+            title: 'Entry $done',
+            date: day,
+            cadence: CalendarCadence.daily,
+            participantIds: const [],
+            isDone: done,
+          ),
+      ], const []);
+    });
+    addTearDown(model.dispose);
+    await model.load();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [calendarViewModelProvider.overrideWith((ref) => model)],
+        child: const MaterialApp(
+          locale: Locale('pt', 'BR'),
+          supportedLocales: [Locale('en', 'US'), Locale('pt', 'BR')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: CalendarView(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    fails = false;
+    await tester.tap(find.text('Tentar novamente'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 pendente · 1 concluída'), findsOneWidget);
+  });
 }

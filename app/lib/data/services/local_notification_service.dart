@@ -5,6 +5,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest.dart' as zones;
 import 'package:timezone/timezone.dart' as tz;
+import 'package:app/data/services/notification_text.dart';
 import 'package:app/domain/models/task_reminder.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 
@@ -152,10 +153,8 @@ class NativeLocalNotificationService implements LocalNotificationService {
     required bool precise,
   }) async {
     final start = tz.TZDateTime.from(reminder.startAt, tz.local);
-    final date =
-        '${start.year}-${start.month.toString().padLeft(2, '0')}-${start.day.toString().padLeft(2, '0')}';
-    final time =
-        '${start.hour.toString().padLeft(2, '0')}:${start.minute.toString().padLeft(2, '0')}';
+    final date = notificationDate(start, pt: pt);
+    final time = notificationTime(start, pt: pt);
     await _plugin.zonedSchedule(
       id: id,
       title: reminder.title,

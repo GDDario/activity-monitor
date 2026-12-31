@@ -262,7 +262,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
     final next = value.hour * 60 + value.minute;
     try {
       final result = start
-          ? TimeWindow(next, window.endMinute)
+          ? window.startingAt(next)
           : TimeWindow(window.startMinute, next);
       model.setInputError(
         occurrence ? 'occurrenceTimeWindow' : 'timeWindow',
@@ -355,6 +355,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
       key: ValueKey(subtask.id),
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           title,
           Wrap(
@@ -574,6 +575,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
             ],
           ),
           Text('${l.text('duration')}: ${l.minutes(window.durationMinutes)}'),
+          if (!desktop) const SizedBox(height: 12),
           if (state.fieldErrors.containsKey('timeWindow'))
             Text(
               l.text('invalidWindow'),
@@ -737,6 +739,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
               Text(
                 '${l.text('duration')}: ${l.minutes(occurrenceWindow.durationMinutes)}',
               ),
+              if (!desktop) const SizedBox(height: 12),
               if (state.fieldErrors.containsKey('occurrenceTimeWindow'))
                 Text(
                   l.text('invalidWindow'),
@@ -931,6 +934,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
               ),
           ],
         ),
+        if (!desktop && d.tags.isNotEmpty) const SizedBox(height: 12),
         Row(
           children: [
             Expanded(
@@ -959,6 +963,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
           l.text('subtasks'),
           style: Theme.of(context).textTheme.headlineSmall,
         ),
+        if (!desktop) const SizedBox(height: 12),
         if ((state.isDirty || state.showErrors) &&
             state.fieldErrors.containsKey('subtasks'))
           Text(
@@ -971,6 +976,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
             d.subtasks.length,
           ),
         ),
+        if (!desktop) const SizedBox(height: 12),
         ReorderableListView(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),

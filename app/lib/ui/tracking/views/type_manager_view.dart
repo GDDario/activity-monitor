@@ -263,7 +263,12 @@ class TypeEditorForm extends StatelessWidget {
     final theme = Theme.of(context).textTheme;
     final name = TextFormField(
       initialValue: model.name,
-      decoration: InputDecoration(labelText: l.text('name')),
+      decoration: InputDecoration(
+        labelText: l.text('name'),
+        errorText: model.failure != null && model.name.trim().isEmpty
+            ? l.error('required')
+            : null,
+      ),
       onChanged: (v) => model.change(name: v),
     );
     final group = TextFormField(
@@ -460,6 +465,13 @@ class TypeFieldRow extends StatelessWidget {
 class _FieldEditor extends StatelessWidget {
   const _FieldEditor({required this.model});
   final FieldEditorModel model;
+
+  /// Marks an empty value after an attempt to save.
+  String? _missing(TrackingStrings l, String value) =>
+      model.failure != null && value.trim().isEmpty
+      ? l.error('required')
+      : null;
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: model,
@@ -490,7 +502,10 @@ class _FieldEditor extends StatelessWidget {
           children: [
             TextFormField(
               initialValue: model.label,
-              decoration: InputDecoration(labelText: l.text('label')),
+              decoration: InputDecoration(
+                labelText: l.text('label'),
+                errorText: _missing(l, model.label),
+              ),
               onChanged: (v) => model.change(label: v),
             ),
             const SizedBox(height: 16),
@@ -535,14 +550,22 @@ class _FieldEditor extends StatelessWidget {
               TextFormField(
                 initialValue: model.choices,
                 maxLines: 5,
-                decoration: InputDecoration(labelText: l.text('choices')),
+                decoration: InputDecoration(
+                  labelText: l.text('choices'),
+                  errorText: _missing(l, model.choices),
+                ),
                 onChanged: (v) => model.change(choices: v),
               ),
             if (model.kind == FieldKind.number ||
                 model.kind == FieldKind.duration) ...[
               TextFormField(
                 initialValue: model.unit,
-                decoration: InputDecoration(labelText: l.text('unit')),
+                decoration: InputDecoration(
+                  labelText: l.text('unit'),
+                  helperText: model.kind == FieldKind.duration
+                      ? l.tr('Seconds when empty', 'Segundos, se vazio')
+                      : null,
+                ),
                 onChanged: (v) => model.change(unit: v),
               ),
               const SizedBox(height: 16),
