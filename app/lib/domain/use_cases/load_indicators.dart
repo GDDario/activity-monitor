@@ -49,6 +49,7 @@ class LoadIndicators {
     List<Indicator> indicators,
     IndicatorPeriod viewed, {
     LocalDate? asOf,
+    bool detailed = false,
   }) async {
     final now = clock();
     if (indicators.isEmpty) {
@@ -82,6 +83,12 @@ class LoadIndicators {
           case IndicatorMeasure.completionRate:
             slotRanges.addAll([span.previous, span.elapsed]);
             scheduleRanges.addAll([span.previous, span.elapsed]);
+            // A row says whether it is overdue now, which later days decide.
+            if (detailed) {
+              final since = LocalDateRange(span.elapsed.start, currentDay);
+              slotRanges.add(since);
+              scheduleRanges.add(since);
+            }
           case IndicatorMeasure.openTasks || IndicatorMeasure.overdueTasks:
             final current = IndicatorSpan(
               indicator.period ?? viewed,
@@ -165,6 +172,7 @@ class LoadIndicators {
             slots: slots,
             schedules: schedules,
             goals: standings,
+            detailed: detailed,
           ),
         ),
         calculatedAt: now,

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:app/app/dependencies/database_dependencies.dart';
 import 'package:app/app/dependencies/indicator_dependencies.dart';
 import 'package:app/domain/models/indicator.dart';
+import 'package:app/domain/use_cases/measure_indicators.dart';
 import 'package:app/ui/core/layout/window_layout.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/core/widgets/application_shell.dart';
@@ -13,6 +14,7 @@ import 'package:app/ui/core/widgets/segmented_toggle.dart';
 import 'package:app/ui/indicators/indicator_strings.dart';
 import 'package:app/ui/indicators/view_models/indicators_view_model.dart';
 import 'package:app/ui/indicators/views/indicator_display_view.dart';
+import 'package:app/ui/indicators/views/open_indicator_details.dart';
 import 'package:app/ui/indicators/widgets/indicator_grid.dart';
 import 'package:app/ui/indicators/widgets/indicator_panel_status.dart';
 import 'package:app/ui/indicators/widgets/indicator_tile.dart';
@@ -46,10 +48,11 @@ class _IndicatorsViewState extends ConsumerState<IndicatorsView> {
   String? _writeFailure;
   IndicatorRemoval? _removal;
   final _tileFocus = <String, FocusNode>{};
+  final _openFocus = <String, FocusNode>{};
 
   @override
   void dispose() {
-    for (final node in _tileFocus.values) {
+    for (final node in [..._tileFocus.values, ..._openFocus.values]) {
       node.dispose();
     }
     _displayFocus.dispose();
@@ -133,6 +136,30 @@ class _IndicatorsViewState extends ConsumerState<IndicatorsView> {
       });
     }
     return failure;
+  }
+
+  /// Shows something over the panel and comes back to the tile it came from.
+  Future<void> _openFrom(FocusNode tile, Future<void> Function() open) async {
+    tile.requestFocus();
+    await open();
+    if (mounted && ModalRoute.isCurrentOf(context) == true) {
+      tile.requestFocus();
+    }
+  }
+
+  Future<void> _openEntry(
+    IndicatorsViewModel model,
+    Indicator indicator,
+    IndicatorEntry entry,
+  ) {
+    final id = entry.id;
+    if (id == null) {
+      return openIndicatorDetails(context, ref, model, indicator);
+    }
+    // A ranking of everything groups by task type, any other by task.
+    return indicator.source.kind == IndicatorSourceKind.everything
+        ? openIndicatorDetails(context, ref, model, indicator, typeId: id)
+        : openIndicatorTask(context, ref, id);
   }
 
   void _focusTile(String id) {
@@ -412,29 +439,39 @@ class _IndicatorsViewState extends ConsumerState<IndicatorsView> {
             for (final reading in readings)
               (
                 wide: reading.indicator.wide,
-                child: IndicatorTile(
-                  key: ValueKey(reading.indicator.id),
-                  reading: reading,
-                  onOpenProgress: widget.onOpenProgress,
-                  menuFocus: _tileFocus.putIfAbsent(
-                    reading.indicator.id,
-                    FocusNode.new,
-                  ),
-                  actions: IndicatorTileActions(
-                    onEdit: _writing || edit == null
-                        ? null
-                        : () => edit(reading.indicator),
-                    onRemove: _writing
-                        ? null
-                        : () => _remove(model, reading.indicator.id),
-                  ),
-                ),
+                child: _tile(model, reading, edit),
               ),
           ],
         )
       else if (!unavailable)
         const IndicatorLoading(),
     ];
+  }
+
+  Widget _tile(
+    IndicatorsViewModel model,
+    IndicatorReading reading,
+    ValueChanged<Indicator>? edit,
+  ) {
+    final indicator = reading.indicator;
+    final target = _openFocus.putIfAbsent(indicator.id, FocusNode.new);
+    return IndicatorTile(
+      key: ValueKey(indicator.id),
+      reading: reading,
+      onOpenProgress: widget.onOpenProgress,
+      openFocus: target,
+      onOpen: () => _openFrom(
+        target,
+        () => openIndicatorDetails(context, ref, model, indicator),
+      ),
+      onOpenEntry: (entry) =>
+          _openFrom(target, () => _openEntry(model, indicator, entry)),
+      menuFocus: _tileFocus.putIfAbsent(indicator.id, FocusNode.new),
+      actions: IndicatorTileActions(
+        onEdit: _writing || edit == null ? null : () => edit(indicator),
+        onRemove: _writing ? null : () => _remove(model, indicator.id),
+      ),
+    );
   }
 }
 

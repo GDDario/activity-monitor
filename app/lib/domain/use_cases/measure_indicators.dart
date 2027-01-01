@@ -1,5 +1,6 @@
 import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/models/indicator.dart';
+import 'package:app/domain/models/indicator_row.dart';
 import 'package:app/domain/models/task.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/allocate_log_time.dart';
@@ -54,6 +55,7 @@ class IndicatorReading {
     this.builtinSource = false,
     this.builtinField = false,
     this.fieldRemoved = false,
+    this.rows = const [],
   });
 
   final Indicator indicator;
@@ -92,6 +94,9 @@ class IndicatorReading {
 
   /// A single goal uses its own current period and preserves its state.
   final GoalStanding? goal;
+
+  /// What makes [value], only in a detailed calculation.
+  final List<IndicatorRow> rows;
 }
 
 /// Plain data sent to the worker. [startOfDay] is a top-level or static function.
@@ -109,8 +114,11 @@ class IndicatorCalculation {
     this.slots = const [],
     this.schedules = const [],
     this.goals = const [],
+    this.detailed = false,
   });
 
+  /// Whether each reading also lists its rows.
+  final bool detailed;
   final List<Indicator> indicators;
   final IndicatorPeriod viewed;
   final LocalDate today;
@@ -281,8 +289,83 @@ class _Activity {
       wholeNumber: field == null
           ? measure != IndicatorMeasure.trackedTime
           : trackingMetricIsWhole(field.field),
+      rows: !input.detailed
+          ? const []
+          : measure == IndicatorMeasure.completedTasks
+          ? _completedRows(tasks, span.range)
+          : _taskRows(measure, span.range, tasks, values),
     );
   }
+
+  List<IndicatorRow> _completedRows(
+    Iterable<TrackedTask> tasks,
+    LocalDateRange range,
+  ) => _byDay([
+    for (final task in tasks)
+      for (final slot in _completedSlots(_slots[task.id] ?? const []))
+        if (range.contains(slot.effectiveDate))
+          _occurrenceRow(task, slot, IndicatorOccurrenceState.done),
+  ]);
+
+  /// Each task that added something, largest first.
+  List<IndicatorRow> _taskRows(
+    IndicatorMeasure measure,
+    LocalDateRange range,
+    Iterable<TrackedTask> tasks,
+    _TaskValues values,
+  ) {
+    final rows = <IndicatorTaskRow>[];
+    for (final task in tasks) {
+      final days = values[task.id];
+      if (days == null) continue;
+      final amount = _sumIn(measure, days, range);
+      if (amount == 0) continue;
+      rows.add(
+        IndicatorTaskRow(
+          taskId: task.id,
+          title: task.title,
+          amount: amount,
+          days: measure == IndicatorMeasure.activeDays
+              ? List.unmodifiable(
+                  days.keys.where(range.contains).toList()..sort(),
+                )
+              : const [],
+        ),
+      );
+    }
+    rows.sort(
+      (a, b) => _largestFirst(
+        (a.amount, a.title, a.taskId),
+        (b.amount, b.title, b.taskId),
+      ),
+    );
+    return List.unmodifiable(rows);
+  }
+
+  /// Overdue is what the overdue measure counts; a missed occurrence that a
+  /// later one replaced is only planned.
+  IndicatorOccurrenceState _stateOf(TrackedTask task, OccurrenceSlot slot) {
+    final today = input.currentDay ?? input.today;
+    if (slot.completed) return IndicatorOccurrenceState.done;
+    if (slot.effectiveDate.compareTo(today) > 0) {
+      return IndicatorOccurrenceState.stillToCome;
+    }
+    return _overdueDay(task, today) == (slot.effectiveDate, slot.scheduledDate)
+        ? IndicatorOccurrenceState.overdue
+        : IndicatorOccurrenceState.planned;
+  }
+
+  IndicatorOccurrenceRow _occurrenceRow(
+    TrackedTask task,
+    OccurrenceSlot slot,
+    IndicatorOccurrenceState state,
+  ) => IndicatorOccurrenceRow(
+    taskId: task.id,
+    title: task.title,
+    date: slot.effectiveDate,
+    scheduledDate: slot.scheduledDate,
+    state: state,
+  );
 
   _TaskValues _activityValues(IndicatorMeasure measure) {
     if (measure == IndicatorMeasure.completedTasks) {
@@ -386,7 +469,28 @@ class _Activity {
       status: value == null
           ? IndicatorStatus.nothingPlanned
           : IndicatorStatus.ready,
+      rows: input.detailed ? _plannedRows(tasks, span.elapsed) : const [],
     );
+  }
+
+  List<IndicatorRow> _plannedRows(
+    Iterable<TrackedTask> tasks,
+    LocalDateRange range,
+  ) {
+    final byId = {for (final task in tasks) task.id: task};
+    return _byDay([
+      for (final slot in listOccurrences(
+        taskIds: byId.keys.toSet(),
+        slots: input.slots,
+        schedules: input.schedules,
+        range: range,
+      ))
+        _occurrenceRow(
+          byId[slot.taskId.value]!,
+          slot,
+          _stateOf(byId[slot.taskId.value]!, slot),
+        ),
+    ]);
   }
 
   IndicatorReading _readOutstanding(
@@ -396,14 +500,14 @@ class _Activity {
   ) {
     final today = input.currentDay ?? input.today;
     final values = <String, _DailyValues>{};
-    final items = <(TrackedTask, LocalDate)>[];
+    final items = <(TrackedTask, LocalDate, LocalDate)>[];
     for (final task in tasks) {
       final days = indicator.measure == IndicatorMeasure.overdueTasks
           ? [?_overdueDay(task, today)]
           : _openDays(task.id, LocalDateRange(today, span.range.end));
-      for (final day in days) {
+      for (final (day, scheduled) in days) {
         _add(values.putIfAbsent(task.id, () => {}), day, 1);
-        items.add((task, day));
+        items.add((task, day, scheduled));
       }
     }
     items.sort((a, b) {
@@ -418,7 +522,7 @@ class _Activity {
       builtinSource: _isBuiltinSource(indicator.source),
       entries: switch (indicator.view) {
         IndicatorView.list => List.unmodifiable([
-          for (final (task, day) in items.take(5))
+          for (final (task, day, _) in items.take(5))
             IndicatorEntry(id: task.id, title: task.title, date: day),
         ]),
         IndicatorView.ranking => _rank(
@@ -429,11 +533,28 @@ class _Activity {
         ),
         _ => const [],
       },
+      rows: !input.detailed
+          ? const []
+          : List.unmodifiable([
+              for (final (task, day, scheduled) in items)
+                IndicatorOccurrenceRow(
+                  taskId: task.id,
+                  title: task.title,
+                  date: day,
+                  scheduledDate: scheduled,
+                  state: indicator.measure == IndicatorMeasure.overdueTasks
+                      ? IndicatorOccurrenceState.overdue
+                      : day.compareTo(today) > 0
+                      ? IndicatorOccurrenceState.stillToCome
+                      : IndicatorOccurrenceState.planned,
+                ),
+            ]),
     );
   }
 
-  /// The days of the planned occurrences of [range] still to be done.
-  List<LocalDate> _openDays(String taskId, LocalDateRange range) {
+  /// The planned occurrences of [range] still to be done: the day each is on
+  /// and the day its schedule gave it.
+  List<(LocalDate, LocalDate)> _openDays(String taskId, LocalDateRange range) {
     final slots = _slots[taskId] ?? const <OccurrenceSlot>[];
     final snapshot = _schedules[taskId];
     return [
@@ -441,21 +562,21 @@ class _Activity {
         if (!slot.completed &&
             !slot.deleted &&
             range.contains(slot.effectiveDate))
-          slot.effectiveDate,
+          (slot.effectiveDate, slot.scheduledDate),
       if (snapshot != null)
         for (final (date, _) in expandTaskSchedule(
           snapshot,
           range,
           excludedSlots: {for (final slot in slots) slot.scheduledDate},
         ))
-          date,
+          (date, date),
     ];
   }
 
   /// The day of the occurrence of [task] still waiting, if any. Only the last one
   /// of the schedule that came due counts: it replaces the earlier ones for good,
-  /// also after it is completed or deleted.
-  LocalDate? _overdueDay(TrackedTask task, LocalDate today) {
+  /// also after it is completed or deleted. Also gives its scheduled day.
+  (LocalDate, LocalDate)? _overdueDay(TrackedTask task, LocalDate today) {
     if (task.setup.finished) return null;
     final slots = _slots[task.id] ?? const <OccurrenceSlot>[];
     OccurrenceSlot? due;
@@ -474,10 +595,12 @@ class _Activity {
             for (final slot in slots) slot.scheduledDate,
           }, due?.scheduledDate);
     if (unopened != null) {
-      return unopened.compareTo(today) < 0 ? unopened : null;
+      return unopened.compareTo(today) < 0 ? (unopened, unopened) : null;
     }
     if (due == null || due.completed || due.deleted) return null;
-    return due.effectiveDate.compareTo(today) < 0 ? due.effectiveDate : null;
+    return due.effectiveDate.compareTo(today) < 0
+        ? (due.effectiveDate, due.scheduledDate)
+        : null;
   }
 
   /// The last day of the schedule through [today] that has no stored slot, not
@@ -557,12 +680,10 @@ class _Activity {
             if (_sum(indicator.measure, entry.value) case final total
                 when total != 0)
               (id: entry.key, title: titles[entry.key]!, value: total),
-        ]..sort((a, b) {
-          final value = b.value.compareTo(a.value);
-          if (value != 0) return value;
-          final name = a.title.toLowerCase().compareTo(b.title.toLowerCase());
-          return name != 0 ? name : a.id.compareTo(b.id);
-        });
+        ]..sort(
+          (a, b) =>
+              _largestFirst((a.value, a.title, a.id), (b.value, b.title, b.id)),
+        );
     return List.unmodifiable([
       for (final item in ranked.take(5))
         IndicatorEntry(
@@ -622,20 +743,23 @@ class _Activity {
           (goal.measure.direction != GoalDirection.atMost &&
               goal.measure.kind != GoalMeasureKind.completionRate);
     }).toList();
-    final reached = counted
-        .where(
-          (goal) => switch (goal.progress.current!.result) {
-            GoalResult.met || GoalResult.exceeded => true,
-            _ => false,
-          },
-        )
-        .length;
+    final reached = counted.where(_isReached).length;
     return IndicatorReading(
       indicator: indicator,
       span: span,
       value: counted.isEmpty ? null : reached.toDouble(),
       whole: counted.length.toDouble(),
       status: counted.isEmpty ? IndicatorStatus.noGoals : IndicatorStatus.ready,
+      rows: input.detailed
+          ? List.unmodifiable([
+              for (final goal in active)
+                IndicatorGoalRow(
+                  goal,
+                  counted: counted.contains(goal),
+                  reached: counted.contains(goal) && _isReached(goal),
+                ),
+            ])
+          : const [],
       entries: indicator.view == IndicatorView.list || counted.isEmpty
           ? List.unmodifiable([
               for (final goal in active)
@@ -649,6 +773,27 @@ class _Activity {
           : const [],
     );
   }
+}
+
+bool _isReached(GoalStanding standing) =>
+    switch (standing.progress.current!.result) {
+      GoalResult.met || GoalResult.exceeded => true,
+      _ => false,
+    };
+
+int _largestFirst((double, String, String) a, (double, String, String) b) {
+  final value = b.$1.compareTo(a.$1);
+  if (value != 0) return value;
+  final name = a.$2.toLowerCase().compareTo(b.$2.toLowerCase());
+  return name != 0 ? name : a.$3.compareTo(b.$3);
+}
+
+List<IndicatorRow> _byDay(List<IndicatorOccurrenceRow> rows) {
+  rows.sort((a, b) {
+    final day = a.date.compareTo(b.date);
+    return day != 0 ? day : a.title.compareTo(b.title);
+  });
+  return List.unmodifiable(rows);
 }
 
 IndicatorReading _missing(
@@ -689,10 +834,13 @@ OccurrenceCounts _countsIn(
   return (planned: planned, completed: completed);
 }
 
+Iterable<OccurrenceSlot> _completedSlots(List<OccurrenceSlot> slots) =>
+    slots.where((slot) => slot.completed && !slot.deleted);
+
 _DailyValues _completedByDay(List<OccurrenceSlot> slots) {
   final days = <LocalDate, double>{};
-  for (final slot in slots) {
-    if (slot.completed && !slot.deleted) _add(days, slot.effectiveDate, 1);
+  for (final slot in _completedSlots(slots)) {
+    _add(days, slot.effectiveDate, 1);
   }
   return days;
 }
