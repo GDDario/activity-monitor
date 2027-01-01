@@ -413,6 +413,31 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('one goal names its unit in Portuguese', (tester) async {
+    await _pump(
+      tester,
+      pt: true,
+      _reading(
+        measure: IndicatorMeasure.goal,
+        source: const IndicatorSource.goal('goal'),
+        view: IndicatorView.progress,
+        goal: (
+          goal: testGoal('Ler', kind: GoalMeasureKind.metric, metric: 'pages'),
+          progress: GoalProgress(
+            current: GoalPeriodResult(
+              start: LocalDate(2026, 12, 20),
+              end: _saturday,
+              target: 10,
+              actual: 2,
+              result: GoalResult.inProgress,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('2 de 10 páginas'), findsOneWidget);
+  });
+
   testWidgets('one goal as a number shows the amount, not the percentage', (
     tester,
   ) async {

@@ -30,6 +30,14 @@ Set<String> goalTypeUnits(TaskType type) => {
     metric.unit,
 };
 
+/// The units the built-in types supply, which are shown in the application's
+/// language (REQ-GOL-048).
+final suppliedGoalUnits = {
+  for (final type in builtinTaskTypes())
+    for (final unit in goalTypeUnits(type))
+      if (unit.isNotEmpty) unit,
+};
+
 /// Why a task with [setup] and the [metrics] of [goalMetricChoices] cannot
 /// provide [measure], or null if it can. Metric goals also need their [unit]; a
 /// blank unit matches only a blank one.

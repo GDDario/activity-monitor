@@ -147,8 +147,9 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
                     ),
                   for (final group in groups) ...[
                     _Heading(strings.cadence(group.cadence)),
-                    for (final total in group.totals)
-                      GoalTotalsRow(total: total),
+                    for (final MapEntry(key: total, value: name)
+                        in strings.totalNames(group.totals).entries)
+                      GoalTotalsRow(total: total, title: name),
                     for (final (:goal, :progress) in group.goals)
                       GoalCard(
                         key: ValueKey('goal-${goal.id.value}'),
