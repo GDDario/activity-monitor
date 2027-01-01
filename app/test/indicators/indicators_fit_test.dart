@@ -71,6 +71,13 @@ final _everyKind = [
       period: period,
     ),
   _indicator('ranking', IndicatorMeasure.trackedTime, IndicatorView.ranking),
+  for (final period in IndicatorPeriod.values.skip(1))
+    _indicator(
+      'rate bars by ${period.name}',
+      IndicatorMeasure.completionRate,
+      IndicatorView.overTime,
+      period: period,
+    ),
   _indicator('rate', IndicatorMeasure.completionRate, IndicatorView.progress),
   _indicator('reached', IndicatorMeasure.goalsReached, IndicatorView.progress),
   _indicator(
@@ -98,6 +105,26 @@ final _everyKind = [
     source: const IndicatorSource.goal('empty-rate'),
   ),
   _indicator('list', IndicatorMeasure.goalsReached, IndicatorView.list),
+  _indicator('open list', IndicatorMeasure.openTasks, IndicatorView.list),
+  _indicator(
+    'open by quarter',
+    IndicatorMeasure.openTasks,
+    IndicatorView.number,
+    period: IndicatorPeriod.quarter,
+  ),
+  _indicator('overdue list', IndicatorMeasure.overdueTasks, IndicatorView.list),
+  _indicator('open empty', IndicatorMeasure.openTasks, IndicatorView.number),
+  _indicator(
+    'overdue empty',
+    IndicatorMeasure.overdueTasks,
+    IndicatorView.number,
+  ),
+  _indicator('open ranking', IndicatorMeasure.openTasks, IndicatorView.ranking),
+  _indicator(
+    'overdue ranking',
+    IndicatorMeasure.overdueTasks,
+    IndicatorView.ranking,
+  ),
   _indicator(
     'nothing planned',
     IndicatorMeasure.completionRate,
@@ -143,7 +170,8 @@ IndicatorReading? _reading(IndicatorCalculation input, Indicator indicator) {
   IndicatorReading reading({
     double? value,
     double? whole,
-    List<double> parts = const [],
+    List<double?> parts = const [],
+    List<double> partWholes = const [],
     List<IndicatorEntry> entries = const [],
     IndicatorStatus status = IndicatorStatus.ready,
     GoalStanding? goal,
@@ -154,6 +182,7 @@ IndicatorReading? _reading(IndicatorCalculation input, Indicator indicator) {
     previous: value,
     whole: whole,
     parts: parts,
+    partWholes: partWholes,
     entries: entries,
     status: status,
     goal: goal,
@@ -192,7 +221,45 @@ IndicatorReading? _reading(IndicatorCalculation input, Indicator indicator) {
     ),
     'nothing planned' => reading(status: IndicatorStatus.nothingPlanned),
     'no goals' => reading(status: IndicatorStatus.noGoals),
+    'overdue empty' => reading(value: 0),
+    'open empty' => reading(value: 0),
+    'open by quarter' => reading(value: 12),
+    'open list' => reading(
+      value: 7,
+      entries: [
+        for (var i = 0; i < 5; i++)
+          IndicatorEntry(title: _long, date: input.today),
+      ],
+    ),
+    'overdue list' => reading(
+      value: 7,
+      entries: [
+        for (var i = 0; i < 5; i++)
+          IndicatorEntry(title: _long, date: input.today),
+      ],
+    ),
+    'open ranking' => reading(
+      value: 2,
+      entries: const [IndicatorEntry(title: _long, value: 2)],
+    ),
+    'overdue ranking' => reading(
+      value: 2,
+      entries: const [IndicatorEntry(title: _long, value: 2)],
+    ),
     'missing source' => reading(status: IndicatorStatus.sourceMissing),
+    final id when id.startsWith('rate bars') => reading(
+      value: 1,
+      whole: 24000,
+      // Nothing planned, zero, half and all, in turn.
+      parts: List.generate(
+        span.parts.length,
+        (i) => [null, .0, .5, 1.0][i % 4],
+      ),
+      partWholes: List.generate(
+        span.parts.length,
+        (i) => i % 4 == 0 ? 0 : 24000,
+      ),
+    ),
     final id when id.startsWith('bars') => reading(
       value: 4452000,
       parts: List.generate(span.parts.length, (i) => 15600.0 * (i % 5)),
@@ -222,6 +289,7 @@ Future<WideApp> _open(
   FitConfig c, [
   List<Indicator>? indicators,
 ]) async {
+  _reduceMotion(tester);
   final app = _app(indicators);
   await app.pump(tester, size: c.size, pt: c.pt, dark: c.dark, scale: c.scale);
   await app.go(tester, '/indicators');
@@ -283,8 +351,8 @@ Future<void> _panelAction(
 Finder _inDialog(Finder matching) =>
     find.descendant(of: find.byType(Dialog).last, matching: matching);
 
-/// The sidebar's moving plant would keep `pumpAndSettle` going until the undo
-/// offer expires.
+/// The sidebar's moving plant would keep `pumpAndSettle` going: every step would
+/// be slow, and the undo offer would expire.
 void _reduceMotion(WidgetTester tester) {
   tester.platformDispatcher.accessibilityFeaturesTestValue =
       const FakeAccessibilityFeatures(disableAnimations: true);
@@ -292,7 +360,6 @@ void _reduceMotion(WidgetTester tester) {
 }
 
 Future<WideApp> _removeFirst(WidgetTester tester, FitConfig c) async {
-  _reduceMotion(tester);
   final app = await _open(tester, c, _everyKind);
   final tile = find.byKey(ValueKey(_everyKind.first.id));
   await tester.scrollUntilVisible(
@@ -379,11 +446,11 @@ final _screens = <String, Future<void> Function(WidgetTester, FitConfig)>{
         )
         .first;
     Finder title(int i) => find.text(_everyKind[i].name!);
-    for (final i in [0, _everyKind.length - 1]) {
+    for (var i = 0; i < _everyKind.length; i++) {
       await tester.scrollUntilVisible(title(i), 250, scrollable: list);
       await reach(tester, [title(i)]);
+      _expectReadable(tester);
     }
-    _expectReadable(tester);
     final menu = find.descendant(
       of: find.byType(IndicatorTile).last,
       matching: find.byTooltip(

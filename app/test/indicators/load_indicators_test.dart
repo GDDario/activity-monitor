@@ -105,6 +105,49 @@ void main() {
   Future<IndicatorReading> read(Indicator indicator) async =>
       (await loader.execute([indicator], viewed)).readings.single;
 
+  test('loads old one-time slots and uses now in a past panel', () async {
+    final id = TaskId('study');
+    final old = LocalDate(2025, 1, 1);
+    final setup = TrackingSetup(type: study);
+    tracking.setups[id.value] = setup;
+    tasks.tasks[id] = Task(
+      id: id,
+      title: TaskTitle('Study'),
+      tracking: setup,
+      schedule: TaskSchedule(
+        cadence: TaskCadence.oneTime,
+        recurrenceEnabled: false,
+        startDate: old,
+      ),
+    );
+    final occurrence = TaskOccurrence(
+      id: OccurrenceId('old'),
+      taskId: id,
+      scheduledDate: old,
+      effectiveDate: old,
+    );
+    tasks.occurrences[occurrence.id] = occurrence;
+    final indicators = [
+      _indicator(IndicatorMeasure.openTasks),
+      _indicator(IndicatorMeasure.overdueTasks),
+    ];
+    Future<List<IndicatorReading>> load() async => (await loader.execute(
+      indicators,
+      viewed,
+      asOf: LocalDate(2026, 12, 1),
+    )).readings;
+    expect((await load()).map((r) => r.value), [0, 1]);
+    tasks.occurrences[occurrence.id] = occurrence.copyWith(
+      effectiveDate: LocalDate(2027, 1, 8),
+    );
+    expect((await load()).map((r) => r.value), [1, 0]);
+    tasks.occurrences[occurrence.id] = occurrence.copyWith(
+      effectiveDate: LocalDate(2027, 1, 8),
+      completed: true,
+    );
+    expect((await load()).map((r) => r.value), [0, 0]);
+  });
+
   test('loads a closed past month with the whole preceding month', () async {
     final result = await loader.execute(
       [_indicator(IndicatorMeasure.sessions)],

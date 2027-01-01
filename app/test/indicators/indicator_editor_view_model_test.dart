@@ -54,6 +54,43 @@ void main() {
     });
   });
 
+  test('offers outstanding measures and previews a wide list', () async {
+    await editor.load();
+    for (final measure in [
+      IndicatorMeasure.openTasks,
+      IndicatorMeasure.overdueTasks,
+    ]) {
+      editor.setMeasure(
+        editor.measures.singleWhere((choice) => choice.measure == measure),
+      );
+      expect(
+        editor.views,
+        containsAll([
+          IndicatorView.number,
+          IndicatorView.ranking,
+          IndicatorView.list,
+        ]),
+      );
+      editor.setView(IndicatorView.list);
+      await editor.refreshPreview();
+      expect(editor.result()!.wide, isTrue);
+      expect(editor.preview?.value, 0);
+    }
+  });
+
+  test('overdue tasks take no period', () async {
+    await editor.load();
+    IndicatorMeasureChoice choice(IndicatorMeasure measure) =>
+        editor.measures.singleWhere((c) => c.measure == measure);
+    editor.setPeriod(IndicatorPeriod.month);
+    editor.setMeasure(choice(IndicatorMeasure.openTasks));
+    expect(editor.periodChoice, isTrue);
+    expect(editor.period, IndicatorPeriod.month);
+    editor.setMeasure(choice(IndicatorMeasure.overdueTasks));
+    expect(editor.periodChoice, isFalse);
+    expect(editor.period, isNull);
+  });
+
   test('offers each additive field and its own type and tasks', () async {
     await editor.load();
     final pages = editor.measures.singleWhere(
@@ -103,6 +140,21 @@ void main() {
     editor.setPeriod(IndicatorPeriod.day);
     expect(editor.views, isNot(contains(IndicatorView.overTime)));
     expect(editor.result()!.view, IndicatorView.number);
+  });
+
+  test('a completion rate is offered over the period, not a day', () async {
+    await editor.load();
+    editor.setMeasure(
+      editor.measures.singleWhere(
+        (m) => m.measure == IndicatorMeasure.completionRate,
+      ),
+    );
+    editor.setView(IndicatorView.overTime);
+    final saved = editor.result()!;
+    expect((saved.view, saved.wide), (IndicatorView.overTime, true));
+    editor.setPeriod(IndicatorPeriod.day);
+    expect(editor.views, {IndicatorView.number, IndicatorView.progress});
+    expect(editor.view, IndicatorView.number);
   });
 
   test('One goal starts as progress with a goal source', () async {

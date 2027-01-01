@@ -18,6 +18,7 @@ void main() {
         '0002_indicator_panels',
         '0003_focus_revision',
         '0004_goal_kinds',
+        '0005_open_overdue',
       ],
     );
   });

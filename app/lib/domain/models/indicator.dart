@@ -6,6 +6,8 @@ enum IndicatorMeasure {
   trackedTime,
   sessions,
   activeDays,
+  openTasks,
+  overdueTasks,
   field,
   goalsReached,
   goal,
@@ -42,16 +44,17 @@ bool requiresWideIndicator(IndicatorView view) => switch (view) {
 
 Set<IndicatorView> viewsFor(IndicatorMeasure measure, IndicatorSource source) {
   final views = {IndicatorView.number};
-  if ({
+  final additive = {
     IndicatorMeasure.completedTasks,
     IndicatorMeasure.trackedTime,
     IndicatorMeasure.sessions,
     IndicatorMeasure.field,
-  }.contains(measure)) {
+  }.contains(measure);
+  if (additive || measure == IndicatorMeasure.completionRate) {
     views.add(IndicatorView.overTime);
-    if (source.kind != IndicatorSourceKind.task) {
-      views.add(IndicatorView.ranking);
-    }
+  }
+  if (additive && source.kind != IndicatorSourceKind.task) {
+    views.add(IndicatorView.ranking);
   }
   if ({
     IndicatorMeasure.completionRate,
@@ -61,6 +64,13 @@ Set<IndicatorView> viewsFor(IndicatorMeasure measure, IndicatorSource source) {
     views.add(IndicatorView.progress);
   }
   if (measure == IndicatorMeasure.goalsReached) views.add(IndicatorView.list);
+  if (measure == IndicatorMeasure.openTasks ||
+      measure == IndicatorMeasure.overdueTasks) {
+    views.add(IndicatorView.list);
+    if (source.kind != IndicatorSourceKind.task) {
+      views.add(IndicatorView.ranking);
+    }
+  }
   return Set.unmodifiable(views);
 }
 

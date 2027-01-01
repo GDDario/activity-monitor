@@ -97,6 +97,22 @@ class IndicatorStrings {
       tr('Nothing planned in this period.', 'Nada planejado neste período.');
   String get nothingRecorded =>
       tr('Nothing recorded in this period.', 'Nada registrado neste período.');
+  String get nothingLate => tr('Nothing is late.', 'Nada está atrasado.');
+  String get nothingOpen =>
+      tr('Nothing left in this period.', 'Nada mais neste período.');
+  String get now => tr('Now', 'Agora');
+  String andMore(int count) => tr('and $count more', 'e mais $count');
+  String? measureExplanation(IndicatorMeasure measure) => switch (measure) {
+    IndicatorMeasure.openTasks => tr(
+      'Planned tasks left in this period.',
+      'Tarefas planejadas que faltam neste período.',
+    ),
+    IndicatorMeasure.overdueTasks => tr(
+      'Past tasks still waiting to be done.',
+      'Tarefas anteriores que ainda faltam fazer.',
+    ),
+    _ => null,
+  };
   String missing(IndicatorReading reading) {
     final reason =
         reading.missingSource ??
@@ -363,6 +379,8 @@ class IndicatorStrings {
     IndicatorMeasure.trackedTime => tr('Tracked time', 'Tempo registrado'),
     IndicatorMeasure.sessions => tr('Sessions', 'Sessões'),
     IndicatorMeasure.activeDays => tr('Active days', 'Dias ativos'),
+    IndicatorMeasure.openTasks => tr('Open tasks', 'Tarefas em aberto'),
+    IndicatorMeasure.overdueTasks => tr('Overdue tasks', 'Tarefas atrasadas'),
     IndicatorMeasure.field => tr('Progress field', 'Campo de progresso'),
     IndicatorMeasure.goalsReached => tr('Goals reached', 'Metas alcançadas'),
     IndicatorMeasure.goal => tr('One goal', 'Uma meta'),
@@ -532,7 +550,8 @@ class IndicatorStrings {
   };
 
   String noComparison(IndicatorPeriod period) =>
-      comparison(tr('Nothing planned', 'Nada planejado'), period);
+      comparison(nonePlanned, period);
+  String get nonePlanned => tr('Nothing planned', 'Nada planejado');
 
   String number(num value) =>
       value < 0 ? '−${progress.number(-value)}' : progress.number(value);
@@ -633,6 +652,24 @@ class IndicatorStrings {
       tr('Each in its own period', 'Cada uma no seu período');
   String get others => tr('Others', 'Outros');
   String get upcoming => tr('Upcoming', 'Ainda por vir');
+
+  /// The counts behind a rate of [whole] planned occurrences.
+  String rateCounts(double rate, double whole) =>
+      planned((rate * whole).round(), whole);
+
+  /// What the bar of one part says. A null [value] is a part without a bar.
+  String partDetail(
+    IndicatorReading reading,
+    int index,
+    double? value, {
+    required bool later,
+  }) {
+    final rate = reading.indicator.measure == IndicatorMeasure.completionRate;
+    if (value == null) return rate && !later ? nonePlanned : upcoming;
+    final figure = amount(reading, value, withUnit: true);
+    if (!rate) return figure;
+    return '$figure, ${rateCounts(value, reading.partWholes[index])}';
+  }
 
   String updatedAt(DateTime instant, {required bool use24HourClock}) {
     final time = material.formatTimeOfDay(
