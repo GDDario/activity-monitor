@@ -50,6 +50,7 @@ class ProgressStrings {
   String get noTasks => tr('No linked tasks', 'Nenhuma tarefa vinculada');
   String get noTarget =>
       tr('No target for this period', 'Sem alvo neste período');
+  String get noReading => tr('No reading', 'Sem leitura');
   String get overlap => tr(
     'Some goals overlap. Shared activity counts only once.',
     'Algumas metas se sobrepõem. A atividade compartilhada conta uma única vez.',
@@ -115,6 +116,15 @@ class ProgressStrings {
   String total(GoalMeasureKind measure, String? unit, {String? namedUnit}) {
     final counted = switch (measure) {
       GoalMeasureKind.time => tr('Time', 'Tempo'),
+      GoalMeasureKind.completionRate => tr(
+        'Completion rate',
+        'Taxa de conclusão',
+      ),
+      GoalMeasureKind.level => tr('Level', 'Nível'),
+      GoalMeasureKind.finishedTasks => tr(
+        'Finished tasks',
+        'Tarefas concluídas',
+      ),
       GoalMeasureKind.sessions => tr('Sessions', 'Sessões'),
       GoalMeasureKind.activeDays => tr('Active days', 'Dias ativos'),
       GoalMeasureKind.occurrences => tr(
@@ -134,9 +144,10 @@ class ProgressStrings {
   String amount(
     GoalMeasureKind measure,
     String? unit,
-    double actual,
+    double? actual,
     double? target,
   ) {
+    if (actual == null) return noReading;
     String value(double v) =>
         number(measure == GoalMeasureKind.time ? v / 60 : v);
     final counted = target == null
@@ -145,6 +156,13 @@ class ProgressStrings {
     final one = (target ?? actual) == 1;
     final noun = switch (measure) {
       GoalMeasureKind.time => 'min',
+      GoalMeasureKind.completionRate => '%',
+      GoalMeasureKind.level =>
+        unit == null || unit.isEmpty ? '' : unitName(unit),
+      GoalMeasureKind.finishedTasks => tr(
+        'finished tasks',
+        'tarefas concluídas',
+      ),
       GoalMeasureKind.sessions =>
         one ? tr('session', 'sessão') : tr('sessions', 'sessões'),
       GoalMeasureKind.activeDays =>
@@ -373,6 +391,12 @@ class ProgressStrings {
 
   String measure(GoalMeasureKind measure) => switch (measure) {
     GoalMeasureKind.time => tr('Tracked time', 'Tempo registrado'),
+    GoalMeasureKind.completionRate => tr(
+      'Completion rate',
+      'Taxa de conclusão',
+    ),
+    GoalMeasureKind.level => tr('Level', 'Nível'),
+    GoalMeasureKind.finishedTasks => tr('Finished tasks', 'Tarefas concluídas'),
     GoalMeasureKind.sessions => tr('Sessions', 'Sessões'),
     GoalMeasureKind.activeDays => tr('Active days', 'Dias ativos'),
     GoalMeasureKind.occurrences => tr(

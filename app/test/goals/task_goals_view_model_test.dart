@@ -86,6 +86,29 @@ void main() {
   GoalLinkOption option(String id) =>
       model.options.singleWhere((o) => o.goal.id.value == id);
 
+  test(
+    'type sources are not offered and cannot be linked from a task',
+    () async {
+      goals.goals.add(
+        Goal(
+          id: GoalId('type'),
+          title: 'Type',
+          measure: const GoalMeasure(GoalMeasureKind.time),
+          cadence: GoalCadence.week,
+          startDate: LocalDate(2027, 1, 4),
+          sourceTypeId: 'study',
+          tasks: [],
+          targets: [GoalTarget(LocalDate(2027, 1, 4), 1)],
+        ),
+      );
+      await model.load();
+      expect(model.unavailable, isFalse);
+      expect(model.options, isEmpty);
+      expect(await model.link(GoalId('type')), isFalse);
+      expect(goals.goals.single.tasks, isEmpty);
+    },
+  );
+
   test('lists linked goals with this period and offers the others', () async {
     goals.goals.addAll([
       testGoal('mine'),

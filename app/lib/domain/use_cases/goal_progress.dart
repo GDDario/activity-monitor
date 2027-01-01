@@ -35,6 +35,7 @@ class GoalPeriodResult {
     required this.target,
     required this.actual,
     required this.result,
+    this.isLevel = false,
   });
   final LocalDate start;
 
@@ -44,22 +45,24 @@ class GoalPeriodResult {
   /// `null` when no target revision applies yet.
   final double? target;
 
-  /// In seconds for time goals.
-  final double actual;
+  /// In seconds for time goals; `null` when there is no reading.
+  final double? actual;
+  final bool isLevel;
 
-  /// `null` for a closed period without a target, which can be neither met nor
-  /// missed.
+  /// `null` for a closed period without a target or reading.
   final GoalResult? result;
 
-  /// Never below zero; `null` without a target.
-  double? get remaining => switch (target) {
-    final target? => math.max(0, target - actual),
-    null => null,
+  /// Never below zero; `null` without a target or reading.
+  double? get remaining => switch ((target, actual)) {
+    (final target?, final actual?) => math.max(0, target - actual),
+    _ => null,
   };
 
-  /// May exceed 100; `null` without a positive target (REQ-GOL-035).
-  double? get percent => switch (target) {
-    final target? when target > 0 => actual / target * 100,
+  /// May exceed 100; `null` without a reading or positive target, or for a
+  /// level (REQ-GOL-035).
+  double? get percent => switch ((target, actual)) {
+    (final target?, final actual?) when target > 0 && !isLevel =>
+      actual / target * 100,
     _ => null,
   };
 }
@@ -111,7 +114,8 @@ class GoalProgress {
 
   /// Schedule variance: ahead when positive.
   double? get variance => switch ((current, expected)) {
-    (final current?, final expected?) => current.actual - expected,
+    (final current?, final expected?) when current.actual != null =>
+      current.actual! - expected,
     _ => null,
   };
 }
@@ -172,6 +176,7 @@ GoalProgress goalProgress(
       end: span.end,
       target: target,
       actual: actual,
+      isLevel: goal.measure.kind == GoalMeasureKind.level,
       result: _result(goal, span, target, actual, closed: closed),
     );
   }
@@ -202,7 +207,14 @@ GoalProgress goalProgress(
     final remainingDays = _eligibleDays(goal, from, end);
     final scheduled =
         goal.cadence == GoalCadence.fixed || goal.cadence == GoalCadence.year;
-    if (scheduled && current!.target != null) {
+    final supportsPace =
+        goal.measure.direction == GoalDirection.atLeast &&
+        goal.measure.kind != GoalMeasureKind.level &&
+        goal.measure.kind != GoalMeasureKind.completionRate;
+    if (supportsPace &&
+        scheduled &&
+        current!.target != null &&
+        current.actual != null) {
       final total = _eligibleDays(
         goal,
         _later(span.start, goal.startDate),
@@ -212,7 +224,8 @@ GoalProgress goalProgress(
       if (total > 0) expected = current.target! * elapsed / total;
     }
     final remaining = current!.remaining;
-    if (!ended &&
+    if (supportsPace &&
+        !ended &&
         !archived &&
         remaining != null &&
         remaining > 0 &&
@@ -259,7 +272,12 @@ List<GoalTotal> goalTotals(
   final groups =
       <(GoalCadence, GoalMeasureKind, String?), List<(Goal, _Span)>>{};
   for (final goal in goals) {
-    if (goal.state != GoalState.active) continue;
+    if (goal.state != GoalState.active || goal.sourceTypeId != null) continue;
+    if (goal.measure.direction == GoalDirection.atMost ||
+        goal.measure.kind == GoalMeasureKind.completionRate ||
+        goal.measure.kind == GoalMeasureKind.level) {
+      continue;
+    }
     final span = _currentSpan(goal, today);
     if (span == null) continue;
     (groups[(goal.cadence, goal.measure.kind, goal.measure.unit)] ??= []).add((
@@ -331,8 +349,8 @@ _Span? _currentSpan(Goal goal, LocalDate today) {
 }
 
 /// Decimal values can add up to a hair off a target they reach exactly.
-double _reaching(double? target, double actual) =>
-    target != null && (actual - target).abs() <= target * 1e-9
+double? _reaching(double? target, double? actual) =>
+    target != null && actual != null && (actual - target).abs() <= target * 1e-9
     ? target
     : actual;
 
@@ -346,10 +364,25 @@ GoalResult? _result(
   Goal goal,
   _Span span,
   double? target,
-  double actual, {
+  double? actual, {
   required bool closed,
 }) {
+  if (!closed &&
+      (goal.measure.direction == GoalDirection.atMost ||
+          goal.measure.kind == GoalMeasureKind.completionRate)) {
+    return GoalResult.inProgress;
+  }
+  if (actual == null && closed) return null;
   if (_onBreak(goal, span)) return GoalResult.onBreak;
+  if (actual == null) return GoalResult.inProgress;
+  if (goal.measure.direction == GoalDirection.atMost ||
+      goal.measure.kind == GoalMeasureKind.completionRate) {
+    if (target == null) return null;
+    if (goal.measure.direction == GoalDirection.atMost) {
+      return actual <= target ? GoalResult.met : GoalResult.notMet;
+    }
+    return actual >= target ? GoalResult.met : GoalResult.notMet;
+  }
   if (target != null) {
     if (actual > target) return GoalResult.exceeded;
     if (actual == target) return GoalResult.met;
@@ -414,9 +447,12 @@ GoalConsistency? _consistency(List<GoalPeriodResult> history) {
 bool _wholeUnits(Goal goal, GoalActivity activity) {
   switch (goal.measure.kind) {
     case GoalMeasureKind.time:
+    case GoalMeasureKind.completionRate:
+    case GoalMeasureKind.level:
       return false;
     case GoalMeasureKind.sessions ||
         GoalMeasureKind.activeDays ||
+        GoalMeasureKind.finishedTasks ||
         GoalMeasureKind.occurrences:
       return true;
     case GoalMeasureKind.metric:

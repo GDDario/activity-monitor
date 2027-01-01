@@ -82,6 +82,60 @@ void main() {
       });
   });
 
+  test('editing a type goal preserves its source and direction', () async {
+    _goals.goals.add(
+      Goal(
+        id: GoalId('type'),
+        title: 'Type goal',
+        measure: const GoalMeasure(
+          GoalMeasureKind.metric,
+          unit: 'pages',
+          direction: GoalDirection.atMost,
+        ),
+        cadence: GoalCadence.week,
+        startDate: _today,
+        sourceTypeId: 'book',
+        sourceFieldId: 'pages',
+        tasks: [],
+        targets: [GoalTarget(_today, 10)],
+      ),
+    );
+    final model = await _open('type');
+    model.setTitle('Edited');
+    expect(await model.save(), isTrue);
+    final saved = _goals.saves.single.$1;
+    expect(saved.sourceTypeId, 'book');
+    expect(saved.sourceFieldId, 'pages');
+    expect(saved.measure.direction, GoalDirection.atMost);
+  });
+
+  test('editing a level keeps its reading, direction and metric', () async {
+    _goals.goals.add(
+      Goal(
+        id: GoalId('level'),
+        title: 'Level',
+        measure: const GoalMeasure(
+          GoalMeasureKind.level,
+          unit: 'kg',
+          reading: GoalReading.best,
+          direction: GoalDirection.atMost,
+        ),
+        cadence: GoalCadence.week,
+        startDate: _today,
+        tasks: [GoalTaskLink(_study, metricId: 'weight')],
+        targets: [GoalTarget(_today, 10)],
+      ),
+    );
+    final model = await _open('level');
+    model.setTitle('Edited');
+    expect(await model.save(), isTrue);
+    final saved = _goals.saves.single.$1;
+    expect(saved.measure.reading, GoalReading.best);
+    expect(saved.measure.direction, GoalDirection.atMost);
+    expect(saved.measure.unit, 'kg');
+    expect(saved.tasks.single.metricId, 'weight');
+  });
+
   group('creating', () {
     test(
       'new linked task stays selected on retry and excludes unchecked drafts',

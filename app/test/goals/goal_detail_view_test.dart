@@ -185,6 +185,90 @@ void main() {
   });
 
   group('current period', () {
+    for (final width in [320.0, 390.0, 840.0, 1280.0, 1920.0]) {
+      for (final pt in [false, true]) {
+        for (final dark in [false, true]) {
+          testWidgets('missing reading details fit $width pt=$pt dark=$dark', (
+            tester,
+          ) async {
+            _goals.goals.add(
+              Goal(
+                id: GoalId('fit-rate'),
+                title: 'Rate',
+                measure: const GoalMeasure(GoalMeasureKind.completionRate),
+                cadence: GoalCadence.week,
+                startDate: LocalDate(2027, 1, 17),
+                tasks: [GoalTaskLink(TaskId('study'))],
+                targets: [GoalTarget(LocalDate(2027, 1, 17), 50)],
+              ),
+            );
+            await _pump(
+              tester,
+              'fit-rate',
+              pt: pt,
+              dark: dark,
+              size: Size(width, 900),
+              scale: width == 320 ? 2 : 1,
+            );
+            expect(find.text(pt ? 'Sem leitura' : 'No reading'), findsWidgets);
+            expect(tester.takeException(), isNull);
+          });
+        }
+      }
+    }
+    for (final pt in [false, true]) {
+      testWidgets('a limit has no remaining or pace wording ($pt)', (
+        tester,
+      ) async {
+        _goals.goals.add(
+          Goal(
+            id: GoalId('limit'),
+            title: 'Limit',
+            measure: const GoalMeasure(
+              GoalMeasureKind.sessions,
+              direction: GoalDirection.atMost,
+            ),
+            cadence: GoalCadence.week,
+            startDate: LocalDate(2027, 1, 4),
+            tasks: [GoalTaskLink(TaskId('study'))],
+            targets: [GoalTarget(LocalDate(2027, 1, 4), 2)],
+          ),
+        );
+        await _pump(tester, 'limit', pt: pt);
+        expect(
+          find.textContaining(pt ? 'Restante:' : 'Remaining:'),
+          findsNothing,
+        );
+        expect(
+          find.textContaining(pt ? 'Para alcançar:' : 'To reach it:'),
+          findsNothing,
+        );
+      });
+      testWidgets(
+        'a missing reading is named without claiming a missing target ($pt)',
+        (tester) async {
+          _goals.goals.add(
+            Goal(
+              id: GoalId('rate'),
+              title: 'Rate',
+              measure: const GoalMeasure(GoalMeasureKind.completionRate),
+              cadence: GoalCadence.week,
+              startDate: LocalDate(2027, 1, 4),
+              tasks: [GoalTaskLink(TaskId('study'))],
+              targets: [GoalTarget(LocalDate(2027, 1, 4), 50)],
+            ),
+          );
+          await _pump(tester, 'rate', pt: pt);
+          expect(find.text(pt ? 'Sem leitura' : 'No reading'), findsWidgets);
+          expect(
+            find.text(
+              pt ? 'Sem alvo neste período' : 'No target for this period',
+            ),
+            findsNothing,
+          );
+        },
+      );
+    }
     for (final pt in [false, true]) {
       testWidgets('shows amount, remaining, percent, pace Portuguese=$pt', (
         tester,

@@ -18,6 +18,7 @@ import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/value_objects/goal_id.dart';
 import 'package:app/domain/value_objects/local_date.dart';
+import 'package:app/domain/value_objects/task_id.dart';
 import 'package:app/ui/core/theme/activity_theme.dart';
 import 'package:app/ui/progress/views/goal_editor_sheet.dart';
 
@@ -144,6 +145,88 @@ void _expectIn(Finder container, String text) => expect(
 );
 
 void main() {
+  for (final width in [320.0, 390.0, 840.0, 1280.0, 1920.0]) {
+    for (final pt in [false, true]) {
+      for (final dark in [false, true]) {
+        for (final measure in [
+          const GoalMeasure(GoalMeasureKind.completionRate),
+          const GoalMeasure(
+            GoalMeasureKind.level,
+            unit: 'kg',
+            reading: GoalReading.latest,
+          ),
+          const GoalMeasure(GoalMeasureKind.finishedTasks),
+          const GoalMeasure(
+            GoalMeasureKind.sessions,
+            direction: GoalDirection.atMost,
+          ),
+        ]) {
+          testWidgets(
+            'saved ${measure.kind.name} editor fits $width pt=$pt dark=$dark',
+            (tester) async {
+              final level = measure.kind == GoalMeasureKind.level;
+              _goals.goals.add(
+                Goal(
+                  id: GoalId('fit'),
+                  title: 'Fit',
+                  measure: measure,
+                  cadence: GoalCadence.week,
+                  startDate: LocalDate(2027, 1, 17),
+                  sourceTypeId: level ? null : 'type',
+                  tasks: level
+                      ? [GoalTaskLink(TaskId('study'), metricId: 'weight')]
+                      : [],
+                  targets: [GoalTarget(LocalDate(2027, 1, 17), 1)],
+                ),
+              );
+              await _open(
+                tester,
+                id: 'fit',
+                pt: pt,
+                dark: dark,
+                size: Size(width, 900),
+                scale: width == 320 ? 2 : 1,
+              );
+              expect(find.byType(GoalEditorSheet), findsOneWidget);
+              expect(tester.takeException(), isNull);
+            },
+          );
+        }
+      }
+    }
+  }
+  for (final pt in [false, true]) {
+    testWidgets('a stored rate opens and keeps its source ($pt)', (
+      tester,
+    ) async {
+      _goals.goals.add(
+        Goal(
+          id: GoalId('rate'),
+          title: 'Rate',
+          measure: const GoalMeasure(GoalMeasureKind.completionRate),
+          cadence: GoalCadence.week,
+          startDate: LocalDate(2027, 1, 17),
+          sourceTypeId: 'study',
+          tasks: [],
+          targets: [GoalTarget(LocalDate(2027, 1, 17), 50)],
+        ),
+      );
+      await _open(tester, id: 'rate', pt: pt);
+      expect(
+        find.text(pt ? 'Taxa de conclusão' : 'Completion rate'),
+        findsWidgets,
+      );
+      await _tap(
+        tester,
+        find.widgetWithText(FilledButton, pt ? 'Salvar' : 'Save'),
+      );
+      expect(_goals.saves.single.$1.sourceTypeId, 'study');
+      expect(
+        _goals.saves.single.$1.measure.kind,
+        GoalMeasureKind.completionRate,
+      );
+    });
+  }
   for (final pt in [false, true]) {
     testWidgets('saved readings and refusal are explained ($pt)', (
       tester,

@@ -73,7 +73,7 @@ class GoalRepository {
     int? expected,
     List<TaskDraft> newTasks = const [],
   }) async {
-    if (goal.tasks.isEmpty) {
+    if (goal.tasks.isEmpty && goal.sourceTypeId == null) {
       throw const GoalFailure('validation', {'tasks': 'required'});
     }
     var state = GoalState.active;
@@ -303,6 +303,10 @@ Map<String, Object?> _encode(Goal goal) => {
   'description': goal.description,
   'measure': goal.measure.kind.name,
   'unit': goal.measure.unit,
+  'direction': goal.measure.direction.name,
+  'reading': goal.measure.reading?.name,
+  'source_type_id': goal.sourceTypeId,
+  'source_field_id': goal.sourceFieldId,
   'cadence': goal.cadence.name,
   'start_date': goal.startDate.toString(),
   'end_date': goal.endDate?.toString(),
@@ -342,6 +346,10 @@ Goal _decode(Map<Object?, Object?> row) {
     measure: GoalMeasure(
       GoalMeasureKind.values.byName(row['measure'] as String),
       unit: row['unit'] as String?,
+      direction: GoalDirection.values.byName(row['direction'] as String),
+      reading: row['reading'] == null
+          ? null
+          : GoalReading.values.byName(row['reading'] as String),
     ),
     cadence: GoalCadence.values.byName(row['cadence'] as String),
     startDate: date(row['start_date'])!,
@@ -349,6 +357,8 @@ Goal _decode(Map<Object?, Object?> row) {
     state: GoalState.values.byName(row['state'] as String),
     archivedOn: date(row['archived_on']),
     revision: row['revision'] as int,
+    sourceTypeId: row['source_type_id'] as String?,
+    sourceFieldId: row['source_field_id'] as String?,
     tasks: [
       for (final t in (row['tasks'] as List).cast<Map>())
         GoalTaskLink(

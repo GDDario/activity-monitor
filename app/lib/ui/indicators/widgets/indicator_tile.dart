@@ -125,6 +125,8 @@ class IndicatorTile extends StatelessWidget {
 
   List<Widget> _state(IndicatorStrings strings, _TileText format) => [
     ExcludeSemantics(child: Text(format.status!)),
+    if (reading.view == IndicatorView.list && reading.entries.isNotEmpty)
+      _GoalsList(reading),
     if (reading.status == IndicatorStatus.sourceMissing && actions != null)
       _sourceActions(strings),
     if (reading.status == IndicatorStatus.noGoals && onOpenProgress != null)
@@ -282,7 +284,11 @@ class _TileText {
     IndicatorStatus.ready => null,
     IndicatorStatus.nothingPlanned => strings.nothingPlanned,
     IndicatorStatus.noGoals =>
-      reading.span.isPast ? strings.noGoalsPast : strings.noGoals,
+      reading.entries.isNotEmpty
+          ? strings.noCountedGoals
+          : reading.span.isPast
+          ? strings.noGoalsPast
+          : strings.noGoals,
     IndicatorStatus.sourceMissing => strings.missing(reading),
   };
 

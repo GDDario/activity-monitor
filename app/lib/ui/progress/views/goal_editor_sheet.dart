@@ -214,7 +214,23 @@ class _Form extends StatelessWidget {
         label: strings.measureLabel,
         value: draft.measure,
         options: {
-          for (final m in GoalMeasureKind.values) m: strings.measure(m),
+          for (final m in [
+            GoalMeasureKind.time,
+            GoalMeasureKind.sessions,
+            GoalMeasureKind.activeDays,
+            GoalMeasureKind.occurrences,
+            GoalMeasureKind.metric,
+            if (!model.creating &&
+                ![
+                  GoalMeasureKind.time,
+                  GoalMeasureKind.sessions,
+                  GoalMeasureKind.activeDays,
+                  GoalMeasureKind.occurrences,
+                  GoalMeasureKind.metric,
+                ].contains(draft.measure))
+              draft.measure,
+          ])
+            m: strings.measure(m),
         },
         onChanged: model.creating ? model.setMeasure : null,
       ),

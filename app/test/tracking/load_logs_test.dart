@@ -291,7 +291,7 @@ void main() {
       activity,
       LocalDateRange(day, day),
       startOfDay: _startOfDay,
-    );
+    )!;
     expect(measured(saturday), 600);
     expect(measured(sunday), 2400);
   });

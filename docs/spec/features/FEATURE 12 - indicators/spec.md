@@ -111,6 +111,8 @@ the navigation of REQ-DSK-001 and of the compact drawer.
    reached. A period ending on a past selected date MUST be shown as closed.
    Current paused and archived states MUST be retained when viewing the past:
    they MUST be excluded from Goals reached and One goal MUST show their state.
+   Goals reached MUST exclude open at-most and completion rate goals from
+   both counts, while its list MUST continue to show them.
 
 8. **REQ-IND-008 — Sources:** Completed tasks, completion rate, tracked time,
    sessions and active days MUST accept everything, one task type, or one task. A

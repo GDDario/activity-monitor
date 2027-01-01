@@ -425,6 +425,23 @@ localized strings, and matching tests.
 
 ---
 
+## Task 32: Goal kinds and sources
+
+**What to build:** Define and store new measures, directions, readings, and
+type sources, preserving existing goals through a transactional migration.
+New measures and type sources return no reading until their
+calculation is implemented in subsequent work.
+**Acceptance criteria:** REQ-GOL-017, 018, 022, 034–039 and REQ-IND-007.
+**Dependencies:** Tasks 17–19
+
+- [x] Test domain validation and copying for every measure and source.
+- [x] Test upgrade, rollback, row order, indexes and cascading on real SQLite.
+- [x] Test storage round trips and rejection of links to type sources.
+- [x] Test null readings, limits, totals and Goals reached.
+- [x] Implement domain, migration, storage and calculation rules.
+- [x] Preserve new fields when editing and localize measure names.
+- [x] Run formatting, analysis and tests; verify acceptance criteria.
+
 **Review checkpoint:** Before handing these tasks to an agent, confirm the
 assumptions below and check that Task 1's schema fixture will be generated
 before Task 3 removes the old migrations.

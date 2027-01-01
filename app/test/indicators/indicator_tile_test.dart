@@ -414,6 +414,30 @@ void main() {
     expect(find.text('200%'), findsOneWidget);
   });
 
+  for (final pt in [false, true]) {
+    testWidgets('goals with no count remain visible in the list ($pt)', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _reading(
+          measure: IndicatorMeasure.goalsReached,
+          view: IndicatorView.list,
+          status: IndicatorStatus.noGoals,
+          entries: [IndicatorEntry(goal: goal)],
+        ),
+        pt: pt,
+      );
+      expect(find.text('Read daily'), findsOneWidget);
+      expect(
+        find.text(
+          pt ? 'Ainda não há metas para contar.' : 'No goals to count yet.',
+        ),
+        findsOneWidget,
+      );
+    });
+  }
+
   testWidgets('the goals chart announces the values of each goal', (
     tester,
   ) async {

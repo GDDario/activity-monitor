@@ -121,6 +121,145 @@ List<(GoalBreakKind, LocalDate, LocalDate?)> _breaks(Goal goal) => [
 ];
 
 void main() {
+  test('stores type sources and new goal kinds', () async {
+    final repository = (await _store()).open();
+    for (final kind in [
+      GoalMeasureKind.completionRate,
+      GoalMeasureKind.level,
+      GoalMeasureKind.finishedTasks,
+    ]) {
+      final level = kind == GoalMeasureKind.level;
+      final goal = Goal(
+        id: GoalId(kind.name),
+        title: kind.name,
+        measure: GoalMeasure(
+          kind,
+          unit: level ? 'kg' : null,
+          reading: level ? GoalReading.best : null,
+        ),
+        cadence: GoalCadence.week,
+        startDate: _thursday,
+        sourceTypeId: level ? null : 'type',
+        tasks: level ? [GoalTaskLink(TaskId('study'), metricId: 'weight')] : [],
+        targets: [GoalTarget(_thursday, 1)],
+      );
+      await repository.saveGoal(goal);
+      final loaded = await repository.loadGoal(goal.id);
+      expect(loaded.measure.kind, kind);
+      expect(loaded.measure.reading, goal.measure.reading);
+      expect(loaded.sourceTypeId, goal.sourceTypeId);
+    }
+  });
+
+  test('new kinds retain both supported source choices', () async {
+    final store = await _store();
+    for (final kind in [
+      GoalMeasureKind.completionRate,
+      GoalMeasureKind.finishedTasks,
+    ]) {
+      for (final byType in [false, true]) {
+        final goal = Goal(
+          id: GoalId('${kind.name}-$byType'),
+          title: kind.name,
+          measure: GoalMeasure(kind),
+          cadence: GoalCadence.week,
+          startDate: _thursday,
+          sourceTypeId: byType ? 'type' : null,
+          tasks: byType ? [] : [GoalTaskLink(TaskId('study'))],
+          targets: [GoalTarget(_thursday, 2)],
+        );
+        await store.open().saveGoal(goal);
+        final loaded = await store.open().loadGoal(goal.id);
+        expect(loaded.measure.kind, kind);
+        expect(loaded.sourceTypeId, goal.sourceTypeId);
+        expect(loaded.tasks.length, goal.tasks.length);
+      }
+    }
+    for (final reading in GoalReading.values) {
+      for (final direction in GoalDirection.values) {
+        final goal = Goal(
+          id: GoalId('${reading.name}-${direction.name}'),
+          title: 'Level',
+          measure: GoalMeasure(
+            GoalMeasureKind.level,
+            unit: 'kg',
+            reading: reading,
+            direction: direction,
+          ),
+          cadence: GoalCadence.week,
+          startDate: _thursday,
+          tasks: [GoalTaskLink(TaskId('study'), metricId: 'weight')],
+          targets: [GoalTarget(_thursday, 2)],
+        );
+        await store.open().saveGoal(goal);
+        final loaded = await store.open().loadGoal(goal.id);
+        expect(loaded.measure.reading, reading);
+        expect(loaded.measure.direction, direction);
+        expect(loaded.tasks.single.metricId, 'weight');
+      }
+    }
+  });
+
+  test('each additive measure retains its type source', () async {
+    final store = await _store();
+    for (final kind in [
+      GoalMeasureKind.time,
+      GoalMeasureKind.sessions,
+      GoalMeasureKind.activeDays,
+      GoalMeasureKind.occurrences,
+      GoalMeasureKind.metric,
+    ]) {
+      final metric = kind == GoalMeasureKind.metric;
+      final goal = Goal(
+        id: GoalId('type-${kind.name}'),
+        title: kind.name,
+        measure: GoalMeasure(
+          kind,
+          unit: metric ? 'kg' : null,
+          direction: GoalDirection.atMost,
+        ),
+        cadence: GoalCadence.week,
+        startDate: _thursday,
+        sourceTypeId: 'type',
+        sourceFieldId: metric ? 'weight' : null,
+        tasks: [],
+        targets: [GoalTarget(_thursday, 2)],
+      );
+      await store.open().saveGoal(goal);
+      final loaded = await store.open().loadGoal(goal.id);
+      expect(loaded.sourceTypeId, 'type');
+      expect(loaded.sourceFieldId, metric ? 'weight' : null);
+      expect(loaded.measure.direction, GoalDirection.atMost);
+    }
+  });
+
+  test('refuses linking a task to a type source', () async {
+    final repository = (await _store()).open();
+    final goal = Goal(
+      id: GoalId('type-goal'),
+      title: 'Type goal',
+      measure: const GoalMeasure(
+        GoalMeasureKind.metric,
+        unit: 'kg',
+        direction: GoalDirection.atMost,
+      ),
+      cadence: GoalCadence.week,
+      startDate: _thursday,
+      sourceTypeId: 'type',
+      sourceFieldId: 'weight',
+      tasks: [],
+      targets: [GoalTarget(_thursday, 1)],
+    );
+    await repository.saveGoal(goal);
+    final loaded = await repository.loadGoal(goal.id);
+    expect(loaded.sourceFieldId, 'weight');
+    expect(loaded.measure.direction, GoalDirection.atMost);
+    await expectLater(
+      repository.link(goal.id, TaskId('study'), metricId: 'weight'),
+      throwsA(isA<GoalFailure>().having((e) => e.code, 'code', 'validation')),
+    );
+    expect((await repository.loadGoal(goal.id)).tasks, isEmpty);
+  });
   test(
     'new linked task rolls back with goal links and retries atomically',
     () async {
@@ -879,6 +1018,21 @@ void main() {
   });
 
   group('database constraints', () {
+    test('source identifiers cannot consist of Unicode whitespace', () async {
+      final store = await _store();
+      store.sql((db) {
+        const sql =
+            "INSERT INTO goals(id,title,measure,unit,cadence,start_date,state,created_at_utc,source_type_id,source_field_id) VALUES ('x','X','metric','kg','week','2027-01-01','active','now',?,?)";
+        expect(
+          () => db.execute(sql, ['\u2003', 'weight']),
+          throwsA(isA<SqliteException>()),
+        );
+        expect(
+          () => db.execute(sql, ['type', '\u2003']),
+          throwsA(isA<SqliteException>()),
+        );
+      });
+    });
     const goal =
         'INSERT INTO goals(id,title,measure,unit,cadence,start_date,end_date,state,created_at_utc) VALUES ';
     String row({

@@ -32,7 +32,7 @@ void main() {
       expect(before.values, everyElement(isNotEmpty));
       expect(before['tasks']!.map((r) => r['tracking_setup']), ['{}', '{}']);
       migrateDatabase(db);
-      expect(db.select('PRAGMA user_version').single.values.single, 3);
+      expect(db.select('PRAGMA user_version').single.values.single, 4);
       expect(db.select('SELECT * FROM local_profile'), isEmpty);
       expect(rows(), before);
       expect(db.select('PRAGMA foreign_key_check'), isEmpty);
