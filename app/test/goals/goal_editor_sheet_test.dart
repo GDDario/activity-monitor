@@ -187,6 +187,36 @@ void main() {
           );
           expect(tester.takeException(), isNull);
         });
+        testWidgets('new rate editor fits $width pt=$pt dark=$dark', (
+          tester,
+        ) async {
+          await _open(
+            tester,
+            pt: pt,
+            dark: dark,
+            size: Size(width, 900),
+            scale: width == 320 ? 2 : 1,
+          );
+          await _choose(
+            tester,
+            'measure',
+            pt ? 'Taxa de conclusão' : 'Completion rate',
+          );
+          final field = find.widgetWithText(
+            TextField,
+            pt ? 'Quantidade' : 'Amount',
+          );
+          await tester.ensureVisible(field);
+          await tester.pumpAndSettle();
+          expect(find.text('%'), findsWidgets);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  }
+  for (final width in [320.0, 390.0, 840.0, 1280.0, 1920.0]) {
+    for (final pt in [false, true]) {
+      for (final dark in [false, true]) {
         for (final measure in [
           const GoalMeasure(GoalMeasureKind.completionRate),
           const GoalMeasure(
@@ -334,12 +364,12 @@ void main() {
       for (final text
           in pt
               ? [
-                  'Em comum: Sessões, Dias ativos, Ocorrências concluídas.',
+                  'Em comum: Sessões, Dias ativos, Ocorrências concluídas, Taxa de conclusão.',
                   'Não é comum a todas: Tempo registrado.',
                   'Walking: Precisa de um tipo de tarefa com Duração.',
                 ]
               : [
-                  'In common: Sessions, Active days, Completed occurrences.',
+                  'In common: Sessions, Active days, Completed occurrences, Completion rate.',
                   'Not shared: Tracked time.',
                   'Walking: Needs a task type with Duration.',
                 ]) {
@@ -349,6 +379,42 @@ void main() {
       expect(
         find.widgetWithText(TextField, pt ? 'Horas' : 'Hours'),
         findsNothing,
+      );
+    });
+  }
+  for (final pt in [false, true]) {
+    testWidgets('a completion rate is summed up as a share ($pt)', (
+      tester,
+    ) async {
+      await _open(tester, pt: pt, scale: 1, size: const Size(900, 1800));
+      await _tap(tester, _task('walk'));
+      await _choose(
+        tester,
+        'measure',
+        pt ? 'Taxa de conclusão' : 'Completion rate',
+      );
+      await _enter(tester, pt ? 'Quantidade' : 'Amount', '80');
+      expect(
+        find.text(
+          pt
+              ? '80% das ocorrências planejadas por semana, de 1 tarefa'
+              : '80% of planned occurrences a week, from 1 task',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('numbers in different units are listed ($pt)', (tester) async {
+      _logs.setups['book'] = TrackingSetup(type: builtinTaskTypes()[1]);
+      _logs.setups['laps'] = _pagesIn('laps');
+      await _open(tester, pt: pt, scale: 1, size: const Size(900, 1800));
+      await _tap(tester, _task('book'));
+      await _tap(tester, _task('laps'));
+      expect(
+        find.textContaining(
+          pt ? 'Os valores usam: laps.' : 'Its values use: laps.',
+        ),
+        findsOneWidget,
       );
     });
   }

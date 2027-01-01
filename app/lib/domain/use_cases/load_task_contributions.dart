@@ -12,6 +12,8 @@ typedef TaskContribution = ({
   Goal goal,
   double? contribution,
   bool hasCurrentPeriod,
+  int? planned,
+  int? completed,
 });
 
 /// The active and paused goals linked to one task (REQ-GOL-043).
@@ -65,6 +67,8 @@ class LoadTaskContributions {
           goal: goal,
           contribution: result.progress[i].current?.actual,
           hasCurrentPeriod: result.progress[i].current != null,
+          planned: result.progress[i].current?.planned,
+          completed: result.progress[i].current?.completed,
         ),
     ];
   }

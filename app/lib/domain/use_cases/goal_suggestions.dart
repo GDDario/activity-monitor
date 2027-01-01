@@ -9,6 +9,7 @@ const creatableGoalMeasures = [
   GoalMeasureKind.sessions,
   GoalMeasureKind.activeDays,
   GoalMeasureKind.occurrences,
+  GoalMeasureKind.completionRate,
   GoalMeasureKind.metric,
 ];
 

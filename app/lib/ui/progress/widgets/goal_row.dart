@@ -35,12 +35,7 @@ class GoalRow extends StatelessWidget {
     final percent = current?.percent;
     final amount = current == null
         ? null
-        : strings.amount(
-            goal.measure.kind,
-            goal.measure.unit,
-            current.actual,
-            current.target,
-          );
+        : strings.periodAmount(goal.measure, current);
     final name = Text(
       goal.title.value,
       style: theme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),

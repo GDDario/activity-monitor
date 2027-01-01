@@ -21,10 +21,15 @@ class LocalTaskRepository implements TaskRepository {
   final _changes = StreamController<TaskChange>.broadcast();
   @override
   Future<TaskResult<List<OccurrenceSlot>>> loadOccurrenceSlots(
-    LocalDateRange range,
-  ) => _run(
+    LocalDateRange range, {
+    Set<TaskId>? taskIds,
+  }) => _run(
     'slots',
-    {'from': range.start.toString(), 'through': range.end.toString()},
+    {
+      'from': range.start.toString(),
+      'through': range.end.toString(),
+      if (taskIds != null) 'taskIds': taskIds.map((id) => id.value).toList(),
+    },
     (r) => [
       for (final row in _rows(r))
         (
@@ -113,10 +118,15 @@ class LocalTaskRepository implements TaskRepository {
       );
   @override
   Future<TaskResult<List<TaskScheduleSnapshot>>> loadScheduleSnapshot(
-    LocalDateRange range,
-  ) => _run(
+    LocalDateRange range, {
+    Set<TaskId>? taskIds,
+  }) => _run(
     'schedules',
-    {'from': range.start.toString(), 'through': range.end.toString()},
+    {
+      'from': range.start.toString(),
+      'through': range.end.toString(),
+      if (taskIds != null) 'taskIds': taskIds.map((id) => id.value).toList(),
+    },
     (r) => _rows(r)
         .map(
           (graph) => TaskScheduleSnapshot(

@@ -343,7 +343,7 @@ class _Current extends StatelessWidget {
     if (current == null) return Text(strings.noCurrentPeriod);
     final kind = goal.measure.kind, unit = goal.measure.unit;
     String amount(double v) => strings.amount(kind, unit, v, null);
-    final full = strings.amount(kind, unit, current.actual, current.target);
+    final full = strings.periodAmount(goal.measure, current);
     final percent = current.percent;
     final result = current.result;
     final variance = progress.variance;
@@ -354,7 +354,8 @@ class _Current extends StatelessWidget {
           : theme.textTheme.bodySmall,
     );
     final standing = <Widget>[
-      if (goal.measure.direction != GoalDirection.atMost)
+      if (goal.measure.direction != GoalDirection.atMost &&
+          kind != GoalMeasureKind.completionRate)
         if (current.remaining case final remaining?)
           Text(strings.remaining(amount(remaining))),
       if (progress.pacePerDay case final pace?)
@@ -379,7 +380,9 @@ class _Current extends StatelessWidget {
           children: [
             Text(
               full,
-              style: pane
+              style: current.planned != null
+                  ? theme.textTheme.bodyLarge
+                  : pane
                   ? theme.textTheme.headlineLarge
                   : theme.textTheme.headlineSmall,
             ),

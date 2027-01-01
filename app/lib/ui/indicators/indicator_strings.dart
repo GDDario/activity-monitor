@@ -69,6 +69,13 @@ class IndicatorStrings {
       tr('Position $index of $total', 'Posição $index de $total');
   String get indicatorOptions => tr('Indicator options', 'Opções do indicador');
   String get editIndicator => tr('Edit indicator', 'Editar indicador');
+  String get indicatorRemoved => tr('Indicator removed', 'Indicador removido');
+  String get actionUndone => tr('Action undone', 'Ação desfeita');
+  String get undo => tr('Undo', 'Desfazer');
+  String get removalConflict => tr(
+    'The panel changed and the removal could not be undone.',
+    'O painel mudou e não foi possível desfazer a remoção.',
+  );
   String get removeIndicator => tr('Remove from panel', 'Remover do painel');
   String get edit => tr('Edit', 'Editar');
   String get remove => tr('Remove', 'Remover');
@@ -582,6 +589,9 @@ class IndicatorStrings {
   String? goalActual(GoalStanding standing) {
     final actual = standing.progress.current?.actual;
     if (actual == null) return null;
+    if (standing.goal.measure.kind == GoalMeasureKind.completionRate) {
+      return progress.percent(actual);
+    }
     return standing.goal.measure.kind == GoalMeasureKind.time
         ? duration(actual)
         : number(actual);
@@ -590,6 +600,9 @@ class IndicatorStrings {
   String goalAmount(GoalStanding standing) {
     final current = standing.progress.current;
     if (current == null) return progress.noCurrentPeriod;
+    if (current.planned != null) {
+      return progress.periodAmount(standing.goal.measure, current);
+    }
     if (current.actual == null) return tr('No reading', 'Sem leitura');
     final measure = standing.goal.measure;
     if (measure.kind == GoalMeasureKind.time) {

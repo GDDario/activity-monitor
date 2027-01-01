@@ -458,7 +458,7 @@ The project SHOULD prefer clear architectural boundaries over unnecessary folder
 Progress is a main navigation destination (`/progress`, `ui/progress/`). Its views, view models, and widgets also appear on Today ("This week" card) and in task details (goals section).
 
 * Goals are stored by `GoalRepository` over `GoalDatabase`, in the baseline schema tables `goals`, `goal_tasks`, `goal_targets`, and `goal_breaks`. Focus time is stored as segments in tracking logs by `TrackingRepository`.
-* Domain models and rules live in `domain/models/goal.dart` and `domain/value_objects/goal_period.dart`. Use cases include `MeasureGoal` (`measure_goal.dart`), `goalProgress` and `goalTotals` (`goal_progress.dart`), `LoadGoalProgress` and `LoadTaskContributions`, `goal_task_compatibility.dart`, `goal_suggestions.dart`, `allocate_log_time.dart`, and `RecordFocusTime`.
+* Domain models and rules live in `domain/models/goal.dart` and `domain/value_objects/goal_period.dart`. Use cases include `MeasureGoal` (`measure_goal.dart`), `goalProgress` and `goalTotals` (`goal_progress.dart`), `LoadGoalProgress` and `LoadTaskContributions`, `goal_task_compatibility.dart`, `goal_suggestions.dart`, `allocate_log_time.dart`, and `RecordFocusTime`. Completion rate goals and indicators share `count_occurrences.dart`; goal loading reads slots and schedules for rate goals together.
 * Progress calculations run in a worker isolate by default; tests inject an inline calculator.
 
 ### 10.2 Indicators (as built)

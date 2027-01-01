@@ -80,12 +80,7 @@ class _Row extends StatelessWidget {
         : strings.result(result);
     final amount = result == GoalResult.onBreak
         ? null
-        : strings.amount(
-            goal.measure.kind,
-            goal.measure.unit,
-            period.actual,
-            period.target,
-          );
+        : strings.periodAmount(goal.measure, period);
     final percent = period.percent;
     final dates = strings.period(period.start, period.end);
     return MergeSemantics(
@@ -164,12 +159,7 @@ class _Table extends StatelessWidget {
               ''
             else
               [
-                strings.amount(
-                  goal.measure.kind,
-                  goal.measure.unit,
-                  period.actual,
-                  period.target,
-                ),
+                strings.periodAmount(goal.measure, period),
                 if (period.percent case final percent?)
                   strings.percent(percent),
               ].join(' · '),

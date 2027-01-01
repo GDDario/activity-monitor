@@ -73,12 +73,7 @@ class GoalCard extends StatelessWidget {
     final strings = ProgressStrings.of(context);
     final theme = Theme.of(context);
     final palette = ActivityPalette.of(context);
-    final amount = strings.amount(
-      goal.measure.kind,
-      goal.measure.unit,
-      period.actual,
-      period.target,
-    );
+    final amount = strings.periodAmount(goal.measure, period);
     final percent = period.percent;
     return [
       Wrap(
