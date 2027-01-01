@@ -164,6 +164,7 @@ final taskEditorFactoryProvider =
           repo,
           ensure: ref.read(ensureTaskRangeProvider),
         );
+        final tracking = await ref.read(trackingRepositoryProvider.future);
         final model = TaskEditorViewModel(
           draft: TaskDraft.newTask(date: request.date, newId: newId),
           newId: newId,
@@ -171,8 +172,8 @@ final taskEditorFactoryProvider =
           save: (draft) => save.execute(draft, requestedRange: request.range),
           checkOverlap: overlap.execute,
           load: repo.loadTask,
-          loadTypes: (await ref.read(trackingRepositoryProvider.future))
-              .loadTypes,
+          loadLogs: (id) => tracking.loadLogs({id.value}),
+          loadTypes: tracking.loadTypes,
           loadPeople: () async =>
               (await ref.read(peopleRepositoryProvider.future))
                   .loadSnapshot(request.date),

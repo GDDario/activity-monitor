@@ -896,3 +896,16 @@ decisions first. P05 includes the user's explicit clarification answer.
 - [x] Test and restore the spacing of the compact editor's reminder, tags and
   checklist.
 - [x] Use palette colors for the time period selector and progress tracks.
+
+## Open issue gaps (#33, #34, #35, #36, #38)
+
+- [x] Test and let a task be saved after leaving a type with an invalid value.
+- [x] Test and explain a missing title once the editor has changes.
+- [x] Test and reveal a schedule error when a wide window shows one column.
+- [x] Test and keep 12 pixels between headings and controls on wide windows.
+- [x] Test subtask input widths and separation, and a companion created while
+  editing an existing task.
+
+## Shared focus indicator phase (#29)
+
+- [x] Test and show the current phase, including both breaks, in the sidebar card.

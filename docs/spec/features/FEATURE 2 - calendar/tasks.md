@@ -141,3 +141,10 @@ Verify assumptions, screen against Stitch, data semantics and every acceptance c
 
 - [x] Test loading while another connection holds a write lock, then wait for it.
 - [x] Test the compact retry and the singular Portuguese counts.
+
+## Wide calendar loading (#26)
+
+- [x] Test and show progress above the wide grid while populated dates reload.
+- [x] Group the wide grid's filtered entries by date once per build.
+- [x] Test and show that progress on the first load and for an empty day, once
+  and without moving keyboard focus out of the grid.

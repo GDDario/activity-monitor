@@ -107,7 +107,10 @@ void main() {
           date: LocalDate(2024, 1, 1),
           newId: () => '${id++}',
         ).copyWith(
-          subtasks: [DraftSubtask(id: SubtaskId('a'), title: 'First')],
+          subtasks: [
+            for (final name in ['First', 'Second', 'Third'])
+              DraftSubtask(id: SubtaskId(name), title: name),
+          ],
         );
     final model = TaskEditorViewModel(
       draft: draft,
@@ -127,7 +130,7 @@ void main() {
       ),
     );
     await tester.scrollUntilVisible(
-      find.byIcon(Icons.drag_handle),
+      find.byIcon(Icons.drag_handle).first,
       300,
       scrollable: find
           .descendant(
@@ -136,6 +139,20 @@ void main() {
           )
           .first,
     );
+    final titles = [
+      for (final name in ['First', 'Second', 'Third'])
+        tester.getRect(find.widgetWithText(TextFormField, name)),
+    ];
+    for (final title in titles) {
+      expect(title.width, greaterThanOrEqualTo(180));
+    }
+    // An entry ends with its controls; the next begins with its title.
+    for (var i = 1; i < titles.length; i++) {
+      final controls = tester.getRect(
+        find.widgetWithIcon(IconButton, Icons.delete_outline).at(i - 1),
+      );
+      expect(titles[i].top - controls.bottom, greaterThanOrEqualTo(12));
+    }
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     model.dispose();

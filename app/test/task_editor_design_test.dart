@@ -9,8 +9,96 @@ import 'package:app/ui/core/theme/activity_theme.dart';
 import 'package:app/ui/tasks/task_localizations.dart';
 import 'package:app/ui/tasks/view_models/task_editor_view_model.dart';
 import 'package:app/ui/tasks/views/task_editor_sheet.dart';
+import 'package:app/domain/value_objects/subtask_id.dart';
+import 'package:app/domain/value_objects/weekly_days.dart';
+
+import 'helpers/task_action_fixture.dart';
 
 void main() {
+  for (final size in const [Size(1280, 720), Size(400, 900)]) {
+    testWidgets('headings are apart from their controls at ${size.width}', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      var id = 0;
+      final fresh = TaskDraft.newTask(
+        date: LocalDate(2026, 11, 17),
+        newId: () => 'gap-${id++}',
+      );
+      final weekly = TaskEditorViewModel(
+        draft: fresh.copyWith(
+          cadence: TaskCadence.weekly,
+          recurrenceEnabled: true,
+          weeklyDays: WeeklyDays(1),
+          subtasks: [DraftSubtask(id: SubtaskId('a'), title: 'First')],
+        ),
+        newId: () => 'gap-${id++}',
+        validate: (_) => {},
+        save: (_) async => throw StateError('unused'),
+      );
+      addTearDown(weekly.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: TaskEditorSheet(model: weekly)),
+        ),
+      );
+      final l = TaskLocalizations(const Locale('en'));
+      void expectApart(String heading, Finder control) => expect(
+        tester.getRect(control).top - tester.getRect(find.text(heading)).bottom,
+        greaterThanOrEqualTo(12),
+        reason: heading,
+      );
+      final wide = size.width >= 840;
+      expectApart(
+        l.text('cadence'),
+        wide
+            ? find.byKey(const ValueKey('cadence-toggle'))
+            : find.byType(ChoiceChip).first,
+      );
+      expectApart(l.text('repeatOn'), find.byType(FilterChip).first);
+      expectApart(
+        l.text('priority'),
+        wide
+            ? find.byKey(const ValueKey('priority-toggle'))
+            : find.byType(SegmentedButton<TaskPriority>),
+      );
+      expectApart(
+        l.text('tags'),
+        find.widgetWithText(TextField, l.text('addTagName')),
+      );
+      expectApart(l.text('subtasks'), find.text(l.subtasks(0, 1)));
+      expectApart(
+        l.subtasks(0, 1),
+        find.widgetWithText(TextFormField, 'First'),
+      );
+
+      // Only a saved repeating task has the occurrence's own window.
+      final saved = TaskEditorViewModel(
+        draft: editDraft().copyWith(
+          cadence: TaskCadence.daily,
+          recurrenceEnabled: true,
+        ),
+        newId: () => 'gap-${id++}',
+        validate: (_) => {},
+        save: (_) async => throw StateError('unused'),
+      );
+      addTearDown(saved.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TaskEditorSheet(key: UniqueKey(), model: saved),
+          ),
+        ),
+      );
+      expectApart(
+        l.text('occurrenceWindow'),
+        find.widgetWithText(SwitchListTile, l.text('occurrenceScope')),
+      );
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
   for (final locale in const [Locale('en', 'US'), Locale('pt', 'BR')]) {
     for (final largeText in [false, true]) {
       testWidgets(
@@ -145,4 +233,12 @@ void main() {
       );
     }
   }
+}
+
+TaskDraft editDraft() {
+  final fixture = TaskActionFixture();
+  addTearDown(fixture.repository.dispose);
+  return TaskDraft.fromAggregate(
+    fixture.repository.aggregate(fixture.occurrence),
+  );
 }

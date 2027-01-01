@@ -460,7 +460,8 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                 : null,
             labelText: l.text('title'),
             errorText:
-                state.showErrors && state.fieldErrors.containsKey('title')
+                (state.isDirty || state.showErrors) &&
+                    state.fieldErrors.containsKey('title')
                 ? l.text('titleRequired')
                 : null,
           ),
@@ -598,8 +599,9 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
         ],
       ]);
       final cadence = _section('cadence', [
-        columns ? scheduleHeading(l.text('cadence')) : Text(l.text('cadence')),
-        if (!desktop) const SizedBox(height: 12),
+        // Compact windows focus the Scheduling heading above instead.
+        desktop ? scheduleHeading(l.text('cadence')) : Text(l.text('cadence')),
+        const SizedBox(height: 12),
         if (desktop)
           SegmentedToggle<TaskCadence>(
             name: 'cadence',
@@ -639,6 +641,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
           ),
         if (d.cadence == TaskCadence.weekly) ...[
           Text(l.text('repeatOn')),
+          const SizedBox(height: 12),
           if ((state.isDirty || state.showErrors) &&
               state.fieldErrors.containsKey('schedule'))
             Text(
@@ -684,6 +687,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
       final occurrence = _section('occurrence', [
         if (!d.isNew && d.cadence != TaskCadence.oneTime) ...[
           Text(l.text('occurrenceWindow')),
+          const SizedBox(height: 12),
           SwitchListTile(
             title: Text(l.text('occurrenceScope')),
             value: d.hasOccurrenceOverride,
@@ -770,7 +774,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
           : _section('tracking', [TaskTrackingSetupPanel(model: model)]);
       final priority = _section('priority', [
         Text(l.text('priority')),
-        if (!desktop) const SizedBox(height: 12),
+        const SizedBox(height: 12),
         if (desktop)
           SegmentedToggle<TaskPriority>(
             name: 'priority',
@@ -910,7 +914,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
       ]);
       final tags = _section('tags', [
         Text(l.text('tags')),
-        if (!desktop) const SizedBox(height: 12),
+        const SizedBox(height: 12),
         if ((state.isDirty || state.showErrors) &&
             state.fieldErrors.keys.any(
               (key) => key == 'tags' || key.startsWith('tags.'),
@@ -963,7 +967,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
           l.text('subtasks'),
           style: Theme.of(context).textTheme.headlineSmall,
         ),
-        if (!desktop) const SizedBox(height: 12),
+        const SizedBox(height: 12),
         if ((state.isDirty || state.showErrors) &&
             state.fieldErrors.containsKey('subtasks'))
           Text(
@@ -976,7 +980,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
             d.subtasks.length,
           ),
         ),
-        if (!desktop) const SizedBox(height: 12),
+        const SizedBox(height: 12),
         ReorderableListView(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),

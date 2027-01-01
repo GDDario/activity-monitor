@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,6 +41,7 @@ class CalendarApp {
   final created = <LocalDate>[];
   int tracking = 0;
   bool fails = false;
+  Completer<void>? held;
   late final CalendarViewModel model;
   DateTime now = DateTime(2026, 11, 17, 10);
 
@@ -89,6 +92,7 @@ class CalendarApp {
   }
 
   Future<CalendarData> _load() async {
+    await held?.future;
     if (fails) throw StateError('storage');
     return CalendarData([
       for (final o in tasks.occurrences.values)
@@ -121,6 +125,7 @@ class CalendarApp {
     bool dark = false,
     double scale = 1,
     DateTime? selected,
+    bool loaded = true,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -137,7 +142,7 @@ class CalendarApp {
     final people = FakePeopleRepository(PeopleSnapshot(people: []));
     addTearDown(people.dispose);
     model = CalendarViewModel(selected ?? DateTime(2026, 11, 19), _load);
-    await model.load();
+    if (loaded) await model.load();
 
     await tester.pumpWidget(
       ProviderScope(

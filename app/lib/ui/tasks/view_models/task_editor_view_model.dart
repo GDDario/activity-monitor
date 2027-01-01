@@ -6,6 +6,7 @@ import 'package:app/domain/models/person.dart';
 import 'package:app/domain/models/task.dart';
 import 'package:app/domain/models/task_result.dart';
 import 'package:app/domain/models/task_tracking.dart';
+import 'package:app/domain/use_cases/tracking_metrics.dart';
 import 'package:app/domain/value_objects/occurrence_id.dart';
 import 'package:app/domain/value_objects/subtask_id.dart';
 import 'package:app/domain/value_objects/tag_id.dart';
@@ -57,9 +58,11 @@ class TaskEditorViewModel extends ChangeNotifier {
     required this._save,
     this._checkOverlap,
     this._load,
+    this._loadLogs,
     this.loadPeople,
     this.loadTypes,
   }) : _validate = validate,
+       _savedValues = draft.tracking.values,
        _state = TaskEditorState(draft: draft, fieldErrors: validate(draft));
 
   final Future<List<TaskType>> Function()? loadTypes;
@@ -160,7 +163,36 @@ class TaskEditorViewModel extends ChangeNotifier {
     return type;
   }
 
-  /// The setup before the first type change of this edit.
+  /// The setup values as stored, for a task that already exists.
+  Map<String, Object?> _savedValues;
+
+  /// The recorded progress of the task being edited, which its values must fit.
+  final Future<List<ActivityLog>> Function(TaskId)? _loadLogs;
+  List<ActivityLog> _logs = const [];
+
+  /// [setup] with the saved values in place of the ones that cannot be saved,
+  /// which would stay out of sight as a previous setup.
+  TrackingSetup _savable(TrackingSetup setup) {
+    const prefix = 'tracking.';
+    final invalid = [
+      for (final field in state.fieldErrors.keys)
+        if (field.startsWith(prefix)) field.substring(prefix.length),
+    ];
+    bool fits(TrackingSetup s) => validateTrackingHistory(s, _logs).isEmpty;
+    if (invalid.isEmpty && fits(setup)) return setup;
+    final carried = setup.copyWith(
+      values: {
+        for (final e in setup.values.entries)
+          if (!invalid.contains(e.key)) e.key: e.value,
+        for (final id in invalid)
+          if (_savedValues.containsKey(id)) id: _savedValues[id],
+      },
+    );
+    // Values can depend on each other, such as a start page and the total.
+    return fits(carried) ? carried : setup.copyWith(values: _savedValues);
+  }
+
+  /// The saved type's setup as it was last left in this edit.
   TrackingSetup? _replaced;
 
   /// The draft's setup with [next] as its type. Only a saved setup becomes a
@@ -171,7 +203,11 @@ class TaskEditorViewModel extends ChangeNotifier {
     if (state.draft.isNew) {
       return TrackingSetup(type: next, finishDate: current.finishDate);
     }
-    final replaced = _replaced ??= current;
+    var replaced = _replaced;
+    // Taken again on each leave, to keep what was edited after returning.
+    if (replaced == null || current.type.id == replaced.type.id) {
+      replaced = _replaced = _savable(current);
+    }
     return replaced
         .changeType(next)
         .copyWith(
@@ -302,8 +338,10 @@ class TaskEditorViewModel extends ChangeNotifier {
       keepOverlap: false,
     );
     TaskResult<TaskAggregate> result;
+    var logs = const <ActivityLog>[];
     try {
       result = await load(taskId, occurrenceId);
+      logs = await _loadLogs?.call(taskId) ?? const [];
     } catch (_) {
       result = TaskError(TaskFailure(TaskFailureCode.storageUnavailable));
     }
@@ -320,6 +358,8 @@ class TaskEditorViewModel extends ChangeNotifier {
       return;
     }
     _inputErrors.clear();
+    _savedValues = aggregate.task.tracking.values;
+    _logs = logs;
     _set(
       isLoading: false,
       isLoadFailed: false,

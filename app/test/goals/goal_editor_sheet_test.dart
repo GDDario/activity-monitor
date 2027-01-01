@@ -431,6 +431,87 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('keeps the end date and its clear action together at $scale, '
+          'Portuguese=$pt', (tester) async {
+        await _open(tester, pt: pt, scale: scale);
+        await _choose(
+          tester,
+          'cadence',
+          pt ? 'Datas definidas' : 'Fixed dates',
+        );
+        await _tap(
+          tester,
+          find.text(pt ? 'Adicionar data final' : 'Add end date'),
+        );
+        tester
+            .state<NavigatorState>(find.byType(Navigator).first)
+            .pop(DateTime(2027, 3, 31));
+        await tester.pumpAndSettle();
+
+        final clear = find.byTooltip(
+          pt ? 'Remover data final' : 'Remove end date',
+        );
+        await tester.ensureVisible(clear);
+        await tester.pumpAndSettle();
+        final date = tester.getRect(
+          find.ancestor(
+            of: find.textContaining('2027').last,
+            matching: find.byWidgetPredicate((w) => w is TextButton),
+          ),
+        );
+        final button = tester.getRect(clear);
+        expect(button.left, greaterThanOrEqualTo(date.right));
+        expect(button.center.dy, closeTo(date.center.dy, 1));
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  for (final size in [const Size(400, 900), const Size(1280, 900)]) {
+    testWidgets('cancelling either new form stores nothing at ${size.width}', (
+      tester,
+    ) async {
+      await _open(tester, size: size, scale: 1);
+      await _enter(tester, 'Title', 'Draft goal');
+      final title = find
+          .descendant(
+            of: find.byType(TaskEditorSheet),
+            matching: find.byType(TextField),
+          )
+          .first;
+
+      await _tap(tester, find.text('Create a task'));
+      await tester.enterText(title, 'Cancelled');
+      await _tap(
+        tester,
+        find.descendant(
+          of: find.byType(TaskEditorSheet),
+          matching: find.byIcon(Icons.close),
+        ),
+      );
+      await _tap(tester, find.text('Discard changes'));
+      expect(find.byType(TaskEditorSheet), findsNothing);
+      expect(_task('newTask'), findsNothing);
+
+      await _tap(tester, find.text('Create a task'));
+      await tester.enterText(title, 'Staged');
+      await _tap(tester, find.text('Add to goal'));
+      expect(_tile(tester, 'newTask').value, isTrue);
+      await _tap(
+        tester,
+        find.descendant(
+          of: find.byType(GoalEditorSheet),
+          matching: find.byIcon(Icons.close),
+        ),
+      );
+      await _tap(tester, find.text('Discard'));
+
+      expect(find.byType(GoalEditorSheet), findsNothing);
+      expect(_goals.saves, isEmpty);
+      expect(_goals.goals, isEmpty);
+    });
   }
 
   for (final scale in [1.0, 2.0]) {

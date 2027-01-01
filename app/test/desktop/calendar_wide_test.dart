@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,7 +22,96 @@ Finder _in(Finder scope, Object what) => find.descendant(
 Finder _row(String title) =>
     find.ancestor(of: find.text(title), matching: find.byType(DesktopTaskRow));
 
+void _expectProgressAbove(WidgetTester tester, Finder grid) {
+  final progress = find.bySemanticsLabel('Loading calendar…');
+  expect(progress, findsOneWidget);
+  expect(find.text('Loading calendar…'), findsNothing);
+  expect(
+    tester.getBottomLeft(progress).dy,
+    lessThanOrEqualTo(tester.getTopLeft(grid).dy),
+  );
+}
+
 void main() {
+  testWidgets('reload shows one progress indicator above the wide grid', (
+    tester,
+  ) async {
+    final app = CalendarApp()..add('Entry');
+    await app.pump(tester);
+    app.held = Completer<void>();
+    final load = app.model.load();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 301));
+    expect(find.bySemanticsLabel('Loading calendar…'), findsOneWidget);
+    expect(find.text('Entry'), findsWidgets);
+    app.held!.complete();
+    await load;
+    await tester.pumpAndSettle();
+    await app.close(tester);
+  });
+
+  testWidgets('an empty day reloads with one indicator above the grid', (
+    tester,
+  ) async {
+    final app = CalendarApp()..add('Entry');
+    await app.pump(tester, selected: DateTime(2026, 11, 18));
+    app.held = Completer<void>();
+    final load = app.model.load();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 301));
+    _expectProgressAbove(tester, _cell(18));
+    expect(find.textContaining('No tasks for this day'), findsNothing);
+    app.held!.complete();
+    await load;
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Loading calendar…'), findsNothing);
+    expect(find.textContaining('No tasks for this day'), findsOneWidget);
+    await app.close(tester);
+  });
+
+  testWidgets('the first load shows delayed progress above the grid', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final app = CalendarApp()..add('Entry');
+    await app.pump(tester, loaded: false);
+    app.held = Completer<void>();
+    final load = app.model.load();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 301));
+    _expectProgressAbove(tester, _cell(19));
+    expect(find.textContaining('No tasks for this day'), findsNothing);
+    app.held!.complete();
+    await load;
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Loading calendar…'), findsNothing);
+    expect(_in(_pane, 'Entry'), findsOneWidget);
+    await app.close(tester);
+  });
+
+  testWidgets('the compact grid keeps focus on an empty day', (tester) async {
+    final app = CalendarApp()..add('Alpha');
+    await app.pump(tester, size: const Size(900, 720));
+    FocusNode node() => Focus.of(
+      tester.element(
+        find.descendant(
+          of: find.widgetWithText(TextButton, '20'),
+          matching: find.text('20'),
+        ),
+      ),
+    );
+    node().requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(app.model.calendar.selected, DateTime(2026, 11, 20));
+    expect(node().hasPrimaryFocus, isTrue);
+    await app.close(tester);
+  });
+
   testWidgets('header names the period and moves by it', (tester) async {
     final app = CalendarApp();
     await app.pump(tester);

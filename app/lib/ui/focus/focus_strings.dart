@@ -51,6 +51,19 @@ class FocusStrings {
     'Em foco, $n de ${FocusSession.intervals}',
   );
 
+  /// The phase and interval as the sidebar phrases them.
+  String phaseAt(FocusPhase phase, int n) => switch (phase) {
+    FocusPhase.focus => inFocusAt(n),
+    FocusPhase.shortBreak => tr(
+      'Short break, $n of ${FocusSession.intervals}',
+      'Pausa curta, $n de ${FocusSession.intervals}',
+    ),
+    FocusPhase.longBreak => tr(
+      'Solo recharge, $n of ${FocusSession.intervals}',
+      'Recarga, $n de ${FocusSession.intervals}',
+    ),
+  };
+
   String chip(FocusPhase phase) {
     final minutes = phase.length.inMinutes;
     return switch (phase) {

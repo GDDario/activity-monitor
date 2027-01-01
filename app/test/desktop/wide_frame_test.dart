@@ -3,6 +3,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:app/ui/focus/focus_strings.dart';
+import 'package:app/app/dependencies/focus_dependencies.dart';
+import 'package:app/domain/models/focus_session.dart';
 import 'package:app/ui/core/widgets/desktop_header.dart';
 import 'package:app/ui/core/widgets/desktop_sidebar.dart';
 import 'package:app/ui/core/widgets/screen_title_bar.dart';
@@ -295,6 +298,27 @@ void main() {
     await tester.tap(_entry('Plan the week ahead'));
     await tester.pumpAndSettle();
     expect(find.byType(FocusView), findsOneWidget);
+  });
+
+  testWidgets('sidebar names the current phase and interval', (tester) async {
+    final app = WideApp()..focusing = true;
+    await app.pump(tester);
+    final model = app.container.read(focusViewModelProvider);
+    expect(_entry('In focus, 1 of 4'), findsOneWidget);
+    await model.select(FocusPhase.shortBreak);
+    await tester.pump();
+    expect(_entry('Short break, 1 of 4'), findsOneWidget);
+    await model.select(FocusPhase.longBreak);
+    await tester.pump();
+    expect(_entry('Solo recharge, 1 of 4'), findsOneWidget);
+  });
+
+  test('the sidebar phrases breaks in sentence case in both languages', () {
+    String at(bool pt, FocusPhase phase) => FocusStrings(pt).phaseAt(phase, 1);
+    expect(at(false, FocusPhase.shortBreak), 'Short break, 1 of 4');
+    expect(at(false, FocusPhase.longBreak), 'Solo recharge, 1 of 4');
+    expect(at(true, FocusPhase.shortBreak), 'Pausa curta, 1 de 4');
+    expect(at(true, FocusPhase.longBreak), 'Recarga, 1 de 4');
   });
 
   testWidgets('no focus card without a session', (tester) async {

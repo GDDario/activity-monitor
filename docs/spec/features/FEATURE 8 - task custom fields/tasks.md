@@ -192,3 +192,13 @@ Verify all approved acceptance scenarios, persistence across restart, and compac
 - [x] Test and mark missing names, labels and choices when saving a type or field.
 - [x] Test and read a custom duration in seconds when it names no unit.
 - [x] Test and keep only saved setups as previous ones when changing the type.
+
+## Open issue gaps (#37, #40)
+
+- [x] Test and show a saved whole field target without decimal zeros.
+- [x] Test and group the Task types page into custom, built-in and hidden types
+  with headings and counts, on compact and wide windows.
+- [x] Test and select the first listed type by default on the Task types page.
+- [x] Test and keep setup edits made after returning to the saved type.
+- [x] Test and resolve a value that conflicts with recorded progress when the
+  type changes.

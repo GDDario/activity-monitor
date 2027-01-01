@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:app/domain/models/task.dart';
 import 'package:app/domain/models/task_result.dart';
 import 'package:app/domain/models/task_tracking.dart';
+import 'package:app/domain/use_cases/save_task.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/occurrence_id.dart';
 import 'package:app/domain/value_objects/task_id.dart';
@@ -465,6 +466,78 @@ void main() {
       expect(restored.history, isEmpty);
       expect(restored.values, {'totalPages': 300});
       expect(restored.finishDate, finish);
+    });
+
+    for (final invalid in <Map<String, Object?>>[
+      {'totalPages': 0},
+      {'totalPages': 300, 'startingPage': 400},
+    ]) {
+      test('carry saved values instead of the invalid $invalid', () {
+        final saved = TrackingSetup(
+          type: type('book'),
+          values: {'totalPages': 300},
+        );
+        draft = TaskDraft.fromAggregate(aggregate()).copyWith(tracking: saved);
+        final editor = model(validate: validateTaskDraft);
+        editor.change(
+          editor.state.draft.copyWith(
+            tracking: saved.copyWith(values: invalid),
+          ),
+        );
+        editor.selectType(generalTaskType());
+
+        expect(editor.state.fieldErrors, isEmpty);
+        expect(editor.canSave, isTrue);
+        expect(editor.state.draft.tracking.history.single.values, saved.values);
+        editor.selectType(type('book'));
+        expect(editor.state.draft.tracking.values, saved.values);
+      });
+    }
+
+    test('keep an edit made after returning to the saved type', () {
+      final saved = TrackingSetup(
+        type: type('book'),
+        values: {'totalPages': 300},
+      );
+      draft = TaskDraft.fromAggregate(aggregate()).copyWith(tracking: saved);
+      final editor = model(validate: validateTaskDraft);
+      editor.selectType(generalTaskType());
+      editor.selectType(type('book'));
+      editor.change(
+        editor.state.draft.copyWith(
+          tracking: editor.state.draft.tracking.copyWith(
+            values: {'totalPages': 320},
+          ),
+        ),
+      );
+      editor.selectType(generalTaskType());
+
+      final tracking = editor.state.draft.tracking;
+      expect(tracking.history.single.values, {'totalPages': 320});
+      editor.selectType(type('book'));
+      expect(editor.state.draft.tracking.values, {'totalPages': 320});
+    });
+
+    test('keep a valid unsaved edit beside an invalid one', () {
+      final saved = TrackingSetup(
+        type: type('book'),
+        values: {'totalPages': 300, 'startingPage': 10},
+      );
+      draft = TaskDraft.fromAggregate(aggregate()).copyWith(tracking: saved);
+      final editor = model(validate: validateTaskDraft);
+      editor.change(
+        editor.state.draft.copyWith(
+          tracking: saved.copyWith(
+            values: {'totalPages': 0, 'startingPage': 0},
+          ),
+        ),
+      );
+      editor.selectType(generalTaskType());
+
+      expect(editor.state.draft.tracking.history.single.values, {
+        'totalPages': 300,
+        'startingPage': 0,
+      });
     });
   });
 }
