@@ -10,6 +10,21 @@ import 'package:app/ui/tracking/view_models/tracking_view_model.dart';
 import 'package:app/ui/tracking/widgets/tracking_fields_form.dart';
 import 'package:app/ui/tracking/widgets/tracking_surface.dart';
 
+List<(String, List<TaskType>)> typeSections(
+  TrackingStrings l,
+  List<TaskType> types,
+) => [
+  (
+    l.tr('Custom', 'Personalizados'),
+    types.where((t) => !t.hidden && !t.builtin).toList(),
+  ),
+  (
+    l.tr('Built-in', 'Padrão'),
+    types.where((t) => !t.hidden && t.builtin).toList(),
+  ),
+  (l.tr('Hidden', 'Ocultos'), types.where((t) => t.hidden).toList()),
+];
+
 class TypeManagerView extends StatelessWidget {
   const TypeManagerView({super.key, required this.model});
   final TrackingViewModel model;
@@ -50,17 +65,7 @@ class TypeManagerView extends StatelessWidget {
                 child: Text(l.text('reload')),
               ),
             ],
-            for (final section in [
-              (
-                l.tr('Custom', 'Personalizados'),
-                model.types.where((t) => !t.hidden && !t.builtin),
-              ),
-              (
-                l.tr('Built-in', 'Padrão'),
-                model.types.where((t) => !t.hidden && t.builtin),
-              ),
-              (l.tr('Hidden', 'Ocultos'), model.types.where((t) => t.hidden)),
-            ])
+            for (final section in typeSections(l, model.types))
               if (section.$2.isNotEmpty) ...[
                 Padding(
                   padding: const EdgeInsets.only(top: 20, bottom: 12),

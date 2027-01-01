@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:app/domain/models/task.dart';
 import 'package:app/ui/calendar/view_models/calendar_view_model.dart';
 import 'package:app/ui/core/layout/window_layout.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/ui/core/widgets/split_view.dart';
 import 'package:app/ui/tasks/view_models/task_actions_view_model.dart';
 import 'package:app/ui/tasks/widgets/undo_bar.dart';
@@ -12,6 +13,7 @@ import 'package:app/ui/tasks/widgets/undo_bar.dart';
 import 'calendar_date_grid.dart';
 import 'calendar_filters.dart';
 import 'calendar_legend.dart';
+import 'calendar_text.dart';
 import 'desktop_calendar_day.dart';
 import 'desktop_calendar_grid.dart';
 
@@ -88,6 +90,23 @@ class DesktopCalendar extends StatelessWidget {
               ),
             ),
           ),
+          if (model.calendar.data != null &&
+              model.calendar.selectedEntries.isNotEmpty)
+            SliverPadding(
+              padding: sides,
+              sliver: SliverToBoxAdapter(
+                child: LoadingRegion(
+                  loading: model.isLoading,
+                  label: calendarText(
+                    context,
+                    'Loading calendar…',
+                    'Carregando calendário…',
+                  ),
+                  placeholder: const QuietThread(),
+                  child: const SizedBox.shrink(),
+                ),
+              ),
+            ),
           if (titles)
             // Cells share what is left of the window under the filters.
             SliverLayoutBuilder(

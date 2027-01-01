@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'package:app/domain/models/task_tracking.dart';
+import 'package:app/ui/tracking/tracking_strings.dart';
 import 'package:app/ui/tracking/view_models/tracking_form_model.dart';
 
 class FieldEditorModel extends ChangeNotifier {
@@ -9,7 +10,7 @@ class FieldEditorModel extends ChangeNotifier {
       label = original?.label ?? '',
       unit = original?.unit ?? '',
       choices = original?.choices.join('\n') ?? '',
-      target = original?.target?.toString() ?? '',
+      target = TrackingStrings.numericInput(original?.target),
       kind = original?.kind ?? FieldKind.text,
       scope = original?.scope ?? FieldScope.log,
       required = original?.required ?? false,

@@ -905,3 +905,7 @@ decisions first. P05 includes the user's explicit clarification answer.
 - [x] Test and keep 12 pixels between headings and controls on wide windows.
 - [x] Test subtask input widths and separation, and a companion created while
   editing an existing task.
+
+## Shared focus indicator phase (#29)
+
+- [x] Test and show the current phase, including both breaks, in the sidebar card.
