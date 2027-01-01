@@ -220,6 +220,7 @@ class _Form extends StatelessWidget {
             GoalMeasureKind.activeDays,
             GoalMeasureKind.occurrences,
             GoalMeasureKind.metric,
+            GoalMeasureKind.completionRate,
             if (!model.creating &&
                 ![
                   GoalMeasureKind.time,
@@ -227,6 +228,7 @@ class _Form extends StatelessWidget {
                   GoalMeasureKind.activeDays,
                   GoalMeasureKind.occurrences,
                   GoalMeasureKind.metric,
+                  GoalMeasureKind.completionRate,
                 ].contains(draft.measure))
               draft.measure,
           ])
@@ -304,8 +306,12 @@ class _Form extends StatelessWidget {
           key: ValueKey(draft.measure),
           label: strings.targetAmount,
           value: draft.amount,
-          decimal: draft.measure == GoalMeasureKind.metric,
-          suffix: draft.unit == null || draft.unit!.isEmpty
+          decimal:
+              draft.measure == GoalMeasureKind.metric ||
+              draft.measure == GoalMeasureKind.completionRate,
+          suffix: draft.measure == GoalMeasureKind.completionRate
+              ? '%'
+              : draft.unit == null || draft.unit!.isEmpty
               ? draft.unit
               : strings.unitName(draft.unit),
           onChanged: model.setAmount,

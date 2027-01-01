@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:app/domain/models/indicator.dart';
+import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/use_cases/goal_progress.dart';
 import 'package:app/domain/use_cases/measure_indicators.dart';
 import 'package:app/domain/value_objects/indicator_span.dart';
@@ -84,6 +85,18 @@ final _everyKind = [
     IndicatorView.number,
     source: const IndicatorSource.goal('weekly'),
   ),
+  _indicator(
+    'rate goal',
+    IndicatorMeasure.goal,
+    IndicatorView.number,
+    source: const IndicatorSource.goal('rate'),
+  ),
+  _indicator(
+    'empty rate goal',
+    IndicatorMeasure.goal,
+    IndicatorView.progress,
+    source: const IndicatorSource.goal('empty-rate'),
+  ),
   _indicator('list', IndicatorMeasure.goalsReached, IndicatorView.list),
   _indicator(
     'nothing planned',
@@ -157,6 +170,26 @@ IndicatorReading? _reading(IndicatorCalculation input, Indicator indicator) {
       ],
     ),
     'one goal' => reading(goal: _standing(span)),
+    'rate goal' || 'empty rate goal' => reading(
+      goal: (
+        goal: testGoal(
+          'rate',
+          kind: GoalMeasureKind.completionRate,
+          target: 80,
+        ),
+        progress: GoalProgress(
+          current: GoalPeriodResult(
+            start: span.range.start,
+            end: span.range.end,
+            target: 80,
+            actual: indicator.id == 'rate goal' ? 60 : null,
+            planned: indicator.id == 'rate goal' ? 5 : 0,
+            completed: indicator.id == 'rate goal' ? 3 : 0,
+            result: GoalResult.inProgress,
+          ),
+        ),
+      ),
+    ),
     'nothing planned' => reading(status: IndicatorStatus.nothingPlanned),
     'no goals' => reading(status: IndicatorStatus.noGoals),
     'missing source' => reading(status: IndicatorStatus.sourceMissing),

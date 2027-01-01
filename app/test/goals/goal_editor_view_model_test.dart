@@ -138,6 +138,34 @@ void main() {
 
   group('creating', () {
     test(
+      'a completion rate target accepts decimals from one to one hundred',
+      () async {
+        final model = await _filled();
+        model.setMeasure(GoalMeasureKind.completionRate);
+        for (final value in ['0.9', '101']) {
+          model.setAmount(value);
+          expect(model.errors['target'], 'rateRange');
+          expect(await model.save(), isFalse);
+        }
+        for (final value in ['0', '-1']) {
+          model.setAmount(value);
+          expect(model.errors['target'], isNotNull);
+        }
+        for (final value in ['1', '100']) {
+          model.setAmount(value);
+          expect(model.errors, isEmpty);
+        }
+        model.setAmount('80,5');
+        expect(model.errors, isEmpty);
+        expect(await model.save(), isTrue);
+        expect(
+          _goals.saves.single.$1.measure.kind,
+          GoalMeasureKind.completionRate,
+        );
+        expect(_goals.saves.single.$1.targets.single.target, 80.5);
+      },
+    );
+    test(
       'new linked task stays selected on retry and excludes unchecked drafts',
       () async {
         final model = await _filled();

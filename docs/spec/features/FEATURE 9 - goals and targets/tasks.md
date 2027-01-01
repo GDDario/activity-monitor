@@ -442,6 +442,26 @@ calculation is implemented in subsequent work.
 - [x] Preserve new fields when editing and localize measure names.
 - [x] Run formatting, analysis and tests; verify acceptance criteria.
 
+## Task 33: Completion rate goals
+
+**What to build:** Measure and present completion rate goals using the same
+occurrence counting as indicators.
+**Acceptance criteria:** REQ-GOL-050 and AC-GOL-034–037.
+**Dependencies:** Task 32
+
+- [x] Verify that goal and indicator counts agree for completed, postponed,
+  deleted, and unopened occurrences, and that 3 of 5 yields 60%.
+- [x] Verify start, today, closed, past, archive, and break boundaries.
+- [x] Verify the 80% and 79% outcomes, missing readings, consistency, totals,
+  and open-period status.
+- [x] Verify editor target validation, decimal entry, the percent suffix, and
+  the translated cards, rows, history, details, task contributions, week card,
+  and One goal indicator.
+- [x] Share occurrence counting and load rate activity once for all goals.
+- [x] Present counts and target across goal views and indicators.
+- [x] Run formatting and static analysis.
+- [x] Run tests and verify fit and acceptance criteria.
+
 **Review checkpoint:** Before handing these tasks to an agent, confirm the
 assumptions below and check that Task 1's schema fixture will be generated
 before Task 3 removes the old migrations.

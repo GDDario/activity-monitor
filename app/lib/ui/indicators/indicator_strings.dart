@@ -589,6 +589,9 @@ class IndicatorStrings {
   String? goalActual(GoalStanding standing) {
     final actual = standing.progress.current?.actual;
     if (actual == null) return null;
+    if (standing.goal.measure.kind == GoalMeasureKind.completionRate) {
+      return progress.percent(actual);
+    }
     return standing.goal.measure.kind == GoalMeasureKind.time
         ? duration(actual)
         : number(actual);
@@ -597,6 +600,9 @@ class IndicatorStrings {
   String goalAmount(GoalStanding standing) {
     final current = standing.progress.current;
     if (current == null) return progress.noCurrentPeriod;
+    if (current.planned != null) {
+      return progress.periodAmount(standing.goal.measure, current);
+    }
     if (current.actual == null) return tr('No reading', 'Sem leitura');
     final measure = standing.goal.measure;
     if (measure.kind == GoalMeasureKind.time) {

@@ -4,6 +4,7 @@ import 'package:app/data/repositories/goal_repository.dart';
 import 'package:app/data/repositories/task_repository.dart';
 import 'package:app/data/repositories/tracking_repository.dart';
 import 'package:app/domain/models/goal.dart';
+import 'package:app/domain/models/task.dart';
 import 'package:app/domain/use_cases/allocate_log_time.dart';
 import 'package:app/domain/use_cases/goal_progress.dart';
 import 'package:app/domain/use_cases/measure_goal.dart';
@@ -205,11 +206,15 @@ Future<GoalActivity> loadGoalActivity(
   final occurrence = goals
       .where((g) => g.measure.kind == GoalMeasureKind.occurrences)
       .toList();
+  final rate = goals
+      .where((g) => g.measure.kind == GoalMeasureKind.completionRate)
+      .toList();
   final logged = goals
       .where(
         (g) =>
             g.measure.kind != GoalMeasureKind.metric &&
-            g.measure.kind != GoalMeasureKind.occurrences,
+            g.measure.kind != GoalMeasureKind.occurrences &&
+            g.measure.kind != GoalMeasureKind.completionRate,
       )
       .toList();
   // Values such as pages read depend on earlier logs, so metric goals need the
@@ -237,12 +242,35 @@ Future<GoalActivity> loadGoalActivity(
       completed =
           result.value ?? (throw const GoalFailure('storageUnavailable'));
     }
+    var slots = const <OccurrenceSlot>[];
+    var schedules = const <TaskScheduleSnapshot>[];
+    final startedRate = rate
+        .where(
+          (g) =>
+              g.startDate.compareTo(today) <= 0 &&
+              (g.archivedOn == null ||
+                  g.archivedOn!.compareTo(g.startDate) >= 0),
+        )
+        .toList();
+    final rateIds = _taskIds(startedRate);
+    if (rateIds.isNotEmpty) {
+      final range = _rateCovering(startedRate, today);
+      final selected = {for (final id in rateIds) TaskId(id)};
+      slots =
+          (await tasks.loadOccurrenceSlots(range, taskIds: selected)).value ??
+          (throw const GoalFailure('storageUnavailable'));
+      schedules =
+          (await tasks.loadScheduleSnapshot(range, taskIds: selected)).value ??
+          (throw const GoalFailure('storageUnavailable'));
+    }
     return GoalActivity(
       logs: logs,
       setups: {
         for (final entry in setups.entries) TaskId(entry.key): entry.value,
       },
       occurrences: completed,
+      slots: slots,
+      schedules: schedules,
     );
   } on TrackingFailure {
     throw const GoalFailure('storageUnavailable');
@@ -253,6 +281,21 @@ Set<String> _taskIds(Iterable<Goal> goals) => {
   for (final goal in goals)
     for (final link in goal.tasks) link.taskId.value,
 };
+
+LocalDateRange _rateCovering(List<Goal> goals, LocalDate today) {
+  LocalDate end(Goal goal) {
+    var end = today;
+    for (final limit in [goal.endDate, goal.archivedOn]) {
+      if (limit != null && limit.compareTo(end) < 0) end = limit;
+    }
+    return end;
+  }
+
+  return LocalDateRange(
+    goals.map((g) => g.startDate).reduce((a, b) => a.compareTo(b) <= 0 ? a : b),
+    goals.map(end).reduce((a, b) => a.compareTo(b) >= 0 ? a : b),
+  );
+}
 
 /// The dates from the earliest start to the latest end among the spans of
 /// [goals], which must not be empty. A recurring goal reaches the end of the

@@ -525,6 +525,47 @@ void main() {
     expect(find.text('2 de 10 páginas'), findsOneWidget);
   });
 
+  for (final pt in [false, true]) {
+    testWidgets('one rate goal shows its actual and counts ($pt)', (
+      tester,
+    ) async {
+      final standing = (
+        goal: testGoal(
+          'Rate',
+          kind: GoalMeasureKind.completionRate,
+          target: 80,
+        ),
+        progress: GoalProgress(
+          current: GoalPeriodResult(
+            start: LocalDate(2026, 12, 20),
+            end: _saturday,
+            target: 80,
+            actual: 60,
+            planned: 5,
+            completed: 3,
+            result: GoalResult.inProgress,
+          ),
+        ),
+      );
+      await _pump(
+        tester,
+        _reading(
+          measure: IndicatorMeasure.goal,
+          source: const IndicatorSource.goal('goal'),
+          goal: standing,
+        ),
+        pt: pt,
+      );
+      expect(find.text('60%'), findsOneWidget);
+      expect(
+        find.text(
+          pt ? '3 de 5 planejadas, alvo 80%' : '3 of 5 planned, target 80%',
+        ),
+        findsOneWidget,
+      );
+    });
+  }
+
   testWidgets('one goal as a number shows the amount, not the percentage', (
     tester,
   ) async {

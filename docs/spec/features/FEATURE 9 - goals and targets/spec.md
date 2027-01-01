@@ -260,7 +260,8 @@ updated to point here:
     MUST be met at or below its target and otherwise not met.
 35. **REQ-GOL-035 — Completion percentage:** actual ÷ target × 100. It MAY
     exceed 100 % and MUST be visible when it does. It MUST NOT be shown when
-    the target is missing or zero, or the measure is level.
+    the target is missing or zero, or the measure is level. A completion rate
+    MUST show its own rate instead.
 36. **REQ-GOL-036 — Expected progress:** For fixed goals with an end date and
     for yearly goals (revised 2026-12-05, G25):
     target × eligible days elapsed ÷ total eligible days, where eligible days
@@ -349,6 +350,20 @@ updated to point here:
     task-only session ends only when the user ends it or the task is finished.
     Intervals stay fixed at 25/5/15 minutes; skipping a break starts the next
     focus interval, so long sessions are possible.
+
+### J. Completion rate
+
+50. **REQ-GOL-050 — Completion rate:** A completion rate goal MUST count
+    planned and completed occurrences using REQ-IND-011 over the elapsed
+    period through today, starting no earlier than the goal start and ending
+    on the archive date when archived. Closed periods MUST use their whole
+    span. Occurrences on break dates MUST be excluded from both counts. The
+    actual MUST be completed divided by planned times 100; nothing planned
+    MUST yield no reading. Cards, rows, history, details, and One goal MUST
+    show the rate, both counts, and the target, or a sentence when nothing is
+    planned, except that a fully broken history period MUST show its break.
+    A task's contribution MUST show its own rate and counts, or the same
+    sentence. Closed eligible periods MUST be met at or above the target.
 
 ## Business rules
 
@@ -520,6 +535,18 @@ updated to point here:
     have no result or consistency contribution. Given an open limit or rate,
     when Goals reached is shown, then it MUST remain in progress and be
     excluded from both counts but remain listed.
+
+34. **AC-GOL-034:** Given a completion rate goal, its elapsed planned and
+    completed counts MUST match the indicator, including postponed, deleted
+    and unopened occurrences; 3 of 5 MUST show 60%.
+35. **AC-GOL-035:** Given an 80% target, a closed period at 80% MUST be met
+    and one at 79% MUST be not met; a period with nothing planned MUST have
+    no rate or closed result unless fully broken, and MUST NOT count for
+    consistency.
+36. **AC-GOL-036:** Given an open completion rate goal, it MUST remain in
+    progress until it closes and MUST NOT show pace or expected progress.
+37. **AC-GOL-037:** Given a completion rate goal, One goal MUST show its
+    rate, counts and target, or a sentence when nothing is planned.
 
 ## Out of scope
 

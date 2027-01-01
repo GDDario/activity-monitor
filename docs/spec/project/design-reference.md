@@ -113,6 +113,7 @@ Every screen should communicate calm, clarity, purpose, and quiet sophistication
 The Progress destination and goal screens apply the system above. Screenshots in `.scratches/task27/` are reference only and are not part of the documentation.
 
 - **Goal card:** a rounded card with the goal title in the headline style, a wrapping row of status pills, the amount and percentage on one wrapping row, and a thin progress bar. Cards open the goal details. Archived goals show identity only.
+- **Completion rate:** the rate is the percentage shown, beside its counts and target, such as "3 of 5 planned, target 80%" and "60%". With nothing planned, a plain sentence replaces the rate. A task's contribution uses its own counts.
 - **Totals row:** a muted rounded surface above the list, one row per cadence, measure and unit, with a label, the actual and target in the headline style, and an overlap note when goals share activity.
 - **Progress bar with text equivalent:** the bar is an 8px rounded linear indicator, capped at full width, hidden from assistive technology and replaced by one semantic label such as "title: 60 of 150 min, 40%". Meaning is never carried by the bar or color alone.
 - **Status pills:** pill-shaped badges using the neutral, selected and medium badge colors, with words (In progress, Met, Exceeded, Needs attention, Break, Paused, Archived). No red or alarm colors.

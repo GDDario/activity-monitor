@@ -7,13 +7,20 @@ import 'package:app/domain/value_objects/local_date.dart';
 
 typedef TaskRow = Map<String, Object?>;
 
-List<TaskRow> readOccurrenceSlots(Database db, String from, String through) =>
-    _rows(
-      db.select(
-        'SELECT id,task_id,scheduled_date,effective_date,completed,deleted_at_utc FROM task_occurrences WHERE (scheduled_date BETWEEN ? AND ?) OR (effective_date BETWEEN ? AND ?) ORDER BY scheduled_date,task_id,id',
-        [from, through, from, through],
-      ),
-    );
+List<TaskRow> readOccurrenceSlots(
+  Database db,
+  String from,
+  String through, {
+  List<String>? taskIds,
+}) {
+  if (taskIds != null && taskIds.isEmpty) return [];
+  return _rows(
+    db.select(
+      'SELECT id,task_id,scheduled_date,effective_date,completed,deleted_at_utc FROM task_occurrences WHERE ((scheduled_date BETWEEN ? AND ?) OR (effective_date BETWEEN ? AND ?)) ${taskIds == null ? '' : 'AND task_id IN (${_placeholders(taskIds.length)})'} ORDER BY scheduled_date,task_id,id',
+      [from, through, from, through, ...?taskIds],
+    ),
+  );
+}
 
 List<TaskRow> _rows(ResultSet rows) =>
     rows.map((r) => Map<String, Object?>.from(r)).toList();
@@ -150,17 +157,23 @@ Map<String, TaskRow> _readTaskGraphs(Database db, List<String>? ids) {
   };
 }
 
-List<TaskRow> readTaskSchedules(Database db, String from, String through) {
+List<TaskRow> readTaskSchedules(
+  Database db,
+  String from,
+  String through, {
+  List<String>? taskIds,
+}) {
+  if (taskIds != null && taskIds.isEmpty) return [];
   db.execute('BEGIN');
   try {
     final ids = db
         .select(
-          '''SELECT id FROM tasks
+          '''SELECT id FROM (SELECT id FROM tasks
       WHERE recurrence_enabled=1 AND start_date<=? AND COALESCE(rule_effective_date,start_date)<=?
       UNION SELECT task_id FROM task_schedule_history
-      WHERE recurrence_enabled=1 AND start_date<=? AND effective_from<=? AND effective_until>?
-      ORDER BY 1''',
-          [through, through, through, through, from],
+      WHERE recurrence_enabled=1 AND start_date<=? AND effective_from<=? AND effective_until>?)
+      ${taskIds == null ? '' : 'WHERE id IN (${_placeholders(taskIds.length)})'} ORDER BY 1''',
+          [through, through, through, through, from, ...?taskIds],
         )
         .map((r) => r['id'] as String)
         .toList();

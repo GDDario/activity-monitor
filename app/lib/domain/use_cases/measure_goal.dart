@@ -1,6 +1,8 @@
 import 'package:app/domain/models/goal.dart';
+import 'package:app/domain/models/task.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/allocate_log_time.dart';
+import 'package:app/domain/use_cases/count_occurrences.dart';
 import 'package:app/domain/use_cases/tracking_metrics.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/local_date_range.dart';
@@ -16,6 +18,8 @@ class GoalActivity {
     this.logs = const [],
     this.setups = const {},
     this.occurrences = const [],
+    this.slots = const [],
+    this.schedules = const [],
   });
   final List<ActivityLog> logs;
 
@@ -24,6 +28,8 @@ class GoalActivity {
   /// longer record a goal's measure.
   final Map<TaskId, TrackingSetup> setups;
   final List<CompletedOccurrence> occurrences;
+  final List<OccurrenceSlot> slots;
+  final List<TaskScheduleSnapshot> schedules;
 }
 
 /// What [goal] counts within [period] (REQ-GOL-028 to REQ-GOL-033), in seconds
@@ -37,8 +43,11 @@ double? measureGoal(
   LocalDateRange period, {
   StartOfDay startOfDay = deviceStartOfDay,
 }) {
-  if (goal.measure.kind == GoalMeasureKind.completionRate ||
-      goal.measure.kind == GoalMeasureKind.level ||
+  if (goal.measure.kind == GoalMeasureKind.completionRate) {
+    final counts = goalOccurrenceCounts(goal, activity, period);
+    return counts.planned == 0 ? null : counts.completed / counts.planned * 100;
+  }
+  if (goal.measure.kind == GoalMeasureKind.level ||
       goal.measure.kind == GoalMeasureKind.finishedTasks) {
     return null;
   }
@@ -138,3 +147,15 @@ bool _inSpan(Goal goal, LocalDate date) {
             (until == null || date.compareTo(until) <= 0);
       });
 }
+
+OccurrenceCounts goalOccurrenceCounts(
+  Goal goal,
+  GoalActivity activity,
+  LocalDateRange period,
+) => countOccurrences(
+  taskIds: {for (final link in goal.tasks) link.taskId.value},
+  slots: activity.slots,
+  schedules: activity.schedules,
+  range: period,
+  include: (date) => _inSpan(goal, date),
+);

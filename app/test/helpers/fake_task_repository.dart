@@ -12,13 +12,15 @@ import 'package:app/domain/value_objects/local_date_range.dart';
 class FakeTaskRepository implements TaskRepository {
   @override
   Future<TaskResult<List<OccurrenceSlot>>> loadOccurrenceSlots(
-    LocalDateRange range,
-  ) async =>
+    LocalDateRange range, {
+    Set<TaskId>? taskIds,
+  }) async =>
       _failure<List<OccurrenceSlot>>() ??
       TaskSuccess([
         for (final o in occurrences.values)
-          if (range.contains(o.scheduledDate) ||
-              range.contains(o.effectiveDate))
+          if ((taskIds == null || taskIds.contains(o.taskId)) &&
+              (range.contains(o.scheduledDate) ||
+                  range.contains(o.effectiveDate)))
             (
               taskId: o.taskId,
               scheduledDate: o.scheduledDate,
@@ -99,11 +101,13 @@ class FakeTaskRepository implements TaskRepository {
 
   @override
   Future<TaskResult<List<TaskScheduleSnapshot>>> loadScheduleSnapshot(
-    LocalDateRange range,
-  ) async =>
+    LocalDateRange range, {
+    Set<TaskId>? taskIds,
+  }) async =>
       _failure<List<TaskScheduleSnapshot>>() ??
       TaskSuccess(
         tasks.values
+            .where((t) => taskIds == null || taskIds.contains(t.id))
             .map(
               (t) =>
                   TaskScheduleSnapshot(task: t, history: histories[t.id] ?? []),
