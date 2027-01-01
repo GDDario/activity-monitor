@@ -65,7 +65,7 @@ Indicator _indicator(
       (measure == IndicatorMeasure.goal
           ? IndicatorView.progress
           : IndicatorView.number),
-  wide: view == IndicatorView.list,
+  wide: view != null && requiresWideIndicator(view),
   fieldTypeId: fieldTypeId,
   fieldId: fieldId,
 );
@@ -322,6 +322,106 @@ void main() {
     tracking.logs.add(studyLog('keep', today.addDays(-1)));
     final reading = await read(_indicator(IndicatorMeasure.trackedTime));
     expect(reading.value, 3600);
+  });
+
+  group('one goal over the period', () {
+    /// A Sunday, eighteen weeks before the week of today.
+    final long = LocalDate(2026, 9, 6);
+
+    Goal weekly(String id, LocalDate start, {List<GoalTarget>? targets}) {
+      final goal = testGoal(id, start: start, target: 3600);
+      return Goal(
+        id: goal.id,
+        title: id,
+        measure: goal.measure,
+        cadence: goal.cadence,
+        startDate: start,
+        tasks: goal.tasks,
+        targets: targets ?? goal.targets,
+      );
+    }
+
+    Future<IndicatorReading> over(
+      String id, {
+      IndicatorPeriod period = viewed,
+      LocalDate? asOf,
+    }) async => (await loader.execute(
+      [
+        _indicator(
+          IndicatorMeasure.goal,
+          source: IndicatorSource.goal(id),
+          view: IndicatorView.overTime,
+        ),
+      ],
+      period,
+      asOf: asOf,
+    )).readings.single;
+
+    setUp(() => tracking.setups['study'] = TrackingSetup(type: study));
+
+    test('gives the last 12 periods, the current one included', () async {
+      goals.goals.add(weekly('long', long));
+      tracking.logs.add(studyLog('now', today));
+      final reading = await over('long');
+      expect(reading.view, IndicatorView.overTime);
+      expect(reading.periods, hasLength(12));
+      expect(reading.periods.first.start, LocalDate(2026, 10, 18));
+      expect(reading.periods.last, same(reading.goal!.progress.current));
+      expect(reading.periods.last.actual, 3600);
+      expect(reading.openPeriod, same(reading.periods.last));
+    });
+
+    test('gives every period of a younger goal with its target', () async {
+      final start = LocalDate(2026, 12, 20);
+      goals.goals.add(
+        weekly(
+          'young',
+          start,
+          targets: [
+            GoalTarget(start, 100),
+            GoalTarget(LocalDate(2027, 1, 3), 150),
+          ],
+        ),
+      );
+      final reading = await over('young');
+      expect(reading.periods.map((p) => p.target), [100, 100, 150]);
+    });
+
+    test('ends at the period of a past date, closed on its end', () async {
+      goals.goals.add(weekly('long', long));
+      final reading = await over('long', asOf: LocalDate(2026, 12, 26));
+      expect(reading.periods.last.start, LocalDate(2026, 12, 20));
+      expect(reading.openPeriod, isNull);
+    });
+
+    test('shows its periods in a panel viewed by day', () async {
+      goals.goals.add(weekly('long', long));
+      final reading = await over('long', period: IndicatorPeriod.day);
+      expect(reading.view, IndicatorView.overTime);
+      expect(reading.periods, hasLength(12));
+    });
+
+    test('shows progress for a goal with fixed dates', () async {
+      goals.goals.add(
+        testGoal(
+          'trip',
+          cadence: GoalCadence.fixed,
+          end: LocalDate(2027, 2, 1),
+        ),
+      );
+      final reading = await over('trip');
+      expect(reading.view, IndicatorView.progress);
+      expect(reading.periods, isEmpty);
+    });
+
+    test('an archived goal has no period in progress', () async {
+      goals.goals.add(
+        testGoal('old', state: GoalState.archived, archivedOn: today),
+      );
+      final reading = await over('old');
+      expect(reading.periods, hasLength(1));
+      expect(reading.openPeriod, isNull);
+    });
   });
 
   test('loading unopened days leaves occurrence storage empty', () async {

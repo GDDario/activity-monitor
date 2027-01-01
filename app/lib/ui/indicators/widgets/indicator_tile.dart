@@ -208,7 +208,10 @@ class IndicatorTile extends StatelessWidget {
       ),
     );
     // A level has nothing a ring or bar could fill.
-    return switch (format.isLevel ? IndicatorView.number : reading.view) {
+    final view = format.isLevel && reading.view == IndicatorView.progress
+        ? IndicatorView.number
+        : reading.view;
+    return switch (view) {
       IndicatorView.number => [ExcludeSemantics(child: figure)],
       IndicatorView.overTime => [
         ExcludeSemantics(child: figure),
@@ -496,6 +499,8 @@ class _Figure extends StatelessWidget {
             ),
           ),
         if (format.detail case final detail?) Text(detail, style: caption),
+        if (format.expected case final expected?)
+          Text(expected, style: caption),
         if (format.comparison case final comparison?)
           Text(comparison, style: caption),
         if (format.goal != null) Text(format.announcedPeriod, style: caption),

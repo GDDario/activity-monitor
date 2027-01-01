@@ -475,9 +475,10 @@ class IndicatorStrings {
         '$base por tipo',
       ),
       IndicatorView.ranking => qualify(tr('$base by task', '$base por tarefa')),
-      IndicatorView.overTime when period != IndicatorPeriod.day => qualify(
-        overPeriod(base, period),
-      ),
+      IndicatorView.overTime
+          when period != IndicatorPeriod.day &&
+              kind != IndicatorSourceKind.goal =>
+        qualify(overPeriod(base, period)),
       _ => qualify(base),
     };
   }
@@ -642,21 +643,69 @@ class IndicatorStrings {
 
   /// What a goal's current period reached, without its target.
   String? goalActual(GoalStanding standing) {
-    final actual = standing.progress.current?.actual;
+    final current = standing.progress.current;
+    final actual = current?.actual;
     if (actual == null) return null;
-    if (standing.goal.measure.kind == GoalMeasureKind.completionRate) {
-      return progress.percent(actual);
+    return goalValue(standing.goal.measure, actual, isLimit: current!.isLimit);
+  }
+
+  /// [actual] of a goal on its own, as a figure.
+  String goalValue(
+    GoalMeasure measure,
+    double actual, {
+    required bool isLimit,
+  }) => switch (measure.kind) {
+    GoalMeasureKind.completionRate => progress.percent(actual),
+    GoalMeasureKind.time when isLimit => progress.span(actual),
+    GoalMeasureKind.time => duration(actual),
+    GoalMeasureKind.level => progress.levelValue(measure.unit, actual),
+    _ => number(actual),
+  };
+
+  /// One period of a goal over time, in the words of the goal's details.
+  String goalPeriod(
+    GoalMeasure measure,
+    GoalPeriodResult period, {
+    required bool open,
+  }) {
+    final dates = progress.period(period.start, period.end);
+    if (period.result == GoalResult.onBreak) {
+      return '$dates: ${progress.result(GoalResult.onBreak)}';
     }
-    if (standing.goal.measure.kind == GoalMeasureKind.level) {
-      return progress.levelValue(standing.goal.measure.unit, actual);
-    }
-    if (standing.goal.measure.kind == GoalMeasureKind.time &&
-        standing.progress.current!.isLimit) {
-      return progress.span(actual);
-    }
-    return standing.goal.measure.kind == GoalMeasureKind.time
-        ? duration(actual)
-        : number(actual);
+    final target = period.target;
+    final words = [
+      // A whole sentence would end inside the list.
+      progress.barLabel(measure, period).replaceFirst(RegExp(r'\.$'), ''),
+      // Without an amount, the words above leave the target out.
+      if (period.actual == null && target != null)
+        '${progress.targetHeading}: '
+            '${progress.revisedTarget(measure, target)}',
+      if (period.actual != null && target == null) progress.noTargetSet,
+      if (period.result case final result? when result != GoalResult.inProgress)
+        progress.result(result),
+      if (open || period.result == GoalResult.inProgress)
+        progress.result(GoalResult.inProgress),
+    ];
+    return '$dates: ${words.join(', ')}';
+  }
+
+  String targetLegend(GoalMeasure measure) =>
+      measure.direction == GoalDirection.atMost &&
+          measure.kind != GoalMeasureKind.level
+      ? tr('Limit', 'Limite')
+      : tr('Target', 'Alvo');
+
+  /// A goal's period under its bar.
+  String periodAxis(GoalCadence cadence, DateTime start) {
+    final quarter = (start.month - 1) ~/ 3 + 1;
+    final year = '${start.year % 100}'.padLeft(2, '0');
+    return switch (cadence) {
+      GoalCadence.week ||
+      GoalCadence.fixed => material.formatShortMonthDay(start),
+      GoalCadence.month => monthAxis(start),
+      GoalCadence.quarter => tr('Q$quarter/$year', 'T$quarter/$year'),
+      GoalCadence.year => '${start.year}',
+    };
   }
 
   String goalAmount(GoalStanding standing) {

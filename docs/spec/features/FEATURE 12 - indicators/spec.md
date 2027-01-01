@@ -147,19 +147,22 @@ the navigation of REQ-DSK-001 and of the compact drawer.
    | Presentation | Shows | Available for |
    | --- | --- | --- |
    | Number | The value and its comparison; for One goal, the amount reached and its target instead of a percentage | every measure |
-   | Over the period | The value and one bar per part: days for a week or a month, weeks for a quarter, months for a year | completed tasks, completion rate, tracked time, sessions, progress field |
+   | Over the period | The value and one bar per part: days for a week or a month, weeks for a quarter, months for a year; for One goal, one bar per period of the goal (REQ-IND-035) | completed tasks, completion rate, tracked time, sessions, progress field, one goal that repeats |
    | Ranking | The largest contributions: by task type when the source is everything, otherwise by task | completed tasks, tracked time, sessions, progress field, open tasks, overdue tasks; not for one task |
    | Progress | The value against its natural whole | completion rate, goals reached, one goal |
    | List | Each active goal with its progress, or the oldest five overdue or next five open occurrences, with dates and a remaining count | goals reached, open tasks, overdue tasks |
 
-   One goal of a level goal MUST be shown as a number, whatever its stored
-   presentation (FEATURE 9, REQ-GOL-065).
+   One goal of a level goal MUST be shown as a number where it would be Progress
+   (FEATURE 9, REQ-GOL-065).
 
    One goal MUST start as Progress, and the user MAY choose Number (requested by
    the user on 2026-12-31).
 
    Over the period MUST NOT be offered for a day; when a panel is viewed by day,
-   such an indicator MUST show its number.
+   such an indicator MUST show its number. One goal uses the goal's own periods,
+   so this does not apply to it. One goal MUST NOT be offered Over the period
+   for a goal with fixed dates: choosing such a goal MUST change that choice to
+   Progress, and a saved one MUST show Progress.
 10. **REQ-IND-010 — Comparison:** Number and Over the period MUST show the value at
     the same point of the previous period, in words and without judging it. The
     same point is the same number of elapsed days, at most the whole previous
@@ -328,6 +331,28 @@ the navigation of REQ-DSK-001 and of the compact drawer.
     changes or a day passes, together with the panel, and MUST keep their scroll
     position. A failed update MUST keep what is shown, say it may be outdated and
     offer to try again.
+
+### I. One goal over time
+
+35. **REQ-IND-035 — Goal over time and expected progress:** Over the period of One
+    goal MUST give one bar for each of the last 12 periods of the goal, the
+    current one included, or for each since the goal began when there are fewer.
+    In a past panel the last is the period of the selected date. Amounts, targets
+    and results MUST be those of the goal's details, on one scale that holds all
+    of them; a completion rate MUST use 0% to 100%.
+
+    Each period's own target, or limit, MUST be marked across its place by a line
+    told apart by shape, with a legend in words; a period without one MUST NOT
+    have a line. A period on a break MUST have no bar and MUST be named as a
+    break; a period without a reading MUST have no bar and MUST say so; a zero
+    MUST keep the mark of a recorded zero. The current period, while it is open,
+    MUST be marked as in progress in words. Each period MUST give its dates,
+    amount, target and result as text.
+
+    Number and Progress of a yearly goal, and of a goal with fixed dates and an
+    end date, MUST also say what was expected by now, in the words of the goal's
+    details, also when announced. Nothing MUST be said when there is no expected
+    progress.
 
 ## Business rules
 
@@ -649,6 +674,34 @@ AC-IND-054
 Given a tile being customized or dragged, in display mode, or with a missing source
 When it is activated
 Then no details open
+
+AC-IND-055
+Given a weekly goal whose target went from 100 to 150
+When it is shown over the period
+Then each week has its own target, marked and given as text
+
+AC-IND-056
+Given a goal with a week on a break
+When it is shown over the period
+Then that week has no bar and is announced as a break, not as zero
+
+AC-IND-057
+Given a yearly goal, or a goal with fixed dates and an end date
+When it is shown as Number or Progress
+Then it says the same expected value as its details
+And nothing is said when there is none
+
+AC-IND-058
+Given a goal with fixed dates
+When an indicator for it is edited
+Then Over the period is not offered
+And choosing it while Over the period is selected changes the choice to Progress
+
+AC-IND-059
+Given One goal over the period, also in a panel viewed by day
+When it is read with a screen reader or without color
+Then every period gives its dates, amount, target and result as text
+And the current period is named as in progress
 
 AC-IND-060
 Given no panels

@@ -195,7 +195,10 @@ void main() {
       {number, progress, list},
       {IndicatorSourceKind.everything},
     ),
-    IndicatorMeasure.goal: ({number, progress}, {IndicatorSourceKind.goal}),
+    IndicatorMeasure.goal: (
+      {number, overTime, progress},
+      {IndicatorSourceKind.goal},
+    ),
   };
 
   for (final measure in IndicatorMeasure.values) {

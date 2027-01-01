@@ -500,7 +500,7 @@ updated to point here:
     "No reading in this period.", which is not zero. Durations MUST be shown in
     hours, minutes, and seconds. No percentage, progress bar, remaining amount,
     required pace, or expected progress MUST be shown. One goal MUST show a
-    level as a number, whatever its stored view, without a ring or bar. The
+    level as a number where it would show Progress, without a ring or bar. The
     summary and suggested title MUST name the number, the direction, the
     reading, and the repetition, for example "Weight: at most 78 kg, latest
     reading, each month".

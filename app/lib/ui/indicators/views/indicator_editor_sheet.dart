@@ -216,7 +216,9 @@ class _IndicatorEditorSheetState extends State<IndicatorEditorSheet> {
         Text(strings.tagExplanation),
       if (model.sources.isEmpty) Text(strings.noGoalChoices),
       _PresentationChoices(model),
-      if (!model.views.contains(model.view)) Text(strings.dailyChart),
+      if (model.measure.measure != IndicatorMeasure.goal &&
+          !model.views.contains(model.view))
+        Text(strings.dailyChart),
       if (model.sizeChoice)
         IndicatorEditorField(
           label: strings.size,

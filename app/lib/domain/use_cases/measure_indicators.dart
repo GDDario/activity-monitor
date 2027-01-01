@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/models/indicator.dart';
 import 'package:app/domain/models/indicator_row.dart';
@@ -16,6 +18,9 @@ import 'package:app/domain/value_objects/local_date_range.dart';
 enum IndicatorStatus { ready, nothingPlanned, noGoals, sourceMissing }
 
 enum IndicatorMissingSource { task, type, field, goal, tag }
+
+/// How many periods of one goal are shown over time.
+const _goalPeriods = 12;
 
 class IndicatorEntry {
   const IndicatorEntry({
@@ -50,6 +55,7 @@ class IndicatorReading {
     this.status = IndicatorStatus.ready,
     this.missingSource,
     this.goal,
+    this.periods = const [],
     this.sourceName,
     this.fieldName,
     this.builtinSource = false,
@@ -63,10 +69,16 @@ class IndicatorReading {
   /// Calendar span. A One goal reading uses [goal]'s own period.
   final IndicatorSpan span;
 
-  IndicatorView get view =>
-      indicator.view == IndicatorView.overTime && span.parts.isEmpty
-      ? IndicatorView.number
-      : indicator.view;
+  IndicatorView get view {
+    if (indicator.view != IndicatorView.overTime) return indicator.view;
+    // A goal has periods of its own, whatever the panel is viewed by.
+    if (goal case final standing?) {
+      return standing.goal.cadence == GoalCadence.fixed
+          ? IndicatorView.progress
+          : IndicatorView.overTime;
+    }
+    return span.parts.isEmpty ? IndicatorView.number : IndicatorView.overTime;
+  }
 
   /// Time is in seconds. Completion rate and its comparison are fractions
   /// from zero to one, and [whole] is the number of planned occurrences.
@@ -94,6 +106,21 @@ class IndicatorReading {
 
   /// A single goal uses its own current period and preserves its state.
   final GoalStanding? goal;
+
+  /// The latest periods of one goal shown over time, oldest first.
+  final List<GoalPeriodResult> periods;
+
+  /// The last of [periods] while it is still running.
+  GoalPeriodResult? get openPeriod {
+    final last = periods.lastOrNull;
+    if (last == null ||
+        goal?.goal.state == GoalState.archived ||
+        last.result == GoalResult.onBreak ||
+        span.isPast && last.end!.compareTo(span.elapsed.end) <= 0) {
+      return null;
+    }
+    return last;
+  }
 
   /// What makes [value], only in a detailed calculation.
   final List<IndicatorRow> rows;
@@ -735,6 +762,11 @@ class _Activity {
           _ => true,
         },
         goal: goal,
+        periods:
+            indicator.view == IndicatorView.overTime &&
+                goal.goal.cadence != GoalCadence.fixed
+            ? _latestPeriods(goal.progress)
+            : const [],
       );
     }
 
@@ -789,6 +821,13 @@ class _Activity {
           : const [],
     );
   }
+}
+
+List<GoalPeriodResult> _latestPeriods(GoalProgress progress) {
+  final periods = [...progress.history, ?progress.current];
+  return List.unmodifiable(
+    periods.skip(math.max(0, periods.length - _goalPeriods)),
+  );
 }
 
 bool _isReached(GoalStanding standing) =>

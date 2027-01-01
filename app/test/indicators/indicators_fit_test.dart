@@ -9,6 +9,7 @@ import 'package:app/domain/models/indicator_row.dart';
 import 'package:app/domain/models/panel_template.dart';
 import 'package:app/domain/use_cases/goal_progress.dart';
 import 'package:app/domain/use_cases/measure_indicators.dart';
+import 'package:app/domain/value_objects/goal_period.dart';
 import 'package:app/domain/value_objects/indicator_span.dart';
 import 'package:app/ui/indicators/views/indicator_detail_view.dart';
 import 'package:app/ui/indicators/widgets/indicator_tile.dart';
@@ -64,6 +65,13 @@ Indicator _indicator(
   name: '$id: $_long'.substring(0, 60),
 );
 
+const _repeating = [
+  GoalCadence.week,
+  GoalCadence.month,
+  GoalCadence.quarter,
+  GoalCadence.year,
+];
+
 /// Every tile with [_openAndOverdue], its identity saying what it shows. A panel
 /// holds no more than one of the two lists.
 final _everyKind = [
@@ -109,6 +117,13 @@ final _everyKind = [
     IndicatorView.progress,
     source: const IndicatorSource.goal('empty-rate'),
   ),
+  for (final cadence in _repeating)
+    _indicator(
+      'goal by ${cadence.name}',
+      IndicatorMeasure.goal,
+      IndicatorView.overTime,
+      source: const IndicatorSource.goal('weekly'),
+    ),
   _indicator('list', IndicatorMeasure.goalsReached, IndicatorView.list),
   _indicator(
     'nothing planned',
@@ -150,6 +165,7 @@ final _openAndOverdue = [
 GoalStanding _standing(IndicatorSpan span) => (
   goal: testGoal(_long, target: 360000),
   progress: GoalProgress(
+    expected: 301200,
     current: GoalPeriodResult(
       start: span.range.start,
       end: span.range.end,
@@ -206,6 +222,42 @@ IndicatorReading _detail(IndicatorCalculation input) {
       ],
       _ => const [],
     },
+  );
+}
+
+/// Twelve periods of [cadence] with long figures, a break and no reading.
+IndicatorReading _goalOverTime(
+  Indicator indicator,
+  IndicatorSpan span,
+  GoalCadence cadence,
+) {
+  var period = GoalPeriod.containing(cadence, span.elapsed.end);
+  final periods = <GoalPeriodResult>[];
+  for (var i = 0; i < 12; i++) {
+    periods.insert(
+      0,
+      GoalPeriodResult(
+        start: period.range.start,
+        end: period.range.end,
+        target: 360000,
+        actual: i % 4 == 1 ? null : 265800.0 + i * 3600,
+        result: i % 4 == 2 ? GoalResult.onBreak : GoalResult.inProgress,
+      ),
+    );
+    period = period.previous;
+  }
+  return IndicatorReading(
+    indicator: indicator,
+    span: span,
+    value: periods.last.actual,
+    goal: (
+      goal: testGoal(_long, cadence: cadence, target: 360000),
+      progress: GoalProgress(
+        current: periods.last,
+        history: periods.sublist(0, 11),
+      ),
+    ),
+    periods: periods,
   );
 }
 
@@ -309,6 +361,11 @@ IndicatorReading? _reading(IndicatorCalculation input, Indicator indicator) {
       ],
     ),
     'one goal' => reading(goal: _standing(span)),
+    final id when id.startsWith('goal by') => _goalOverTime(
+      indicator,
+      span,
+      _repeating.byName(id.split(' ').last),
+    ),
     'rate goal' || 'empty rate goal' => reading(
       goal: (
         goal: testGoal(
