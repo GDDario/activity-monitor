@@ -34,6 +34,25 @@ void main() {
     await repo.dispose();
     directory.deleteSync(recursive: true);
   });
+  test('a save waits for a change that takes a while to finish', () async {
+    final other = sqlite3.open(path);
+    addTearDown(other.close);
+    other.execute('BEGIN IMMEDIATE');
+    final draft = TaskDraft.newTask(
+      date: LocalDate(2026, 1, 30),
+      newId: newId,
+    ).copyWith(title: 'Daily');
+
+    final saved = SaveTask(
+      repo,
+      newId: newId,
+      clock: () => DateTime.utc(2026, 1, 30, 12),
+    ).execute(draft);
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    other.execute('COMMIT');
+
+    expect((await saved).isSuccess, isTrue);
+  });
   test(
     'two connections generate one slot each and revisiting emits no event',
     () async {

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'package:app/data/services/database/wait_for_locks.dart';
 
 class ProfileDatabase {
   const ProfileDatabase({required this.path});
@@ -12,7 +13,7 @@ Map<String, Object?> _worker(Map<String, Object?> r) {
   Database? db;
   try {
     db = sqlite3.open(r['path'] as String, mode: OpenMode.readWrite);
-    db.execute('PRAGMA busy_timeout=5000');
+    waitForLocks(db, const Duration(seconds: 5));
     db.execute('PRAGMA foreign_keys=ON');
     if (r['operation'] == 'load') {
       final rows = db.select('SELECT * FROM local_profile WHERE slot=1');

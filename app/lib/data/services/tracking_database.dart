@@ -6,6 +6,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:app/data/services/database/focus_session_row.dart';
+import 'package:app/data/services/database/wait_for_locks.dart';
 import 'package:app/data/services/tracking_codec.dart';
 import 'package:app/domain/models/session_time.dart';
 import 'package:app/domain/models/task_tracking.dart';
@@ -354,7 +355,7 @@ Map<String, Object?> _worker(Map<String, Object?> request) {
   try {
     db = sqlite3.open(request['path'] as String, mode: OpenMode.readWrite);
     db.execute('PRAGMA foreign_keys=ON');
-    db.execute('PRAGMA busy_timeout=5000');
+    waitForLocks(db, const Duration(seconds: 5));
     db.execute('BEGIN IMMEDIATE');
     final result = trackingOperation(db, request);
     db.execute('COMMIT');

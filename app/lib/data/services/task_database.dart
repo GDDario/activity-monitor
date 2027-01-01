@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'package:app/data/services/database/wait_for_locks.dart';
 import 'package:app/data/services/database/task_database_operations.dart';
 
 /// Isolate requests contain only a path and serializable persistence values.
@@ -31,7 +32,7 @@ Map<String, Object?> _taskDatabaseWorker(Map<String, Object?> request) {
   try {
     db = sqlite3.open(request['path'] as String, mode: OpenMode.readWrite);
     db.execute('PRAGMA foreign_keys = ON');
-    db.execute('PRAGMA busy_timeout = 5000');
+    waitForLocks(db, const Duration(seconds: 5));
     final op = request['operation'];
     if (op == 'save') return commitTaskSave(db, request);
     if (op == 'ensure') return insertTaskOccurrences(db, request);

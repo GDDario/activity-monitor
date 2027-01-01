@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'package:app/data/services/database/wait_for_locks.dart';
 import 'package:app/data/services/database/task_database_operations.dart';
 
 class PeopleDatabase {
@@ -16,7 +17,7 @@ Map<String, Object?> _worker(Map<String, Object?> r) {
   try {
     db = sqlite3.open(r['path'] as String, mode: OpenMode.readWrite);
     db.execute('PRAGMA foreign_keys=ON');
-    db.execute('PRAGMA busy_timeout=5000');
+    waitForLocks(db, const Duration(seconds: 5));
     db.execute(r['operation'] == 'save' ? 'BEGIN IMMEDIATE' : 'BEGIN');
     final result = switch (r['operation']) {
       'save' => _save(db, r),
