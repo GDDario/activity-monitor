@@ -165,6 +165,11 @@ Panels follow "management at a glance": few numbers, large, and readable from a 
 - **Past periods:** the dates sit between Previous and Next; Back to now appears while viewing the past. Dates announce changes, controls keep keyboard focus and wrap at narrow widths. Customization and previews use current values.
 - **Display mode:** the panel alone, with larger figures, the selected period and dates and the time of the last update. Nothing can be edited there.
 - **Calm wording:** "Nothing planned in this period.", "No active goals yet." and a plain sentence for a source that no longer exists, instead of zeros or errors.
+- **Details:** the whole tile is the button, with a green border on keyboard
+  focus and the usual hover tint; ranking entries are buttons of their own, at
+  least 48px high. The details fill compact windows and are a 560px dialog on
+  wide ones: name, period, value and then rows separated by hairlines, built as
+  they scroll. States are words, never color.
 - **Open and overdue:** tiles say "Now" in past panels as well as current ones.
   Empty values use "Nothing left in this period." or "Nothing is late." Lists
   show dates and the number beyond the first five, without alarm colors.

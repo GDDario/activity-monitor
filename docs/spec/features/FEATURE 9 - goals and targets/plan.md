@@ -166,6 +166,10 @@ Models:
   missing, and the tasks that contributed. The type field rules are shared
   with indicators.
 
+- Limits (REQ-GOL-059 to 061) need no storage change: the measure's
+  direction is already stored. `GoalPeriodResult` knows when its target is a
+  limit, so it has no percentage, only how much of the limit was used.
+
 Pure use-case functions (`lib/domain/use_cases/`):
 
 - `allocate_log_time.dart` — `Map<LocalDate, double seconds>` for one log:

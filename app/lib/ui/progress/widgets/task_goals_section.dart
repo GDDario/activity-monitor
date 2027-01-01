@@ -159,6 +159,11 @@ class _Contribution extends StatelessWidget {
               TrackingStrings.of(context).type(sourceType),
             ),
           ),
+        if (goal.measure.direction == GoalDirection.atMost)
+          if (goal.targets.lastOrNull case final limit?)
+            Text(
+              strings.atMost(strings.limitValue(goal.measure, limit.target)),
+            ),
         Text(
           rate != null
               ? (actual == null ? rate : strings.thisPeriod(rate))
@@ -167,12 +172,14 @@ class _Contribution extends StatelessWidget {
                     ? strings.noReading
                     : strings.starts(goal.startDate))
               : strings.thisPeriod(
-                  strings.amount(
-                    goal.measure.kind,
-                    goal.measure.unit,
-                    actual,
-                    null,
-                  ),
+                  goal.measure.direction == GoalDirection.atMost
+                      ? strings.limitValue(goal.measure, actual)
+                      : strings.amount(
+                          goal.measure.kind,
+                          goal.measure.unit,
+                          actual,
+                          null,
+                        ),
                 ),
           style: Theme.of(context).textTheme.bodyLarge,
         ),

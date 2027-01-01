@@ -5,10 +5,12 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:app/domain/models/indicator.dart';
 import 'package:app/domain/models/goal.dart';
+import 'package:app/domain/models/indicator_row.dart';
 import 'package:app/domain/models/panel_template.dart';
 import 'package:app/domain/use_cases/goal_progress.dart';
 import 'package:app/domain/use_cases/measure_indicators.dart';
 import 'package:app/domain/value_objects/indicator_span.dart';
+import 'package:app/ui/indicators/views/indicator_detail_view.dart';
 import 'package:app/ui/indicators/widgets/indicator_tile.dart';
 
 import '../desktop/fit_helpers.dart';
@@ -157,7 +159,109 @@ GoalStanding _standing(IndicatorSpan span) => (
   ),
 );
 
+final _details = [
+  _indicator(
+    'occurrences',
+    IndicatorMeasure.completionRate,
+    IndicatorView.progress,
+  ),
+  _indicator('days', IndicatorMeasure.activeDays, IndicatorView.number),
+  _indicator('goals', IndicatorMeasure.goalsReached, IndicatorView.number),
+  _indicator('empty', IndicatorMeasure.sessions, IndicatorView.number),
+];
+
+/// Rows of every kind, with the longest names and figures.
+IndicatorReading _detail(IndicatorCalculation input) {
+  final indicator = input.indicators.single;
+  final span = IndicatorSpan(input.viewed, input.today, isPast: input.isPast);
+  final days = [for (var i = 0; i < 4; i++) input.today.addDays(-i)];
+  return IndicatorReading(
+    indicator: indicator,
+    span: span,
+    value: indicator.id == 'empty' ? 0 : .5,
+    whole: 24000,
+    rows: switch (indicator.id) {
+      'occurrences' => [
+        for (final state in IndicatorOccurrenceState.values)
+          IndicatorOccurrenceRow(
+            taskId: state.name,
+            title: _long,
+            date: input.today,
+            scheduledDate: input.today,
+            state: state,
+          ),
+      ],
+      'days' => [
+        for (var i = 0; i < 3; i++)
+          IndicatorTaskRow(
+            taskId: '$i',
+            title: _long,
+            amount: days.length.toDouble(),
+            days: days,
+          ),
+      ],
+      'goals' => [
+        IndicatorGoalRow(_standing(span), counted: false, reached: false),
+      ],
+      _ => const [],
+    },
+  );
+}
+
+/// Opens the details of each indicator and reads them to their end.
+Future<void> _openDetails(
+  WidgetTester tester,
+  FitConfig c,
+  String id, {
+  bool fails = false,
+}) async {
+  final app = await _open(tester, c, [
+    _details.singleWhere((indicator) => indicator.id == id),
+  ]);
+  final tile = find.byKey(ValueKey(id));
+  await tester.scrollUntilVisible(
+    tile,
+    250,
+    scrollable: find
+        .descendant(
+          of: find.byKey(const PageStorageKey('indicators-panel')),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tester.ensureVisible(tile);
+  await tester.pumpAndSettle();
+  await tester.tapAt(tester.getTopLeft(tile) + const Offset(30, 24));
+  await tester.pumpAndSettle();
+  final details = find.byType(IndicatorDetailView);
+  expect(details, findsOneWidget);
+  _expectReadable(tester);
+  if (fails) {
+    app.panels.failure = 'storageUnavailable';
+    app.panels.changed.add('panel');
+    await tester.pumpAndSettle();
+    await reach(tester, [
+      find.descendant(
+        of: details,
+        matching: find.text(inLanguage(c, 'Try again', 'Tentar novamente')),
+      ),
+    ]);
+  }
+  final list = find
+      .descendant(of: details, matching: find.byType(Scrollable))
+      .first;
+  final position = tester.state<ScrollableState>(list).position;
+  // Read page by page, as the rows are built.
+  while (position.pixels < position.maxScrollExtent) {
+    position.jumpTo(position.pixels + position.viewportDimension);
+    await tester.pumpAndSettle();
+    _expectReadable(tester);
+  }
+  await reach(tester, [find.byTooltip(inLanguage(c, 'Close', 'Fechar'))]);
+}
+
 Future<List<IndicatorReading>> _readings(IndicatorCalculation input) async {
+  if (input.detailed) return [_detail(input)];
   final examples = await examplePanelReadings(input);
   return [
     for (final (index, indicator) in input.indicators.indexed)
@@ -518,6 +622,11 @@ final _screens = <String, Future<void> Function(WidgetTester, FitConfig)>{
     _expectReadable(tester);
     await reach(tester, [find.text(inLanguage(c, 'Undo', 'Desfazer'))]);
   },
+  for (final indicator in _details)
+    'Details of ${indicator.id}': (tester, c) =>
+        _openDetails(tester, c, indicator.id),
+  'Details that could not update': (tester, c) =>
+      _openDetails(tester, c, 'occurrences', fails: true),
   'Open and overdue indicators': (tester, c) async {
     await _open(tester, c, _openAndOverdue);
     await _readEveryTile(tester, _openAndOverdue);

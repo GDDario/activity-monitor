@@ -119,12 +119,16 @@ class GoalRow extends StatelessWidget {
                   Text(strings.starts(goal.startDate), style: muted),
                 if (current != null && current.target == null)
                   Text(strings.noTarget, style: muted),
-                if (percent != null)
+                if (current != null)
+                  if (strings.limitStanding(goal.measure, current)
+                      case final line?)
+                    Text(line, style: theme.bodyMedium),
+                if (current?.barPercent case final filled?)
                   GoalBar(
-                    percent: percent,
+                    percent: filled,
                     label:
-                        '${goal.title.value}: $amount, '
-                        '${strings.percent(percent)}',
+                        '${goal.title.value}: '
+                        '${strings.barLabel(goal.measure, current!)}',
                   ),
                 if (strings.sourceLine(goal, progress) case final line?)
                   Text(line, style: muted),

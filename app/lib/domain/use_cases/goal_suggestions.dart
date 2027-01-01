@@ -14,6 +14,15 @@ const creatableGoalMeasures = [
   GoalMeasureKind.metric,
 ];
 
+/// The measures a new goal can keep within a limit (REQ-GOL-059).
+const limitGoalMeasures = {
+  GoalMeasureKind.time,
+  GoalMeasureKind.sessions,
+  GoalMeasureKind.activeDays,
+  GoalMeasureKind.occurrences,
+  GoalMeasureKind.metric,
+};
+
 /// A chosen task, with the metrics of [goalRecordedMetrics].
 typedef GoalSuggestionTask = ({
   String id,
