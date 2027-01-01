@@ -157,6 +157,14 @@ the source kind `tag`, which the domain does not accept yet.
 `[ASSUMPTION P01: panels are calculated on every change instead of cached. Goals
 already do this; a cache can be added if a large history proves slow.]`
 
+### One goal over time
+
+The reading carries the last 12 periods of `GoalProgress` (history and current),
+so nothing is calculated again and no migration is needed. The source alone does
+not know the cadence: `viewsFor` allows `overTime` for every goal, the editor
+offers it for recurring ones, and the reading shows Progress for a fixed one.
+`IndicatorChart` draws both the parts of a period and the periods of a goal.
+
 ## Details behind a number
 
 - A calculation asked as `detailed` also gives the rows of each reading

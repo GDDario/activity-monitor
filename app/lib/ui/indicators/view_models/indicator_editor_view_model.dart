@@ -101,7 +101,16 @@ class IndicatorEditorViewModel extends ChangeNotifier {
   IndicatorChoices? get choices => _choices;
   IndicatorMeasureChoice get measure => _measure;
   IndicatorSource? get source => _source;
-  IndicatorView get view => _view;
+
+  /// A saved chart of a goal that does not repeat is shown as progress.
+  IndicatorView get view =>
+      _view == IndicatorView.overTime &&
+          _chosenGoal?.cadence == GoalCadence.fixed
+      ? IndicatorView.progress
+      : _view;
+  Goal? get _chosenGoal => measure.measure == IndicatorMeasure.goal
+      ? _choices?.goals[source?.id]
+      : null;
   IndicatorPeriod? get period => _period;
   bool get wide => requiresWideIndicator(view) || _wide;
   bool get sizeChoice => !requiresWideIndicator(view);
@@ -117,7 +126,7 @@ class IndicatorEditorViewModel extends ChangeNotifier {
   bool get previewUnavailable => _previewUnavailable;
   IndicatorReading? get preview => _preview;
   bool get dirty => _snapshot != _initial;
-  Object get _snapshot => (measure, source, view, period, wide, name);
+  Object get _snapshot => (measure, source, _view, period, _wide, name);
 
   List<IndicatorMeasureChoice> get measures => [
     for (final measure in IndicatorMeasure.values)
@@ -173,10 +182,16 @@ class IndicatorEditorViewModel extends ChangeNotifier {
       measure.measure,
       source ?? const IndicatorSource.everything(),
     ))
-      if (option != IndicatorView.overTime ||
-          (period ?? _panelPeriod) != IndicatorPeriod.day)
-        option,
+      if (option != IndicatorView.overTime || _offersOverTime) option,
   };
+
+  bool get _offersOverTime {
+    if (measure.measure != IndicatorMeasure.goal) {
+      return (period ?? _panelPeriod) != IndicatorPeriod.day;
+    }
+    final goal = _chosenGoal;
+    return goal != null && goal.cadence != GoalCadence.fixed;
+  }
 
   Future<void> load() async {
     if (_loading) return;
@@ -229,7 +244,10 @@ class IndicatorEditorViewModel extends ChangeNotifier {
   }
 
   void _keepValidView() {
-    if (!views.contains(view)) _view = views.first;
+    if (views.contains(_view)) return;
+    _view = measure.measure == IndicatorMeasure.goal
+        ? IndicatorView.progress
+        : views.first;
   }
 
   void setWide(bool wide) {

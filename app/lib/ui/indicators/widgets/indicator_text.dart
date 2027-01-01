@@ -75,8 +75,8 @@ class IndicatorText {
   String? get value {
     if (status != null) return null;
     if (goal case final goal?) {
-      // A limit has no percentage to lead with.
-      if (reading.view == IndicatorView.number ||
+      // A limit has no percentage to lead with, and bars are amounts.
+      if (reading.view != IndicatorView.progress ||
           (goal.progress.current?.isLimit ?? false)) {
         return strings.goalActual(goal);
       }
@@ -109,6 +109,21 @@ class IndicatorText {
       return strings.rateCounts(reading.value!, whole);
     }
     return null;
+  }
+
+  /// What a goal should have reached by now, in the words of its details.
+  String? get expected {
+    final standing = goal;
+    final value = standing?.progress.expected;
+    if (status != null ||
+        value == null ||
+        reading.view == IndicatorView.overTime) {
+      return null;
+    }
+    final measure = standing!.goal.measure;
+    return strings.progress.expectedProgress(
+      strings.progress.amount(measure.kind, measure.unit, value, null),
+    );
   }
 
   String? get comparison {
@@ -160,6 +175,7 @@ class IndicatorText {
     ?goalStatus,
     ?status,
     ?detail,
+    ?expected,
     ?comparison,
     if (reading.view == IndicatorView.ranking &&
         reading.entries.isEmpty &&

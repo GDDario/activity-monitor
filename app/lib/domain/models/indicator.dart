@@ -50,7 +50,10 @@ Set<IndicatorView> viewsFor(IndicatorMeasure measure, IndicatorSource source) {
     IndicatorMeasure.sessions,
     IndicatorMeasure.field,
   }.contains(measure);
-  if (additive || measure == IndicatorMeasure.completionRate) {
+  // A goal also needs to repeat, which its source alone does not say.
+  if (additive ||
+      measure == IndicatorMeasure.completionRate ||
+      measure == IndicatorMeasure.goal) {
     views.add(IndicatorView.overTime);
   }
   if (additive && source.kind != IndicatorSourceKind.task) {

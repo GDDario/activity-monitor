@@ -7,10 +7,13 @@ import 'package:app/domain/models/indicator.dart';
 import 'package:app/domain/use_cases/goal_progress.dart';
 import 'package:app/domain/use_cases/measure_indicators.dart';
 import 'package:app/domain/value_objects/indicator_span.dart';
+import 'package:app/domain/value_objects/goal_id.dart';
 import 'package:app/domain/value_objects/local_date.dart';
+import 'package:app/domain/value_objects/task_id.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/core/theme/activity_theme.dart';
 import 'package:app/ui/indicators/indicator_strings.dart';
+import 'package:app/ui/indicators/widgets/indicator_chart.dart';
 import 'package:app/ui/indicators/widgets/indicator_tile.dart';
 import 'package:app/ui/progress/progress_strings.dart';
 
@@ -34,6 +37,7 @@ IndicatorReading _reading({
   List<IndicatorEntry> entries = const [],
   IndicatorStatus status = IndicatorStatus.ready,
   GoalStanding? goal,
+  List<GoalPeriodResult> periods = const [],
   String? sourceName,
   bool fieldRemoved = false,
 }) => IndicatorReading(
@@ -58,9 +62,81 @@ IndicatorReading _reading({
   entries: entries,
   status: status,
   goal: goal,
+  periods: periods,
   sourceName: sourceName,
   fieldRemoved: fieldRemoved,
 );
+
+/// A week starting [weeks] before the one of Dec 20.
+GoalPeriodResult _week(
+  int weeks, {
+  double? actual,
+  double? target = 100,
+  GoalResult? result = GoalResult.notMet,
+  bool isLimit = false,
+  bool isLevel = false,
+  int? planned,
+  int? completed,
+}) => GoalPeriodResult(
+  start: LocalDate(2026, 12, 20).addDays(-7 * weeks),
+  end: _saturday.addDays(-7 * weeks),
+  target: target,
+  actual: actual,
+  result: result,
+  isLimit: isLimit,
+  isLevel: isLevel,
+  planned: planned,
+  completed: completed,
+);
+
+IndicatorReading _overTime(
+  List<GoalPeriodResult> periods, {
+  GoalMeasureKind kind = GoalMeasureKind.sessions,
+  GoalDirection direction = GoalDirection.atLeast,
+}) {
+  final goal = Goal(
+    id: GoalId('Run'),
+    title: 'Run',
+    measure: GoalMeasure(
+      kind,
+      unit: kind == GoalMeasureKind.level ? 'kg' : null,
+      reading: kind == GoalMeasureKind.level ? GoalReading.latest : null,
+      direction: direction,
+    ),
+    cadence: GoalCadence.week,
+    startDate: periods.first.start,
+    tasks: [
+      GoalTaskLink(
+        TaskId('study'),
+        metricId: kind == GoalMeasureKind.level ? 'weight' : null,
+      ),
+    ],
+    targets: [GoalTarget(periods.first.start, 80)],
+  );
+  return _reading(
+    measure: IndicatorMeasure.goal,
+    source: const IndicatorSource.goal('Run'),
+    view: IndicatorView.overTime,
+    value: periods.last.actual,
+    goal: (
+      goal: goal,
+      progress: GoalProgress(
+        current: periods.last,
+        history: periods.sublist(0, periods.length - 1),
+      ),
+    ),
+    periods: periods,
+  );
+}
+
+Finder _bar(int index) => find.byKey(ValueKey(('bar', index)));
+Finder _target(int index) => find.byKey(ValueKey(('target', index)));
+
+/// The words of each bar, as its tooltip and the announcement give them.
+List<String> _words(WidgetTester tester) => [
+  for (final tooltip in tester.widgetList<Tooltip>(find.byType(Tooltip)))
+    tooltip.message!,
+];
 
 Future<void> _pump(
   WidgetTester tester,
@@ -1068,6 +1144,269 @@ void main() {
         );
       }
     });
+  }
+
+  group('one goal over time', () {
+    final periods = [
+      _week(3, actual: 90),
+      _week(2, actual: 10, result: GoalResult.onBreak),
+      _week(1, actual: 0, target: 150),
+      _week(0, actual: 40, target: 150, result: GoalResult.inProgress),
+    ];
+
+    testWidgets('gives each period, amount, target and result as text', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _pump(tester, _overTime(periods));
+      expect(_words(tester), [
+        'Nov 29, 2026 – Dec 5, 2026: 90 of 100 sessions, 90%, Needs attention',
+        'Dec 6, 2026 – Dec 12, 2026: Break',
+        'Dec 13, 2026 – Dec 19, 2026: 0 of 150 sessions, 0%, Needs attention',
+        'Dec 20, 2026 – Dec 26, 2026: 40 of 150 sessions, 26%, In progress',
+      ]);
+      expect(find.bySemanticsLabel(_words(tester).join('; ')), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('speaks Portuguese', (tester) async {
+      await _pump(tester, _overTime(periods), pt: true);
+      expect(_words(tester)[1], endsWith(': Folga'));
+      expect(
+        _words(tester).last,
+        endsWith(': 40 de 150 sessões, 26%, Em andamento'),
+      );
+      expect(find.text('Alvo'), findsOneWidget);
+      expect(find.text('Folga'), findsOneWidget);
+      expect(find.text('Em andamento'), findsWidgets);
+    });
+
+    testWidgets('marks each target across its place, on one scale', (
+      tester,
+    ) async {
+      await _pump(tester, _overTime(periods));
+      final baseline = tester.getRect(_bar(0)).bottom;
+      double height(Finder bar) => tester.getSize(bar).height;
+      double level(int index) =>
+          baseline - tester.getRect(_target(index)).center.dy;
+      expect(level(0), closeTo(height(_bar(0)) * 100 / 90, 1));
+      expect(level(2), closeTo(height(_bar(0)) * 150 / 90, 1));
+      expect(level(3), closeTo(level(2), .01));
+      expect(height(_bar(3)), closeTo(height(_bar(0)) * 40 / 90, .01));
+      expect(
+        tester.getSize(_target(0)).width,
+        greaterThan(tester.getSize(_bar(0)).width),
+      );
+      expect(find.text('Target'), findsOneWidget);
+    });
+
+    testWidgets('a break has no bar and is named, and zero keeps its mark', (
+      tester,
+    ) async {
+      await _pump(tester, _overTime(periods));
+      expect(_bar(1), findsNothing);
+      expect(_target(1), findsNothing);
+      expect(find.text('Break'), findsOneWidget);
+      expect(tester.getSize(_bar(2)).height, 2);
+    });
+
+    testWidgets('names the current period as in progress under it', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _overTime([
+          _week(1, actual: 90),
+          _week(0, actual: 120, result: GoalResult.exceeded),
+        ]),
+      );
+      expect(_words(tester).last, endsWith('Exceeded, In progress'));
+      expect(
+        tester.getCenter(find.text('In progress')).dx,
+        greaterThan(tester.getCenter(find.byType(Tooltip).first).dx),
+      );
+    });
+
+    testWidgets('a period without target or reading says so', (tester) async {
+      await _pump(
+        tester,
+        _overTime(kind: GoalMeasureKind.level, [
+          _week(2, actual: 82, target: null, result: null, isLevel: true),
+          _week(1, target: 80, result: null, isLevel: true),
+          _week(0, target: null, result: GoalResult.inProgress, isLevel: true),
+        ]),
+      );
+      expect(_words(tester), [
+        endsWith(': 82 kg, No target set'),
+        endsWith(': No reading, Target: 80 kg'),
+        endsWith(': No reading, In progress'),
+      ]);
+      expect(_target(0), findsNothing);
+      expect(_target(1), findsOneWidget);
+      expect(_bar(1), findsNothing);
+      expect(_bar(2), findsNothing);
+      // Also under a current period without a bar.
+      expect(
+        find.descendant(
+          of: find.byType(IndicatorChart),
+          matching: find.text('In progress'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('no target draws no line and no legend', (tester) async {
+      await _pump(
+        tester,
+        _overTime([_week(0, actual: 3, target: null, result: null)]),
+      );
+      expect(_target(0), findsNothing);
+      expect(find.text('Target'), findsNothing);
+    });
+
+    testWidgets('a limit is the line, and a rate goes to 100%', (tester) async {
+      await _pump(
+        tester,
+        _overTime(direction: GoalDirection.atMost, [
+          _week(0, actual: 3, target: 5, result: null, isLimit: true),
+        ]),
+      );
+      expect(find.text('Limit'), findsOneWidget);
+      expect(_words(tester).single, contains('3 of at most 5 sessions'));
+
+      await _pump(
+        tester,
+        _overTime(kind: GoalMeasureKind.completionRate, [
+          _week(1, actual: 60, target: 80, planned: 5, completed: 3),
+          _week(0, target: 80, planned: 0, completed: 0, result: null),
+        ]),
+      );
+      expect(_words(tester), [
+        endsWith(': 3 of 5 planned, target 80%, 60%, Needs attention'),
+        endsWith(': Nothing planned in this period., Target: 80%, In progress'),
+      ]);
+      final baseline = tester.getRect(_bar(0)).bottom;
+      expect(
+        tester.getSize(_bar(0)).height /
+            (baseline - tester.getRect(_target(0)).center.dy),
+        closeTo(60 / 80, .01),
+      );
+    });
+
+    testWidgets('a goal that has not begun shows no chart', (tester) async {
+      await _pump(
+        tester,
+        _reading(
+          measure: IndicatorMeasure.goal,
+          source: const IndicatorSource.goal('goal'),
+          view: IndicatorView.overTime,
+          goal: (goal: goal.goal, progress: GoalProgress()),
+        ),
+      );
+      expect(find.byType(Tooltip), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('periods with nothing to scale are still named', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _overTime([
+          _week(1, result: GoalResult.onBreak),
+          _week(0, result: GoalResult.onBreak),
+        ]),
+      );
+      expect(
+        find.descendant(of: find.byType(Tooltip), matching: find.text('Break')),
+        findsNWidgets(2),
+      );
+      expect(find.text('In progress'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a figure stays above the bars it reaches over', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _overTime(kind: GoalMeasureKind.time, [
+          for (var i = 11; i > 1; i--) _week(i, actual: 60, target: null),
+          _week(1, actual: 12000, target: null),
+          _week(0, actual: 4200, target: null),
+        ]),
+      );
+      final figure = tester.getRect(find.text('1 h 10 min').last);
+      expect(figure.overlaps(tester.getRect(_bar(10))), isFalse);
+    });
+
+    testWidgets('says nothing of what was expected by now', (tester) async {
+      final reading = _overTime(periods);
+      await _pump(
+        tester,
+        _reading(
+          measure: IndicatorMeasure.goal,
+          source: const IndicatorSource.goal('Run'),
+          view: IndicatorView.overTime,
+          periods: periods,
+          goal: (
+            goal: reading.goal!.goal,
+            progress: GoalProgress(current: periods.last, expected: 12),
+          ),
+        ),
+      );
+      expect(find.textContaining('Expected'), findsNothing);
+    });
+
+    testWidgets('thins the axis labels when there is no room', (tester) async {
+      final many = [for (var i = 11; i >= 0; i--) _week(i, actual: 10)];
+      await _pump(tester, _overTime(many), width: 320, scale: 2);
+      expect(find.text('Dec 20'), findsOneWidget);
+      expect(find.text('Dec 13'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  for (final view in [IndicatorView.number, IndicatorView.progress]) {
+    for (final (pt, sentence) in [
+      (false, 'Expected by now: 12 sessions'),
+      (true, 'Esperado até agora: 12 sessões'),
+    ]) {
+      testWidgets('one goal says what was expected by now ($view, $pt)', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        IndicatorReading reading(double? expected) => _reading(
+          measure: IndicatorMeasure.goal,
+          source: const IndicatorSource.goal('goal'),
+          view: view,
+          goal: (
+            goal: testGoal(
+              'Run',
+              kind: GoalMeasureKind.sessions,
+              cadence: GoalCadence.year,
+              target: 30,
+            ),
+            progress: GoalProgress(
+              current: GoalPeriodResult(
+                start: LocalDate(2026, 1, 1),
+                end: LocalDate(2026, 12, 31),
+                target: 30,
+                actual: 10,
+                result: GoalResult.inProgress,
+              ),
+              expected: expected,
+            ),
+          ),
+        );
+        await _pump(tester, reading(12), pt: pt);
+        expect(find.text(sentence), findsOneWidget);
+        expect(find.bySemanticsLabel(RegExp(sentence)), findsOneWidget);
+        await _pump(tester, reading(null), pt: pt);
+        expect(find.textContaining(sentence.split(':').first), findsNothing);
+        semantics.dispose();
+      });
+    }
   }
 
   test('a completion rate is the whole percent of done out of planned', () {

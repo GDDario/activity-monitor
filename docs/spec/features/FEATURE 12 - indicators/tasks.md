@@ -286,6 +286,29 @@ full screen or a dialog, leading to task and goal details.
 - [x] Update the plan, architecture and design reference.
 - [x] Run formatting, analysis and tests; validate the acceptance criteria.
 
+## Task 16: One goal over time, against its targets
+
+**What to build:** Over the period of a recurring goal, one bar per period with
+its target, and the expected progress on Number and Progress.
+**Files likely affected:** `app/lib/domain/models/indicator.dart`,
+`app/lib/domain/use_cases/measure_indicators.dart`, `app/lib/ui/indicators/`,
+`app/test/indicators/`
+**Acceptance criteria:** AC-IND-055 to 059 and AC-IND-019.
+**Dependencies:** Tasks 3 to 15
+
+- [x] Test that Over the period is offered only for a recurring goal, falls back
+      to Progress for a fixed one, and is saved without a migration.
+- [x] Test the last 12 periods, a younger goal, past panels, a panel by day and a
+      saved Over the period of a fixed goal.
+- [x] Test each period's target, breaks, missing readings, zero, the current
+      period, the common scale, limits, rates and levels, and their text in both
+      languages.
+- [x] Test the expected sentence on Number and Progress and its absence.
+- [x] Add the chart to the fit matrix in both languages and themes.
+- [x] Give the reading its periods and draw them in the chart that exists.
+- [x] Update the plan and design reference.
+- [x] Run formatting, analysis and tests; validate the acceptance criteria.
+
 ## Review checkpoint
 
 Before relying on the numbers, use the Overview panel for a few days beside Progress

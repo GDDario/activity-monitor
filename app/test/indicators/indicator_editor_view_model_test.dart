@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/models/indicator.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/load_goal_progress.dart';
 import 'package:app/domain/use_cases/load_indicators.dart';
 import 'package:app/domain/use_cases/measure_indicators.dart';
+import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/ui/indicators/view_models/indicator_editor_view_model.dart';
 
 import '../helpers/fake_goal_sources.dart';
@@ -142,6 +144,69 @@ void main() {
     expect(editor.result()!.view, IndicatorView.number);
   });
 
+  group('one goal over the period', () {
+    setUp(() {
+      goals.goals.add(
+        testGoal(
+          'Trip',
+          cadence: GoalCadence.fixed,
+          end: LocalDate(2027, 2, 1),
+        ),
+      );
+    });
+
+    Future<void> chooseGoal(String id) async {
+      await editor.load();
+      editor.setMeasure(editor.measures.last);
+      editor.setSource(IndicatorSource.goal(id));
+    }
+
+    test('is offered for a goal that repeats, also by day', () async {
+      await chooseGoal('Daily reading');
+      expect(editor.views, {
+        IndicatorView.number,
+        IndicatorView.overTime,
+        IndicatorView.progress,
+      });
+      editor.setView(IndicatorView.overTime);
+      final saved = editor.result()!;
+      expect(
+        (saved.view, saved.wide, saved.period),
+        (IndicatorView.overTime, true, null),
+      );
+    });
+
+    test('is not offered for a goal with fixed dates', () async {
+      await chooseGoal('Trip');
+      expect(editor.views, {IndicatorView.number, IndicatorView.progress});
+    });
+
+    test('falls back to progress when a fixed goal is chosen', () async {
+      await chooseGoal('Daily reading');
+      editor.setView(IndicatorView.overTime);
+      editor.setSource(const IndicatorSource.goal('Trip'));
+      expect(editor.view, IndicatorView.progress);
+      expect(editor.result()!.view, IndicatorView.progress);
+    });
+
+    test('a saved one of a fixed goal shows progress', () async {
+      await editor.load();
+      final original = Indicator(
+        id: 'indicator',
+        measure: IndicatorMeasure.goal,
+        source: const IndicatorSource.goal('Trip'),
+        view: IndicatorView.overTime,
+        wide: true,
+      );
+      editor.reset(original);
+      await editor.refreshPreview();
+      expect(editor.view, IndicatorView.progress);
+      expect(editor.preview!.view, IndicatorView.progress);
+      expect(editor.dirty, isFalse);
+      expect(editor.result(), same(original));
+    });
+  });
+
   test('a completion rate is offered over the period, not a day', () async {
     await editor.load();
     editor.setMeasure(
@@ -170,7 +235,11 @@ void main() {
   test('One goal can be shown as a number and keeps it', () async {
     await editor.load();
     editor.setMeasure(editor.measures.last);
-    expect(editor.views, {IndicatorView.number, IndicatorView.progress});
+    expect(editor.views, {
+      IndicatorView.number,
+      IndicatorView.overTime,
+      IndicatorView.progress,
+    });
     editor.setView(IndicatorView.number);
     final saved = editor.result()!;
     expect(saved.view, IndicatorView.number);

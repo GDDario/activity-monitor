@@ -175,6 +175,19 @@ void main() {
     expect(newer.indicators.map((i) => i.id), ['a', 'b']);
   });
 
+  test('a goal over the period survives reopening', () async {
+    final goal = Indicator(
+      id: 'goal',
+      measure: IndicatorMeasure.goal,
+      source: const IndicatorSource.goal('goal'),
+      view: IndicatorView.overTime,
+      wide: true,
+    );
+    await open().savePanel(_panel('p', indicators: [goal]));
+    final saved = (await open().loadPanels()).single.indicators.single;
+    expect((saved.view, saved.wide), (IndicatorView.overTime, true));
+  });
+
   test('a completion rate over the period survives reopening', () async {
     final rate = Indicator(
       id: 'rate',
