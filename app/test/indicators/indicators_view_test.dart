@@ -186,7 +186,7 @@ void main() {
     });
   }
 
-  testWidgets('first visit offers the five templates without saving', (
+  testWidgets('first visit offers the seven templates without saving', (
     tester,
   ) async {
     final app = WideApp();
@@ -194,6 +194,8 @@ void main() {
     await app.go(tester, '/indicators');
     expect(find.text('Choose your first panel'), findsOneWidget);
     for (final name in [
+      'Strategy',
+      'Weekly review',
       'Overview',
       'Reading',
       'Focus and study',
@@ -212,7 +214,16 @@ void main() {
     final app = WideApp();
     await app.pump(tester);
     await app.go(tester, '/indicators');
-    await _tap(tester, find.text('Use this panel').first);
+    await _tap(
+      tester,
+      find.descendant(
+        of: find.ancestor(
+          of: find.text('Overview'),
+          matching: find.byType(Card),
+        ),
+        matching: find.text('Use this panel'),
+      ),
+    );
     expect(app.panels.items.single.name, 'Overview');
     expect(find.text('Choose your first panel'), findsNothing);
     expect(find.text('Overview'), findsOneWidget);
