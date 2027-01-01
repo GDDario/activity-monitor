@@ -13,6 +13,21 @@ import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/ui/indicators/view_models/indicator_editor_view_model.dart';
 import 'package:app/ui/indicators/view_models/panel_editor_view_model.dart';
 
+class IndicatorRemoval {
+  const IndicatorRemoval(this.panel, this.indicator, this.position);
+
+  final IndicatorPanel panel;
+  final Indicator indicator;
+  final int position;
+  int get revision => panel.revision + 1;
+}
+
+class IndicatorRemovalResult {
+  const IndicatorRemovalResult({this.receipt, this.error});
+  final IndicatorRemoval? receipt;
+  final String? error;
+}
+
 class IndicatorsViewModel extends ChangeNotifier {
   IndicatorsViewModel(this.repository, this.loader, {required this.newId}) {
     _subscriptions = [
@@ -349,10 +364,11 @@ class IndicatorsViewModel extends ChangeNotifier {
     return _write(() => repository.deletePanel(panel.id, panel.revision));
   }
 
-  Future<String?> removeIndicator(String id) async {
+  Future<IndicatorRemovalResult> removeIndicator(String id) async {
     final panel = selectedPanel;
-    if (panel == null || !panel.indicators.any((i) => i.id == id)) {
-      return 'notFound';
+    final position = panel?.indicators.indexWhere((i) => i.id == id) ?? -1;
+    if (panel == null || position < 0) {
+      return const IndicatorRemovalResult(error: 'notFound');
     }
     final updated = IndicatorPanel(
       id: panel.id,
@@ -361,11 +377,20 @@ class IndicatorsViewModel extends ChangeNotifier {
       revision: panel.revision,
       indicators: panel.indicators.where((i) => i.id != id).toList(),
     );
-    return _write(
+    final error = await _write(
       () => repository.savePanel(updated, expected: panel.revision),
+    );
+    return IndicatorRemovalResult(
+      error: error,
+      receipt: error == null
+          ? IndicatorRemoval(panel, panel.indicators[position], position)
+          : null,
     );
   }
 
+  Future<String?> undoRemoval(IndicatorRemoval removal) => _write(
+    () => repository.savePanel(removal.panel, expected: removal.revision),
+  );
   void setResumed(bool resumed) {
     _resumed = resumed;
     _newDay?.cancel();

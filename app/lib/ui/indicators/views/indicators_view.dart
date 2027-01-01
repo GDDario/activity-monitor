@@ -16,7 +16,9 @@ import 'package:app/ui/indicators/views/indicator_display_view.dart';
 import 'package:app/ui/indicators/widgets/indicator_grid.dart';
 import 'package:app/ui/indicators/widgets/indicator_panel_status.dart';
 import 'package:app/ui/indicators/widgets/indicator_tile.dart';
+import 'package:app/ui/indicators/widgets/indicator_undo_banner.dart';
 import 'package:app/ui/indicators/widgets/panel_templates.dart';
+import 'package:app/ui/tasks/widgets/undo_bar.dart';
 
 class IndicatorsView extends ConsumerStatefulWidget {
   const IndicatorsView({
@@ -42,9 +44,14 @@ class _IndicatorsViewState extends ConsumerState<IndicatorsView> {
   final _customizeFocus = FocusNode();
   bool _writing = false;
   String? _writeFailure;
+  IndicatorRemoval? _removal;
+  final _tileFocus = <String, FocusNode>{};
 
   @override
   void dispose() {
+    for (final node in _tileFocus.values) {
+      node.dispose();
+    }
     _displayFocus.dispose();
     _customizeFocus.dispose();
     super.dispose();
@@ -77,6 +84,63 @@ class _IndicatorsViewState extends ConsumerState<IndicatorsView> {
       _writing = false;
       _writeFailure = result;
     });
+  }
+
+  Future<void> _remove(IndicatorsViewModel model, String id) async {
+    if (_writing) return;
+    setState(() {
+      _writing = true;
+      _writeFailure = null;
+    });
+    final result = await model.removeIndicator(id);
+    if (!mounted) return;
+    setState(() {
+      _writing = false;
+      _writeFailure = result.error;
+    });
+    final receipt = result.receipt;
+    if (receipt == null) return;
+    setState(() => _removal = receipt);
+    if (model.selectedPanel?.id == receipt.panel.id) {
+      final remaining = model.selectedPanel!.indicators;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || model.selectedPanel?.id != receipt.panel.id) return;
+        if (remaining.isEmpty) {
+          _displayFocus.requestFocus();
+        } else {
+          final next =
+              remaining[receipt.position.clamp(0, remaining.length - 1)];
+          _focusTile(next.id);
+        }
+      });
+    }
+  }
+
+  Future<String?> _undo(
+    IndicatorsViewModel model,
+    IndicatorRemoval receipt,
+  ) async {
+    if (_writing) return 'storageUnavailable';
+    setState(() => _writing = true);
+    final failure = await model.undoRemoval(receipt);
+    if (!mounted) return failure;
+    setState(() => _writing = false);
+    if (failure == null && model.selectedPanel?.id == receipt.panel.id) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && model.selectedPanel?.id == receipt.panel.id) {
+          _focusTile(receipt.indicator.id);
+        }
+      });
+    }
+    return failure;
+  }
+
+  void _focusTile(String id) {
+    final node = _tileFocus[id];
+    final menu = node?.descendants
+        .where((child) => child.canRequestFocus && !child.skipTraversal)
+        .firstOrNull;
+    (menu ?? node)?.requestFocus();
   }
 
   Future<void> _panelAction(
@@ -155,67 +219,95 @@ class _IndicatorsViewState extends ConsumerState<IndicatorsView> {
           ),
         ],
       ],
-      child: ListView(
-        key: panel == null
-            ? const ValueKey('indicators-templates')
-            : const PageStorageKey('indicators-panel'),
-        padding: wide
-            ? EdgeInsets.fromLTRB(
-                indicatorWidePadding,
-                panel == null ? 24 : 16,
-                indicatorWidePadding,
-                40,
-              )
-            : const EdgeInsets.fromLTRB(
-                indicatorCompactPadding,
-                8,
-                indicatorCompactPadding,
-                28,
-              ),
+      child: Stack(
         children: [
-          if (!wide)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: ScreenTitleBar(
-                title: AppDestination.indicators.localizedLabel(context),
-                phrase: strings.phrase,
-                action: panel == null
-                    ? IconButton(
-                        tooltip: strings.newPanel,
-                        onPressed: create,
-                        icon: const Icon(Icons.add),
-                      )
-                    : IconButton(
-                        key: const ValueKey('display-indicators'),
-                        focusNode: _displayFocus,
-                        tooltip: strings.display,
-                        onPressed: display,
-                        icon: const Icon(Icons.fullscreen),
-                      ),
+          ListView(
+            key: panel == null
+                ? const ValueKey('indicators-templates')
+                : const PageStorageKey('indicators-panel'),
+            padding: wide
+                ? EdgeInsets.fromLTRB(
+                    indicatorWidePadding,
+                    panel == null ? 24 : 16,
+                    indicatorWidePadding,
+                    _removal == null ? 40 : UndoBarOverlay.inset(context),
+                  )
+                : EdgeInsets.fromLTRB(
+                    indicatorCompactPadding,
+                    8,
+                    indicatorCompactPadding,
+                    _removal == null ? 28 : UndoBarOverlay.inset(context),
+                  ),
+            children: [
+              if (!wide)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: ScreenTitleBar(
+                    title: AppDestination.indicators.localizedLabel(context),
+                    phrase: strings.phrase,
+                    action: panel == null
+                        ? IconButton(
+                            tooltip: strings.newPanel,
+                            onPressed: create,
+                            icon: const Icon(Icons.add),
+                          )
+                        : IconButton(
+                            key: const ValueKey('display-indicators'),
+                            focusNode: _displayFocus,
+                            tooltip: strings.display,
+                            onPressed: display,
+                            icon: const Icon(Icons.fullscreen),
+                          ),
+                  ),
+                ),
+              if (_writeFailure case final failure?)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(strings.actionFailure(failure)),
+                  ),
+                ),
+              if (failed && model == null)
+                IndicatorUnavailable(
+                  hasValues: false,
+                  onRetry: () {
+                    if (ref.read(databaseInitializationProvider).hasError) {
+                      ref.invalidate(databaseInitializationProvider);
+                    }
+                    ref.invalidate(indicatorRepositoryProvider);
+                    ref.invalidate(loadIndicatorsProvider);
+                    ref.invalidate(indicatorsViewModelProvider);
+                  },
+                ),
+              if (model == null && !failed) const IndicatorLoading(),
+              if (model != null) ..._panelContent(context, model, wide: wide),
+            ],
+          ),
+          if (_removal case final receipt? when model != null)
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 24,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: UndoBarOverlay.maxWidth,
+                  ),
+                  child: IndicatorUndoBanner(
+                    key: ObjectKey(receipt),
+                    receipt: receipt,
+                    busy: _writing,
+                    onUndo: (value) => _undo(model, value),
+                    onExpired: () {
+                      if (mounted && identical(_removal, receipt)) {
+                        setState(() => _removal = null);
+                      }
+                    },
+                  ),
+                ),
               ),
             ),
-          if (_writeFailure case final failure?)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Semantics(
-                liveRegion: true,
-                child: Text(strings.actionFailure(failure)),
-              ),
-            ),
-          if (failed && model == null)
-            IndicatorUnavailable(
-              hasValues: false,
-              onRetry: () {
-                if (ref.read(databaseInitializationProvider).hasError) {
-                  ref.invalidate(databaseInitializationProvider);
-                }
-                ref.invalidate(indicatorRepositoryProvider);
-                ref.invalidate(loadIndicatorsProvider);
-                ref.invalidate(indicatorsViewModelProvider);
-              },
-            ),
-          if (model == null && !failed) const IndicatorLoading(),
-          if (model != null) ..._panelContent(context, model, wide: wide),
         ],
       ),
     );
@@ -324,15 +416,17 @@ class _IndicatorsViewState extends ConsumerState<IndicatorsView> {
                   key: ValueKey(reading.indicator.id),
                   reading: reading,
                   onOpenProgress: widget.onOpenProgress,
+                  menuFocus: _tileFocus.putIfAbsent(
+                    reading.indicator.id,
+                    FocusNode.new,
+                  ),
                   actions: IndicatorTileActions(
                     onEdit: _writing || edit == null
                         ? null
                         : () => edit(reading.indicator),
                     onRemove: _writing
                         ? null
-                        : () => _write(
-                            () => model.removeIndicator(reading.indicator.id),
-                          ),
+                        : () => _remove(model, reading.indicator.id),
                   ),
                 ),
               ),
