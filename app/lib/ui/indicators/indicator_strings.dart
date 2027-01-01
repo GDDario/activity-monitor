@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/models/indicator.dart';
+import 'package:app/domain/models/indicator_row.dart';
 import 'package:app/domain/models/panel_template.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/goal_progress.dart';
@@ -640,6 +641,40 @@ class IndicatorStrings {
       current.actual,
       current.target,
     );
+  }
+
+  String opens(IndicatorMeasure measure) => switch (measure) {
+    IndicatorMeasure.goal => tr('Opens the goal', 'Abre a meta'),
+    IndicatorMeasure.goalsReached => tr('Opens the goals', 'Abre as metas'),
+    _ => tr(
+      'Opens the tasks behind this number',
+      'Abre as tarefas por trás deste número',
+    ),
+  };
+  String occurrenceState(IndicatorOccurrenceState state) => switch (state) {
+    IndicatorOccurrenceState.done => tr('Done', 'Feita'),
+    IndicatorOccurrenceState.planned => tr('Planned', 'Planejada'),
+    IndicatorOccurrenceState.overdue => tr('Overdue', 'Atrasada'),
+    IndicatorOccurrenceState.stillToCome => upcoming,
+  };
+  String dayCount(int count) => count == 1
+      ? tr('1 day', '1 dia')
+      : tr('${number(count)} days', '${number(count)} dias');
+  String get sharedDays => tr(
+    'A day shared by several tasks counts once.',
+    'Um dia compartilhado por várias tarefas conta uma vez.',
+  );
+  String get notCountedYet => tr('Not counted yet', 'Ainda não conta');
+
+  String goalSummary(GoalStanding standing) {
+    final status = goalStatus(standing);
+    final percent = standing.progress.current?.percent;
+    return [
+      standing.goal.title.value,
+      if (status.isNotEmpty) status,
+      goalAmount(standing),
+      if (percent != null) progress.percent(percent),
+    ].join(', ');
   }
 
   String outOf(num value, num whole) => tr(

@@ -13,9 +13,9 @@ OccurrenceCounts countOccurrences({
   bool Function(LocalDate)? include,
 }) {
   var planned = 0, completed = 0;
-  _visitOccurrences(taskIds, slots, schedules, range, include, (_, done) {
+  _visitOccurrences(taskIds, slots, schedules, range, include, (occurrence) {
     planned++;
-    if (done) completed++;
+    if (occurrence.completed) completed++;
   });
   return (planned: planned, completed: completed);
 }
@@ -28,14 +28,27 @@ Map<LocalDate, OccurrenceCounts> countOccurrencesByDay({
   required LocalDateRange range,
 }) {
   final days = <LocalDate, OccurrenceCounts>{};
-  _visitOccurrences(taskIds, slots, schedules, range, null, (date, done) {
+  _visitOccurrences(taskIds, slots, schedules, range, null, (occurrence) {
+    final date = occurrence.effectiveDate;
     final (:planned, :completed) = days[date] ?? (planned: 0, completed: 0);
     days[date] = (
       planned: planned + 1,
-      completed: done ? completed + 1 : completed,
+      completed: occurrence.completed ? completed + 1 : completed,
     );
   });
   return days;
+}
+
+/// The planned occurrences behind [countOccurrences], one by one.
+List<OccurrenceSlot> listOccurrences({
+  required Set<String> taskIds,
+  required List<OccurrenceSlot> slots,
+  required List<TaskScheduleSnapshot> schedules,
+  required LocalDateRange range,
+}) {
+  final occurrences = <OccurrenceSlot>[];
+  _visitOccurrences(taskIds, slots, schedules, range, null, occurrences.add);
+  return occurrences;
 }
 
 /// Calls [visit] once for each planned occurrence.
@@ -45,7 +58,7 @@ void _visitOccurrences(
   List<TaskScheduleSnapshot> schedules,
   LocalDateRange range,
   bool Function(LocalDate)? include,
-  void Function(LocalDate date, bool completed) visit,
+  void Function(OccurrenceSlot occurrence) visit,
 ) {
   final scheduledByTask = <String, Set<LocalDate>>{};
   bool counts(LocalDate date) =>
@@ -55,7 +68,7 @@ void _visitOccurrences(
     if (!taskIds.contains(taskId)) continue;
     (scheduledByTask[taskId] ??= {}).add(slot.scheduledDate);
     if (slot.deleted || !counts(slot.effectiveDate)) continue;
-    visit(slot.effectiveDate, slot.completed);
+    visit(slot);
   }
   for (final snapshot in schedules) {
     if (!taskIds.contains(snapshot.task.id.value)) continue;
@@ -64,7 +77,14 @@ void _visitOccurrences(
       range,
       excludedSlots: scheduledByTask[snapshot.task.id.value] ?? const {},
     )) {
-      if (counts(date)) visit(date, false);
+      if (!counts(date)) continue;
+      visit((
+        taskId: snapshot.task.id,
+        scheduledDate: date,
+        effectiveDate: date,
+        completed: false,
+        deleted: false,
+      ));
     }
   }
 }

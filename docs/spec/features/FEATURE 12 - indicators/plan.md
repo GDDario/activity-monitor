@@ -157,6 +157,19 @@ the source kind `tag`, which the domain does not accept yet.
 `[ASSUMPTION P01: panels are calculated on every change instead of cached. Goals
 already do this; a cache can be added if a large history proves slow.]`
 
+## Details behind a number
+
+- A calculation asked as `detailed` also gives the rows of each reading
+  (`domain/models/indicator_row.dart`), from the values that make the number.
+  `LoadIndicators` then reads, for a completion rate, the slots and schedules
+  through the current day, which the overdue state needs.
+- `IndicatorDetailViewModel` loads one indicator that way, with the panel's
+  period and as-of date, each time `IndicatorsViewModel` has new readings. A
+  ranking entry by type is the same indicator narrowed to that type.
+- Only the panel screen gives tiles an action. A task row looks up the occurrence
+  of its day with the same use case as Today, which stores a day never opened,
+  and opens the task details with it.
+
 ## Patterns to follow
 
 `GoalDatabase`, `GoalRepository`, `LoadGoalProgress`, `ProgressViewModel`,

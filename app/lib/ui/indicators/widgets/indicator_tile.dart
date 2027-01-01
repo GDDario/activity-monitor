@@ -3,13 +3,13 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:app/domain/models/indicator.dart';
-import 'package:app/domain/models/task_tracking.dart';
-import 'package:app/domain/use_cases/goal_progress.dart';
 import 'package:app/domain/use_cases/measure_indicators.dart';
-import 'package:app/domain/value_objects/local_date_range.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/indicators/indicator_strings.dart';
+import 'package:app/ui/indicators/widgets/indicator_bar.dart';
 import 'package:app/ui/indicators/widgets/indicator_chart.dart';
+import 'package:app/ui/indicators/widgets/indicator_goal_entry.dart';
+import 'package:app/ui/indicators/widgets/indicator_text.dart';
 import 'package:app/ui/progress/widgets/goal_badges.dart';
 
 class IndicatorTileActions {
@@ -31,6 +31,9 @@ class IndicatorTile extends StatelessWidget {
     this.menuFocus,
     this.leading,
     this.presentationScale = 1,
+    this.onOpen,
+    this.onOpenEntry,
+    this.openFocus,
   });
 
   final IndicatorReading reading;
@@ -46,89 +49,121 @@ class IndicatorTile extends StatelessWidget {
   final Widget? leading;
   final double presentationScale;
 
+  /// Opens what is behind the number. Only the panel screen gives it.
+  final VoidCallback? onOpen;
+
+  /// Opens one entry of a ranking.
+  final ValueChanged<IndicatorEntry>? onOpenEntry;
+  final FocusNode? openFocus;
+
+  bool get _opens =>
+      onOpen != null && reading.status != IndicatorStatus.sourceMissing;
+
   @override
   Widget build(BuildContext context) {
     final strings = IndicatorStrings.of(context);
     final title = this.title ?? strings.title(reading);
-    final format = _TileText(reading, strings, showFieldUnit: preview);
+    final format = IndicatorText(reading, strings, showFieldUnit: preview);
+    final tile = LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final inset = (width < 150 ? 12 : 20) * presentationScale;
+        final narrow = width < 230;
+        final expandChart =
+            presentationScale > 1 && constraints.hasBoundedHeight;
+        final body = Padding(
+          padding: EdgeInsets.all(inset),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8 * presentationScale,
+            children: [
+              ExcludeSemantics(
+                child: Padding(
+                  // A narrow title goes below the corner controls.
+                  padding: EdgeInsets.only(
+                    left: leading == null || narrow ? 0 : 44 - inset,
+                    top: leading != null && narrow ? 44 - inset : 0,
+                    right: actions == null && menu == null
+                        ? 0
+                        : (width < 200 ? 36 : 30),
+                  ),
+                  child: _TileTitle(title: title, pill: format.pill),
+                ),
+              ),
+              if (reading.status != IndicatorStatus.ready)
+                ..._state(strings, format)
+              else
+                ..._content(format, width: width, expandChart: expandChart),
+              if (reading.fieldRemoved) ...[
+                ExcludeSemantics(child: Text(strings.fieldRemoved)),
+                if (actions != null) _sourceActions(strings),
+              ],
+            ],
+          ),
+        );
+        return Stack(
+          children: [
+            if (footer case final footer?)
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  body,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+                    child: footer,
+                  ),
+                ],
+              )
+            else
+              body,
+            if (menu ??
+                    (actions == null ? null : _TileMenu(actions!, menuFocus))
+                case final tileMenu?)
+              Positioned(
+                top: 4,
+                right: 4,
+                child: FocusTraversalOrder(
+                  order: const NumericFocusOrder(1),
+                  child: tileMenu,
+                ),
+              ),
+            if (leading case final leading?)
+              Positioned(top: 4, left: 4, child: leading),
+          ],
+        );
+      },
+    );
+    if (_opens) {
+      // Tab takes the tile, then its menu, then what is inside it.
+      return FocusTraversalGroup(
+        policy: OrderedTraversalPolicy(),
+        child: FocusTraversalOrder(
+          order: const NumericFocusOrder(0),
+          child: _TileTarget(
+            label: format.summary(title),
+            hint: strings.opens(reading.indicator.measure),
+            focusNode: openFocus,
+            onOpen: onOpen!,
+            child: FocusTraversalOrder(
+              order: const NumericFocusOrder(2),
+              child: tile,
+            ),
+          ),
+        ),
+      );
+    }
     return Semantics(
       container: true,
       explicitChildNodes: true,
       label: format.summary(title),
       image: reading.view == IndicatorView.progress && format.fraction != null,
-      child: Card(
-        semanticContainer: false,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final width = constraints.maxWidth;
-            final inset = (width < 150 ? 12 : 20) * presentationScale;
-            final narrow = width < 230;
-            final expandChart =
-                presentationScale > 1 && constraints.hasBoundedHeight;
-            final body = Padding(
-              padding: EdgeInsets.all(inset),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 8 * presentationScale,
-                children: [
-                  ExcludeSemantics(
-                    child: Padding(
-                      // A narrow title goes below the corner controls.
-                      padding: EdgeInsets.only(
-                        left: leading == null || narrow ? 0 : 44 - inset,
-                        top: leading != null && narrow ? 44 - inset : 0,
-                        right: actions == null && menu == null
-                            ? 0
-                            : (width < 200 ? 36 : 30),
-                      ),
-                      child: _TileTitle(title: title, pill: format.pill),
-                    ),
-                  ),
-                  if (reading.status != IndicatorStatus.ready)
-                    ..._state(strings, format)
-                  else
-                    ..._content(format, width: width, expandChart: expandChart),
-                  if (reading.fieldRemoved) ...[
-                    ExcludeSemantics(child: Text(strings.fieldRemoved)),
-                    if (actions != null) _sourceActions(strings),
-                  ],
-                ],
-              ),
-            );
-            return Stack(
-              children: [
-                if (footer case final footer?)
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      body,
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
-                        child: footer,
-                      ),
-                    ],
-                  )
-                else
-                  body,
-                if (menu ??
-                        (actions == null
-                            ? null
-                            : _TileMenu(actions!, menuFocus))
-                    case final tileMenu?)
-                  Positioned(top: 4, right: 4, child: tileMenu),
-                if (leading case final leading?)
-                  Positioned(top: 4, left: 4, child: leading),
-              ],
-            );
-          },
-        ),
-      ),
+      child: Card(semanticContainer: false, child: tile),
     );
   }
 
-  List<Widget> _state(IndicatorStrings strings, _TileText format) => [
+  List<Widget> _state(IndicatorStrings strings, IndicatorText format) => [
     ExcludeSemantics(child: Text(format.status!)),
     if (reading.view == IndicatorView.list && reading.entries.isNotEmpty)
       _GoalsList(reading),
@@ -153,7 +188,7 @@ class IndicatorTile extends StatelessWidget {
   );
 
   List<Widget> _content(
-    _TileText format, {
+    IndicatorText format, {
     required double width,
     required bool expandChart,
   }) {
@@ -179,7 +214,7 @@ class IndicatorTile extends StatelessWidget {
         if (expandChart) Expanded(child: chart) else chart,
       ],
       IndicatorView.ranking when reading.entries.isNotEmpty => [
-        _Ranking(reading, spacingScale: presentationScale),
+        _Ranking(reading, spacingScale: presentationScale, onOpen: onOpenEntry),
       ],
       IndicatorView.ranking => [
         ExcludeSemantics(child: figure),
@@ -204,6 +239,96 @@ class IndicatorTile extends StatelessWidget {
   }
 }
 
+/// The card of a tile that opens its details: one button, around the controls
+/// that stay their own.
+class _TileTarget extends StatefulWidget {
+  const _TileTarget({
+    required this.label,
+    required this.hint,
+    required this.onOpen,
+    required this.child,
+    this.focusNode,
+  });
+
+  final String label, hint;
+  final VoidCallback onOpen;
+  final Widget child;
+  final FocusNode? focusNode;
+
+  @override
+  State<_TileTarget> createState() => _TileTargetState();
+}
+
+class _TileTargetState extends State<_TileTarget> {
+  FocusNode? _own;
+  bool _hovered = false;
+
+  FocusNode get _focus => widget.focusNode ?? (_own ??= FocusNode());
+
+  @override
+  void dispose() {
+    _own?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FocusableActionDetector(
+    focusNode: _focus,
+    includeFocusSemantics: false,
+    mouseCursor: SystemMouseCursors.click,
+    onShowHoverHighlight: (value) => setState(() => _hovered = value),
+    actions: {
+      ActivateIntent: CallbackAction<ActivateIntent>(
+        onInvoke: (_) => widget.onOpen(),
+      ),
+    },
+    child: ListenableBuilder(
+      listenable: _focus,
+      builder: (context, _) {
+        final palette = ActivityPalette.of(context);
+        final focused =
+            _focus.hasPrimaryFocus &&
+            FocusManager.instance.highlightMode ==
+                FocusHighlightMode.traditional;
+        return Semantics(
+          container: true,
+          explicitChildNodes: true,
+          button: true,
+          focusable: true,
+          focused: _focus.hasPrimaryFocus,
+          label: widget.label,
+          hint: widget.hint,
+          onTap: widget.onOpen,
+          child: Card(
+            semanticContainer: false,
+            clipBehavior: Clip.antiAlias,
+            child: GestureDetector(
+              excludeFromSemantics: true,
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onOpen,
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  color: _hovered
+                      ? palette.primary.withValues(alpha: .04)
+                      : null,
+                  border: focused
+                      ? Border.all(color: palette.primary, width: 2)
+                      : _hovered
+                      ? Border.all(color: palette.primary)
+                      : null,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: widget.child,
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
 class IndicatorDragFeedback extends StatelessWidget {
   const IndicatorDragFeedback({
     super.key,
@@ -220,7 +345,7 @@ class IndicatorDragFeedback extends StatelessWidget {
   Widget build(BuildContext context) {
     final format = reading == null
         ? null
-        : _TileText(
+        : IndicatorText(
             reading!,
             IndicatorStrings.of(context),
             showFieldUnit: false,
@@ -245,161 +370,6 @@ class IndicatorDragFeedback extends StatelessWidget {
       ),
     );
   }
-}
-
-class _TileText {
-  const _TileText(this.reading, this.strings, {required this.showFieldUnit});
-
-  final IndicatorReading reading;
-  final IndicatorStrings strings;
-  final bool showFieldUnit;
-
-  GoalStanding? get goal => reading.goal;
-  IndicatorMeasure get measure => reading.indicator.measure;
-  IndicatorPeriod get period => reading.span.period;
-  bool get outstanding =>
-      measure == IndicatorMeasure.openTasks ||
-      measure == IndicatorMeasure.overdueTasks;
-
-  /// Open tasks run to the end of a period, so an own period is still named.
-  String get outstandingPeriod =>
-      measure == IndicatorMeasure.openTasks && reading.indicator.period != null
-      ? '${strings.now} · ${strings.currentPeriod(period)}'
-      : strings.now;
-
-  String? get pill {
-    if (outstanding) return outstandingPeriod;
-    if (measure == IndicatorMeasure.goalsReached) return strings.eachOwnPeriod;
-    if (reading.indicator.period != null &&
-        (reading.view != IndicatorView.overTime ||
-            reading.indicator.name != null)) {
-      return reading.span.isPast
-          ? strings.period(period)
-          : strings.currentPeriod(period);
-    }
-    return null;
-  }
-
-  String get announcedPeriod {
-    if (outstanding) return outstandingPeriod;
-    if (measure == IndicatorMeasure.goalsReached) return strings.eachOwnPeriod;
-    if (goal case final goal?) {
-      if (goal.progress.current case final current?) {
-        final end = current.end;
-        return end == null
-            ? strings.progress.period(current.start, null)
-            : strings.dateRange(LocalDateRange(current.start, end));
-      }
-      return strings.progress.cadence(goal.goal.cadence);
-    }
-    return reading.span.isPast
-        ? strings.dateRange(reading.span.range)
-        : strings.currentPeriod(period);
-  }
-
-  String? get status => switch (reading.status) {
-    IndicatorStatus.ready => null,
-    IndicatorStatus.nothingPlanned => strings.nothingPlanned,
-    IndicatorStatus.noGoals =>
-      reading.entries.isNotEmpty
-          ? strings.noCountedGoals
-          : reading.span.isPast
-          ? strings.noGoalsPast
-          : strings.noGoals,
-    IndicatorStatus.sourceMissing => strings.missing(reading),
-  };
-
-  String? get value {
-    if (status != null) return null;
-    if (goal case final goal?) {
-      if (reading.view == IndicatorView.number) return strings.goalActual(goal);
-      final percent = goal.progress.current?.percent;
-      return percent != null ? strings.progress.percent(percent) : null;
-    }
-    final value = reading.value;
-    if (value == null) return null;
-    if (measure == IndicatorMeasure.goalsReached && reading.whole != null) {
-      return strings.outOf(value, reading.whole!);
-    }
-    final isPages =
-        reading.indicator.fieldTypeId == builtinBookTypeId &&
-        reading.indicator.fieldId == builtinBookCurrentPageFieldId;
-    return strings.amount(reading, value, withUnit: showFieldUnit || !isPages);
-  }
-
-  String? get detail {
-    if (status != null) return null;
-    if (outstanding && reading.value == 0) {
-      return measure == IndicatorMeasure.openTasks
-          ? strings.nothingOpen
-          : strings.nothingLate;
-    }
-    if (goal case final goal?) return strings.goalAmount(goal);
-    if (measure == IndicatorMeasure.completionRate &&
-        reading.whole != null &&
-        reading.value != null) {
-      final whole = reading.whole!;
-      return strings.rateCounts(reading.value!, whole);
-    }
-    return null;
-  }
-
-  String? get comparison {
-    if (status != null ||
-        reading.view != IndicatorView.number &&
-            reading.view != IndicatorView.overTime ||
-        measure == IndicatorMeasure.goalsReached ||
-        measure == IndicatorMeasure.goal ||
-        outstanding) {
-      return null;
-    }
-    final previous = reading.previous;
-    if (previous != null) {
-      final value = strings.amount(reading, previous);
-      return reading.span.isClosedPast
-          ? strings.wholeComparison(value, period)
-          : strings.comparison(value, period);
-    }
-    return measure == IndicatorMeasure.completionRate
-        ? (reading.span.isClosedPast
-              ? strings.wholeComparison(strings.nonePlanned, period)
-              : strings.noComparison(period))
-        : null;
-  }
-
-  double? get fraction {
-    if (status != null) return null;
-    if (goal case final goal?) {
-      final percent = goal.progress.current?.percent;
-      return percent == null ? null : percent / 100;
-    }
-    if (measure == IndicatorMeasure.completionRate) return reading.value;
-    final whole = reading.whole;
-    final value = reading.value;
-    return whole != null && whole > 0 && value != null ? value / whole : null;
-  }
-
-  String? get goalStatus {
-    final standing = goal;
-    if (standing == null) return null;
-    final status = strings.goalStatus(standing);
-    return status.isEmpty ? null : status;
-  }
-
-  String summary(String title) => [
-    title,
-    ?value,
-    announcedPeriod,
-    ?goalStatus,
-    ?status,
-    ?detail,
-    ?comparison,
-    if (reading.view == IndicatorView.ranking &&
-        reading.entries.isEmpty &&
-        !outstanding)
-      strings.nothingRecorded,
-    if (reading.fieldRemoved) strings.fieldRemoved,
-  ].join('. ');
 }
 
 class _TasksList extends StatelessWidget {
@@ -498,7 +468,7 @@ class _Figure extends StatelessWidget {
     required this.spacingScale,
   });
 
-  final _TileText format;
+  final IndicatorText format;
   final bool compact;
   final double spacingScale;
 
@@ -561,7 +531,7 @@ class _Progress extends StatelessWidget {
     required this.sizeScale,
   });
 
-  final _TileText format;
+  final IndicatorText format;
   final Widget figure;
   final bool ring;
   final double sizeScale;
@@ -576,7 +546,7 @@ class _Progress extends StatelessWidget {
         spacing: 6,
         children: [
           figure,
-          _Bar(fraction, sizeScale: sizeScale),
+          IndicatorBar(fraction, sizeScale: sizeScale),
         ],
       );
     }
@@ -602,86 +572,107 @@ class _Progress extends StatelessWidget {
   }
 }
 
-class _Bar extends StatelessWidget {
-  const _Bar(this.fraction, {this.sizeScale = 1});
-
-  final double fraction, sizeScale;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = ActivityPalette.of(context);
-    return LinearProgressIndicator(
-      value: fraction.clamp(0, 1),
-      color: palette.soloIndicator,
-      backgroundColor: palette.surfaceStrong,
-      minHeight: 8 * sizeScale,
-      borderRadius: BorderRadius.circular(8),
-      trackGap: 0,
-      stopIndicatorRadius: 0,
-    );
-  }
-}
-
 class _Ranking extends StatelessWidget {
-  const _Ranking(this.reading, {required this.spacingScale});
+  const _Ranking(this.reading, {required this.spacingScale, this.onOpen});
   final IndicatorReading reading;
   final double spacingScale;
+
+  /// Makes each entry a button of its own.
+  final ValueChanged<IndicatorEntry>? onOpen;
 
   @override
   Widget build(BuildContext context) {
     final strings = IndicatorStrings.of(context);
-    final text = Theme.of(context).textTheme;
+    final maximum = reading.entries
+        .map((entry) => entry.value!.abs())
+        .reduce(math.max);
+    String spoken(IndicatorEntry entry) =>
+        '${strings.rankingName(entry)}: '
+        '${strings.amount(reading, entry.value!, withUnit: true)}';
     final rows = [
       for (final entry in reading.entries)
-        (
+        _RankingRow(
           name: strings.rankingName(entry),
           amount: strings.amount(reading, entry.value!),
-          spokenAmount: strings.amount(reading, entry.value!, withUnit: true),
-          value: entry.value!,
+          fraction: maximum > 0 ? entry.value!.abs() / maximum : 0,
+          spacingScale: spacingScale,
         ),
     ];
-    final maximum = rows.map((row) => row.value.abs()).reduce(math.max);
+    final spacing = spacingScale == 1 ? 10.0 : 17 * spacingScale;
+    if (onOpen case final open?) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (index, entry) in reading.entries.indexed)
+            MergeSemantics(
+              child: Semantics(
+                button: true,
+                label: spoken(entry),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => open(entry),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: spacing / 2),
+                      child: ExcludeSemantics(child: rows[index]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
     return Semantics(
       container: true,
       image: true,
-      label: rows.map((row) => '${row.name}: ${row.spokenAmount}').join('; '),
+      label: reading.entries.map(spoken).join('; '),
       child: ExcludeSemantics(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: spacingScale == 1 ? 10 : 17 * spacingScale,
-          children: [
-            for (final row in rows)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 4 * spacingScale,
-                children: [
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    spacing: 8,
-                    children: [
-                      Text(
-                        row.name,
-                        style: text.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      _OneLine(
-                        row.amount,
-                        style: text.labelLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                  _Bar(
-                    maximum > 0 ? row.value.abs() / maximum : 0,
-                    sizeScale: spacingScale,
-                  ),
-                ],
-              ),
-          ],
+          spacing: spacing,
+          children: rows,
         ),
       ),
+    );
+  }
+}
+
+class _RankingRow extends StatelessWidget {
+  const _RankingRow({
+    required this.name,
+    required this.amount,
+    required this.fraction,
+    required this.spacingScale,
+  });
+
+  final String name, amount;
+  final double fraction, spacingScale;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 4 * spacingScale,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 8,
+          children: [
+            Text(
+              name,
+              style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
+            ),
+            _OneLine(
+              amount,
+              style: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+        IndicatorBar(fraction, sizeScale: spacingScale),
+      ],
     );
   }
 }
@@ -693,77 +684,20 @@ class _GoalsList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = IndicatorStrings.of(context);
-    final rows = [
-      for (final entry in reading.entries)
-        if (entry.goal case final standing?)
-          (
-            title: standing.goal.title.value,
-            status: strings.goalStatus(standing),
-            amount: strings.goalAmount(standing),
-            percent: standing.progress.current?.percent,
-            result: standing.progress.current?.result,
-          ),
-    ];
-    final palette = ActivityPalette.of(context);
-    final caption = Theme.of(context).textTheme.bodySmall
-        ?.copyWith(color: palette.subtleText);
+    final goals = [for (final entry in reading.entries) ?entry.goal];
     return Semantics(
       container: true,
       image: true,
-      label: [
-        for (final row in rows)
-          [
-            row.title,
-            if (row.status.isNotEmpty) row.status,
-            row.amount,
-            if (row.percent case final percent?)
-              strings.progress.percent(percent),
-          ].join(', '),
-      ].join('; '),
+      label: [for (final standing in goals) strings.goalSummary(standing)]
+          .join('; '),
       child: ExcludeSemantics(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 6,
           children: [
-            for (final row in rows) ...[
+            for (final standing in goals) ...[
               const Divider(height: 1),
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 12,
-                runSpacing: 4,
-                children: [
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      Text(
-                        row.title,
-                        style: Theme.of(context).textTheme.labelLarge
-                            ?.copyWith(fontWeight: FontWeight.w600),
-                      ),
-                      if (row.status.isNotEmpty)
-                        GoalPill(
-                          row.status,
-                          color: goalResultColor(palette, row.result),
-                        ),
-                    ],
-                  ),
-                  Wrap(
-                    spacing: 10,
-                    children: [
-                      Text(row.amount, style: caption),
-                      if (row.percent case final percent?)
-                        Text(
-                          strings.progress.percent(percent),
-                          style: caption?.copyWith(fontWeight: FontWeight.w600),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-              if (row.percent case final percent?) _Bar(percent / 100),
+              IndicatorGoalEntry(standing),
             ],
           ],
         ),
