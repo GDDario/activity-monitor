@@ -15,7 +15,8 @@ the assumption review (totals row, first period, single timer); see
 
 - Product decisions G01–G37:
   [Goals and Progress — Interview Decisions](../../../grill-me-docs/goals-and-progress-decisions.md).
-  They are reviewed decisions, not assumptions.
+  They are reviewed decisions, not assumptions. G01 was revised on 2027-01-01:
+  goals MAY also use every task of one type as their source.
 - Analysis: [Discovery](../../../grill-me-docs/goals-objectives-analytics-discovery.md).
 - Canonical context: [Constitution](../../project/constitution.md),
   [Architecture](../../project/architecture.md),
@@ -149,19 +150,27 @@ updated to point here:
 ### D. Goal definition
 
 16. **REQ-GOL-016 — Goal:** Users MUST be able to create, edit, pause, resume,
-    archive, and restore goals. A goal has a title, optional description, one
-    measure, one or more linked tasks, a cadence, a start date, and a target.
+    archive, and restore goals. A goal MUST have a title, optional description,
+    one measure, a task source, a cadence, a start date, and a target.
     Titles are trimmed, nonblank, and at most 200 characters; descriptions at
     most 10,000. A goal MUST be deleted only when the user explicitly asks to
     delete it and confirms; deletion never removes recorded activity. Creating
-    or editing a goal MUST require at least one linked task. A goal that later
-    loses all its tasks, by unlinking or task deletion, MUST be kept and shown
-    as having no linked tasks (revised 2026-12-05).
+    or editing a goal with chosen tasks MUST require at least one linked task.
+    A goal that later loses all its tasks, by unlinking or task deletion, MUST
+    be kept and shown as having no linked tasks (revised 2026-12-05).
 17. **REQ-GOL-017 — Measures:** A goal MUST measure exactly one of: tracked
     time, sessions, active days, completed occurrences, or the total of one
-    numeric metric whose readings can be added (G01).
-18. **REQ-GOL-018 — Linked tasks:** Users MUST link tasks explicitly, from the
-    goal or from the task. A task MAY feed several goals. A goal MUST NOT
+    numeric metric whose readings can be added, completion rate, level, or
+    finished tasks. A goal MUST use at least or at most, except completion
+    rate and finished tasks MUST use at least. A level MUST choose latest or
+    best and a unit; other measures MUST NOT choose a reading. Only metric
+    and level goals MUST have a unit.
+18. **REQ-GOL-018 — Linked tasks:** A goal MUST use chosen tasks or every task
+    of one type. A type source MUST have no task links; a metric goal by type
+    MUST choose a source field, and all other goals MUST NOT choose one. A
+    level MUST use at most one chosen task and a metric for each link. For
+    chosen-task goals, users MUST link tasks explicitly, from the goal or from
+    the task. A task MAY feed several goals. A goal MUST NOT
     accept a task that cannot provide its measure; the picker MUST explain why
     (e.g. a time goal needs a type with Duration) (G10, G03). It MUST
     distinguish a task with only non-additive metrics from one with no numeric
@@ -190,7 +199,8 @@ updated to point here:
     start date and MUST require the full target, even when the goal starts
     mid-period.
 22. **REQ-GOL-022 — Targets:** Targets MUST be positive and finite. Time
-    targets are entered in hours and minutes; counts are whole numbers.
+    targets MUST be entered in hours and minutes; counts MUST be whole numbers.
+    Completion rate targets MUST be between 1 and 100 and MAY be decimal.
 23. **REQ-GOL-023 — Target revisions:** Changing a target MUST create a dated
     revision that applies from the start of the period containing the change
     date. Results of closed periods MUST NOT change because of a revision
@@ -244,30 +254,36 @@ updated to point here:
     below zero), completion percentage, and result: break (fully covered by a
     break or pause), in progress (current period), met (actual ≥ target),
     exceeded (actual > target), or not met (closed, eligible, actual < target,
-    including zero) (G23, G24).
+    including zero) (G23, G24). A missing reading MUST yield no actual,
+    remaining, percentage, variance, or closed result. At-most and completion
+    rate goals MUST remain in progress until closed. A closed at-most goal
+    MUST be met at or below its target and otherwise not met.
 35. **REQ-GOL-035 — Completion percentage:** actual ÷ target × 100. It MAY
     exceed 100 % and MUST be visible when it does. It MUST NOT be shown when
-    the target is missing or zero.
+    the target is missing or zero, or the measure is level.
 36. **REQ-GOL-036 — Expected progress:** For fixed goals with an end date and
     for yearly goals (revised 2026-12-05, G25):
     target × eligible days elapsed ÷ total eligible days, where eligible days
     exclude breaks and pauses; schedule variance = actual − expected (G25).
+    At-most, completion rate, and level goals MUST NOT show expected progress.
 37. **REQ-GOL-037 — Required pace:** Remaining ÷ remaining eligible days,
     including today, for the current period of a recurring goal and for fixed
     goals with an end date; whole-unit measures round up. Yearly goals and
     fixed goals longer than eight weeks MUST also show the pace per week. No
     pace MUST be shown once the target is met, after the end date, or for
-    goals without an end date (G36).
+    goals without an end date (G36). At-most, completion rate, and level goals
+    MUST NOT show pace.
 38. **REQ-GOL-038 — Consistency:** Met (or exceeded) closed periods ÷ eligible
     closed periods, shown with both counts ("8 of 10 weeks"). Break periods
     and the current period are excluded. With no closed eligible period, no
-    rate is shown.
+    rate is shown. Closed periods without a result MUST NOT count.
 39. **REQ-GOL-039 — Totals row:** For each cadence, the Goals list MUST show a
     total for the active goals sharing the same measure (and unit). The total
     target is the sum of their current targets. The total actual counts each
     log, occurrence, or active day once, even when it feeds several of those
     goals. When any of those goals share a linked task, a note MUST say that
-    some goals overlap (G01).
+    some goals overlap (G01). Totals MUST exclude at-most, completion rate,
+    and level goals, and MUST include finished tasks.
 
 ### G. Presentation
 
@@ -491,10 +507,24 @@ updated to point here:
     readings, when opening or editing it, then it shows a notice, keeps the sum
     159 and its history, and can be saved without removing the link.
 
+30. **AC-GOL-030:** Given an invalid measure, direction, reading, source, task,
+    or target combination, when it is constructed, then it MUST be rejected
+    with the invalid field identified.
+31. **AC-GOL-031:** Given existing goals, when the database is upgraded, then
+    their links, targets, breaks, order, and results MUST be preserved. Given a
+    failed upgrade, when reopened, then the database MUST remain usable.
+32. **AC-GOL-032:** Given new kinds and sources, when saved and reopened, then
+    their fields MUST survive. When opened and saved in the existing editor,
+    then their fields MUST be preserved.
+33. **AC-GOL-033:** Given a missing reading, when a period closes, then it MUST
+    have no result or consistency contribution. Given an open limit or rate,
+    when Goals reached is shown, then it MUST remain in progress and be
+    excluded from both counts but remain listed.
+
 ## Out of scope
 
 Insights/analytics dashboard, forecasts, rolling averages, period comparison,
-objectives, life areas, milestones, reviews, goal sources by task type or tag,
+objectives, life areas, milestones, reviews, goal sources by tag,
 minimum/standard/stretch targets, daily goals, export, notifications about
 goals, per-participant attribution, and time-zone storage. _(The dashboard and the
 comparison with a previous period are now specified in

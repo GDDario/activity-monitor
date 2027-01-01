@@ -334,6 +334,8 @@ Goal revised(Goal goal, int revision, {String? title}) => Goal(
   state: goal.state,
   archivedOn: goal.archivedOn,
   revision: revision,
+  sourceTypeId: goal.sourceTypeId,
+  sourceFieldId: goal.sourceFieldId,
   tasks: goal.tasks,
   targets: goal.targets,
   breaks: goal.breaks,

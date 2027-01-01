@@ -123,6 +123,7 @@ class TaskGoalsViewModel extends ChangeNotifier {
   Future<bool> link(GoalId id) => _store(() async {
     // The goal and the task's type may have changed since they were listed.
     final goal = await contributions.goals.loadGoal(id);
+    if (goal.sourceTypeId != null) throw const GoalFailure('incompatible');
     final setup = await _setup();
     final option = _option(goal, await _metrics(setup), setup);
     final chosen = _withChoice(option);
@@ -167,7 +168,8 @@ class TaskGoalsViewModel extends ChangeNotifier {
       linked,
       [
         for (final goal in goals)
-          if (!goal.tasks.any((t) => t.taskId == taskId))
+          if (goal.sourceTypeId == null &&
+              !goal.tasks.any((t) => t.taskId == taskId))
             _option(goal, metrics, setup),
       ],
     );

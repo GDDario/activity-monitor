@@ -60,7 +60,7 @@ void main() {
     Future<double> actual(LoadGoalProgress load) async {
       goals.goals.add(testGoal('goal'));
       logs.logs.add(studyLog('sunday', LocalDate(2027, 1, 17), hours: 2));
-      return (await load.execute(GoalId('goal'))).progress.current!.actual;
+      return (await load.execute(GoalId('goal'))).progress.current!.actual!;
     }
 
     test('runs the calculation off the calling isolate', () async {
@@ -419,7 +419,7 @@ void main() {
       startOfDay: utcStartOfDay,
     );
     Future<double> actual() async =>
-        (await progress.execute(GoalId('goal'))).progress.current!.actual;
+        (await progress.execute(GoalId('goal'))).progress.current!.actual!;
     Future<void> save(num seconds, {int? expected}) => tracking.saveLog(
       ActivityLog(
         id: 'log',

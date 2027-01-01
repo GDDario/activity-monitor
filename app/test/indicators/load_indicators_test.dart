@@ -16,6 +16,7 @@ import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/load_goal_progress.dart';
 import 'package:app/domain/use_cases/load_indicators.dart';
 import 'package:app/domain/use_cases/measure_indicators.dart';
+import 'package:app/domain/value_objects/goal_id.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/local_date_range.dart';
 import 'package:app/domain/value_objects/occurrence_id.dart';
@@ -347,6 +348,70 @@ void main() {
       ],
     );
   });
+
+  test(
+    'goals reached lists open limits and rates without counting them',
+    () async {
+      for (final measure in [
+        const GoalMeasure(
+          GoalMeasureKind.sessions,
+          direction: GoalDirection.atMost,
+        ),
+        const GoalMeasure(GoalMeasureKind.completionRate),
+      ]) {
+        goals.goals.add(
+          Goal(
+            id: GoalId(measure.kind.name),
+            title: measure.kind.name,
+            measure: measure,
+            cadence: GoalCadence.week,
+            startDate: today,
+            tasks: [GoalTaskLink(TaskId('study'))],
+            targets: [GoalTarget(today, 1)],
+          ),
+        );
+      }
+      goals.goals.add(testGoal('ordinary'));
+      final reading = await read(
+        _indicator(IndicatorMeasure.goalsReached, view: IndicatorView.list),
+      );
+      expect(reading.whole, 1);
+      expect(reading.entries, hasLength(3));
+    },
+  );
+
+  test(
+    'goals reached counts closed limits and has no value when none count',
+    () async {
+      Goal limit(String id, {required bool closed}) => Goal(
+        id: GoalId(id),
+        title: id,
+        measure: const GoalMeasure(
+          GoalMeasureKind.sessions,
+          direction: GoalDirection.atMost,
+        ),
+        cadence: GoalCadence.fixed,
+        startDate: today.addDays(-7),
+        endDate: closed ? today.addDays(-1) : today.addDays(1),
+        tasks: [GoalTaskLink(TaskId('study'))],
+        targets: [GoalTarget(today.addDays(-7), 1)],
+      );
+      goals.goals.add(limit('open', closed: false));
+      var reading = await read(
+        _indicator(IndicatorMeasure.goalsReached, view: IndicatorView.list),
+      );
+      expect(reading.value, isNull);
+      expect(reading.whole, 0);
+      expect(reading.entries, hasLength(1));
+      goals.goals.add(limit('closed', closed: true));
+      reading = await read(
+        _indicator(IndicatorMeasure.goalsReached, view: IndicatorView.list),
+      );
+      expect(reading.value, 1);
+      expect(reading.whole, 1);
+      expect(reading.entries, hasLength(2));
+    },
+  );
 
   test('goals reached with only paused goals gives noGoals', () async {
     goals.goals.add(testGoal('paused', state: GoalState.paused));

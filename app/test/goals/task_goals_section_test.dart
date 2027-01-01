@@ -188,6 +188,25 @@ void main() {
   });
 
   for (final pt in [false, true]) {
+    testWidgets('a missing contribution is named ($pt)', (tester) async {
+      _goals.goals.add(
+        Goal(
+          id: GoalId('rate'),
+          title: 'Rate',
+          measure: const GoalMeasure(GoalMeasureKind.completionRate),
+          cadence: GoalCadence.week,
+          startDate: LocalDate(2027, 1, 4),
+          tasks: [GoalTaskLink(TaskId('study'))],
+          targets: [GoalTarget(LocalDate(2027, 1, 4), 50)],
+        ),
+      );
+      await _open(tester, pt: pt);
+      await tester.ensureVisible(_linked('rate'));
+      expect(
+        _within(_linked('rate'), pt ? 'Sem leitura' : 'No reading'),
+        findsOneWidget,
+      );
+    });
     testWidgets('link picker explains readings ($pt)', (tester) async {
       _logs.setups['study'] = readingSetup();
       _goals.goals.add(_pages());

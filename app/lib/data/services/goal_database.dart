@@ -121,20 +121,24 @@ void _save(Database db, Map<String, Object?> r) {
     goal['end_date'],
     goal['state'],
     goal['archived_on'],
+    goal['direction'],
+    goal['reading'],
+    goal['source_type_id'],
+    goal['source_field_id'],
   ];
   if (expected == null) {
     if (db.select('SELECT id FROM goals WHERE id=?', [id]).isNotEmpty) {
       throw const DatabaseRejection('conflict');
     }
     db.execute(
-      'INSERT INTO goals(title,description,measure,unit,cadence,start_date,end_date,state,archived_on,revision,created_at_utc,id) '
-      'VALUES (?,?,?,?,?,?,?,?,?,0,?,?)',
+      'INSERT INTO goals(title,description,measure,unit,cadence,start_date,end_date,state,archived_on,direction,reading,source_type_id,source_field_id,revision,created_at_utc,id) '
+      'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?)',
       [...columns, r['createdAt'], id],
     );
   } else {
     _expectRevision(db, id, expected);
     db.execute(
-      'UPDATE goals SET title=?,description=?,measure=?,unit=?,cadence=?,start_date=?,end_date=?,state=?,archived_on=?,revision=? WHERE id=?',
+      'UPDATE goals SET title=?,description=?,measure=?,unit=?,cadence=?,start_date=?,end_date=?,state=?,archived_on=?,direction=?,reading=?,source_type_id=?,source_field_id=?,revision=? WHERE id=?',
       [...columns, expected + 1, id],
     );
     for (final table in ['goal_tasks', 'goal_targets', 'goal_breaks']) {

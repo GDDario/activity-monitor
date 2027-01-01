@@ -143,6 +143,63 @@ void main() {
     _tasks = FakeCompletions();
   });
 
+  for (final width in [320.0, 390.0, 840.0, 1280.0, 1920.0]) {
+    for (final pt in [false, true]) {
+      for (final dark in [false, true]) {
+        for (final measure in [
+          const GoalMeasure(GoalMeasureKind.completionRate),
+          const GoalMeasure(
+            GoalMeasureKind.level,
+            unit: 'kg',
+            reading: GoalReading.best,
+          ),
+          const GoalMeasure(GoalMeasureKind.finishedTasks),
+          const GoalMeasure(
+            GoalMeasureKind.sessions,
+            direction: GoalDirection.atMost,
+          ),
+        ]) {
+          testWidgets('${measure.kind.name} fits $width pt=$pt dark=$dark', (
+            tester,
+          ) async {
+            _goals.goals.add(
+              Goal(
+                id: GoalId('rate'),
+                title: 'Rate',
+                measure: measure,
+                cadence: GoalCadence.week,
+                startDate: LocalDate(2027, 1, 17),
+                tasks: [
+                  GoalTaskLink(
+                    TaskId('study'),
+                    metricId: measure.kind == GoalMeasureKind.level
+                        ? 'weight'
+                        : null,
+                  ),
+                ],
+                targets: [GoalTarget(LocalDate(2027, 1, 17), 50)],
+              ),
+            );
+            await _pump(
+              tester,
+              pt: pt,
+              dark: dark,
+              size: Size(width, 900),
+              scale: width == 320 ? 2 : 1,
+            );
+            if (measure.kind != GoalMeasureKind.sessions) {
+              expect(
+                find.text(pt ? 'Sem leitura' : 'No reading'),
+                findsWidgets,
+              );
+            }
+            expect(tester.takeException(), isNull);
+          });
+        }
+      }
+    }
+  }
+
   group('states', () {
     testWidgets('shows progress while goals load', (tester) async {
       final pending = Completer<GoalRepository>();

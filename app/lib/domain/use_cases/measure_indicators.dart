@@ -481,7 +481,15 @@ class _Activity {
               goal.progress.current != null,
         )
         .toList();
-    final reached = active
+    final counted = active.where((standing) {
+      final goal = standing.goal;
+      final end = standing.progress.current!.end;
+      final open = end == null || end.compareTo(input.today) >= 0;
+      return !open ||
+          (goal.measure.direction != GoalDirection.atMost &&
+              goal.measure.kind != GoalMeasureKind.completionRate);
+    }).toList();
+    final reached = counted
         .where(
           (goal) => switch (goal.progress.current!.result) {
             GoalResult.met || GoalResult.exceeded => true,
@@ -492,10 +500,10 @@ class _Activity {
     return IndicatorReading(
       indicator: indicator,
       span: span,
-      value: active.isEmpty ? null : reached.toDouble(),
-      whole: active.length.toDouble(),
-      status: active.isEmpty ? IndicatorStatus.noGoals : IndicatorStatus.ready,
-      entries: indicator.view == IndicatorView.list
+      value: counted.isEmpty ? null : reached.toDouble(),
+      whole: counted.length.toDouble(),
+      status: counted.isEmpty ? IndicatorStatus.noGoals : IndicatorStatus.ready,
+      entries: indicator.view == IndicatorView.list || counted.isEmpty
           ? List.unmodifiable([
               for (final goal in active)
                 IndicatorEntry(

@@ -84,7 +84,15 @@ GoalTaskRefusal? goalTaskRefusal(
   // Every task can record sessions and complete occurrences.
   GoalMeasureKind.sessions ||
   GoalMeasureKind.activeDays ||
+  GoalMeasureKind.completionRate ||
+  GoalMeasureKind.finishedTasks ||
   GoalMeasureKind.occurrences => null,
+  GoalMeasureKind.level =>
+    metrics.isEmpty
+        ? GoalTaskRefusal.noMetric
+        : metrics.any((m) => m.unit == unit)
+        ? null
+        : GoalTaskRefusal.unitMismatch,
   GoalMeasureKind.metric =>
     metrics.isEmpty
         ? GoalTaskRefusal.noMetric

@@ -75,7 +75,9 @@ class _Row extends StatelessWidget {
     final theme = Theme.of(context);
     final palette = ActivityPalette.of(context);
     final result = period.result;
-    final label = result == null ? strings.noTargetSet : strings.result(result);
+    final label = result == null
+        ? (period.actual == null ? strings.noReading : strings.noTargetSet)
+        : strings.result(result);
     final amount = result == GoalResult.onBreak
         ? null
         : strings.amount(
@@ -172,7 +174,8 @@ class _Table extends StatelessWidget {
                   strings.percent(percent),
               ].join(' · '),
             switch (period.result) {
-              null => strings.noTargetSet,
+              null =>
+                period.actual == null ? strings.noReading : strings.noTargetSet,
               final result => strings.result(result),
             },
           ], theme.textTheme.bodySmall),

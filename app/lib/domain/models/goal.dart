@@ -8,7 +8,20 @@ import 'package:app/domain/value_objects/task_id.dart';
 export 'package:app/domain/value_objects/goal_period.dart' show GoalCadence;
 
 /// What a goal counts (REQ-GOL-017).
-enum GoalMeasureKind { time, sessions, activeDays, occurrences, metric }
+enum GoalMeasureKind {
+  time,
+  sessions,
+  activeDays,
+  occurrences,
+  metric,
+  completionRate,
+  level,
+  finishedTasks,
+}
+
+enum GoalDirection { atLeast, atMost }
+
+enum GoalReading { latest, best }
 
 /// Stored lifecycle states; period results are always calculated
 /// (REQ-GOL-025).
@@ -18,11 +31,18 @@ enum GoalState { active, paused, archived }
 enum GoalBreakKind { manual, pause }
 
 class GoalMeasure {
-  const GoalMeasure(this.kind, {this.unit});
+  const GoalMeasure(
+    this.kind, {
+    this.unit,
+    this.direction = GoalDirection.atLeast,
+    this.reading,
+  });
   final GoalMeasureKind kind;
+  final GoalDirection direction;
+  final GoalReading? reading;
 
-  /// Unit text shared by the chosen metrics; only for
-  /// [GoalMeasureKind.metric]. Empty for metrics without a unit.
+  /// Unit text shared by the chosen metrics or used by a level. Empty for
+  /// metrics without a unit.
   final String? unit;
 }
 
@@ -30,7 +50,7 @@ class GoalTaskLink {
   const GoalTaskLink(this.taskId, {this.metricId});
   final TaskId taskId;
 
-  /// The task's chosen metric; only for [GoalMeasureKind.metric] goals.
+  /// The task's chosen metric, for metric and level goals.
   final String? metricId;
 }
 
@@ -83,6 +103,8 @@ class Goal {
     LocalDate? archivedOn,
     int revision = 0,
     required List<GoalTaskLink> tasks,
+    String? sourceTypeId,
+    String? sourceFieldId,
     required List<GoalTarget> targets,
     List<GoalBreak> breaks = const [],
   }) {
@@ -97,7 +119,7 @@ class Goal {
       errors['description'] = 'invalid';
     }
     if (revision < 0) errors['revision'] = 'invalid';
-    _validateMeasure(measure, tasks, errors);
+    _validateMeasure(measure, tasks, sourceTypeId, sourceFieldId, errors);
     if (endDate != null) {
       if (cadence != GoalCadence.fixed) {
         errors['endDate'] = 'notAllowed';
@@ -125,6 +147,8 @@ class Goal {
       archivedOn: archivedOn,
       revision: revision,
       tasks: List.unmodifiable(tasks),
+      sourceTypeId: sourceTypeId,
+      sourceFieldId: sourceFieldId,
       targets: List.unmodifiable(dated),
       breaks: List.unmodifiable(breaks),
     );
@@ -142,6 +166,8 @@ class Goal {
     required this.archivedOn,
     required this.revision,
     required this.tasks,
+    required this.sourceTypeId,
+    required this.sourceFieldId,
     required this.targets,
     required this.breaks,
   });
@@ -162,6 +188,8 @@ class Goal {
   final LocalDate? archivedOn;
   final int revision;
   final List<GoalTaskLink> tasks;
+  final String? sourceTypeId;
+  final String? sourceFieldId;
 
   /// Target revisions, oldest first.
   final List<GoalTarget> targets;
@@ -187,6 +215,8 @@ class Goal {
     archivedOn: clearArchivedOn ? null : archivedOn ?? this.archivedOn,
     revision: revision,
     tasks: tasks ?? this.tasks,
+    sourceTypeId: sourceTypeId,
+    sourceFieldId: sourceFieldId,
     targets: targets ?? this.targets,
     breaks: breaks ?? this.breaks,
   );
@@ -230,9 +260,32 @@ bool _fits(String text, int limit) {
 void _validateMeasure(
   GoalMeasure measure,
   List<GoalTaskLink> tasks,
+  String? sourceTypeId,
+  String? sourceFieldId,
   Map<String, String> errors,
 ) {
-  final metric = measure.kind == GoalMeasureKind.metric;
+  final level = measure.kind == GoalMeasureKind.level;
+  final metric = measure.kind == GoalMeasureKind.metric || level;
+  if ((measure.kind == GoalMeasureKind.completionRate ||
+          measure.kind == GoalMeasureKind.finishedTasks) &&
+      measure.direction != GoalDirection.atLeast) {
+    errors['direction'] = 'notAllowed';
+  }
+  if (level && measure.reading == null) errors['reading'] = 'required';
+  if (!level && measure.reading != null) errors['reading'] = 'notAllowed';
+  if (sourceTypeId != null && (sourceTypeId.trim().isEmpty || level)) {
+    errors['source'] = 'invalid';
+  }
+  if (sourceTypeId != null && tasks.isNotEmpty || level && tasks.length > 1) {
+    errors['tasks'] = 'notAllowed';
+  }
+  if (measure.kind == GoalMeasureKind.metric && sourceTypeId != null) {
+    if (sourceFieldId == null || sourceFieldId.trim().isEmpty) {
+      errors['sourceField'] = 'required';
+    }
+  } else if (sourceFieldId != null) {
+    errors['sourceField'] = 'notAllowed';
+  }
   final unit = measure.unit;
   if (metric && unit == null) {
     errors['unit'] = 'required';
@@ -248,8 +301,13 @@ void _validateMeasure(
   for (final (i, task) in tasks.indexed) {
     if (metric && (task.metricId?.trim().isEmpty ?? true)) {
       errors['tasks.$i.metric'] = 'required';
+      if (level) errors['tasks'] = 'metricRequired';
     } else if (!metric && task.metricId != null) {
       errors['tasks.$i.metric'] = 'notAllowed';
+      if (measure.kind == GoalMeasureKind.completionRate ||
+          measure.kind == GoalMeasureKind.finishedTasks) {
+        errors['tasks'] = 'metricNotAllowed';
+      }
     }
   }
 }
@@ -262,7 +320,8 @@ void _validateTargets(
   final whole =
       kind == GoalMeasureKind.sessions ||
       kind == GoalMeasureKind.activeDays ||
-      kind == GoalMeasureKind.occurrences;
+      kind == GoalMeasureKind.occurrences ||
+      kind == GoalMeasureKind.finishedTasks;
   if (targets.isEmpty) {
     errors['targets'] = 'required';
   } else if (targets.map((t) => t.effectiveFrom).toSet().length !=
@@ -271,6 +330,9 @@ void _validateTargets(
   }
   for (final (i, t) in targets.indexed) {
     if (!t.target.isFinite || t.target <= 0) {
+      errors['targets.$i'] = 'invalid';
+    } else if (kind == GoalMeasureKind.completionRate &&
+        (t.target < 1 || t.target > 100)) {
       errors['targets.$i'] = 'invalid';
     } else if (whole && t.target != t.target.roundToDouble()) {
       errors['targets.$i'] = 'notWhole';

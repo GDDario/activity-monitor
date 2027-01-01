@@ -34,6 +34,12 @@ GoalTaskRefusal? _refusal(
     goalTaskRefusal(measure, unit, setup, goalRecordedMetrics(setup, const []));
 
 void main() {
+  test('a level without metrics reports no metric', () {
+    expect(
+      _refusal(GoalMeasureKind.level, TrackingSetup(), unit: 'kg'),
+      GoalTaskRefusal.noMetric,
+    );
+  });
   test('a time goal needs a type with Duration', () {
     expect(
       _refusal(GoalMeasureKind.time, TrackingSetup()),

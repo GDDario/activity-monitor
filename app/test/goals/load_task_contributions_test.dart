@@ -4,6 +4,7 @@ import 'package:app/data/repositories/goal_repository.dart';
 import 'package:app/data/repositories/tracking_repository.dart';
 import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/use_cases/load_task_contributions.dart';
+import 'package:app/domain/value_objects/goal_id.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/local_date_range.dart';
 import 'package:app/domain/value_objects/task_id.dart';
@@ -82,6 +83,24 @@ void main() {
     final contributions = await load.execute(TaskId('study'));
 
     expect(contributions.single.contribution, isNull);
+    expect(contributions.single.hasCurrentPeriod, isFalse);
+  });
+
+  test('a missing reading is distinguishable from a future period', () async {
+    goals.goals.add(
+      Goal(
+        id: GoalId('rate'),
+        title: 'Rate',
+        measure: const GoalMeasure(GoalMeasureKind.completionRate),
+        cadence: GoalCadence.week,
+        startDate: LocalDate(2027, 1, 4),
+        tasks: [GoalTaskLink(TaskId('study'))],
+        targets: [GoalTarget(LocalDate(2027, 1, 4), 50)],
+      ),
+    );
+    final contribution = (await load.execute(TaskId('study'))).single;
+    expect(contribution.contribution, isNull);
+    expect(contribution.hasCurrentPeriod, isTrue);
   });
 
   test('a task without goals reads no activity', () async {
