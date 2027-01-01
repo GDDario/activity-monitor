@@ -532,6 +532,23 @@ measure explanations, a summary and options disclosed on request.
 - [x] Add both languages and fit the new states.
 - [x] Run formatting, analysis and tests; verify acceptance criteria.
 
+## Task 38: Goals that count finished tasks
+
+**Acceptance criteria:** REQ-GOL-066–068 and AC-GOL-060–065.
+**Dependencies:** Tasks 31, 32 and 35
+
+- [x] Update the requirements and acceptance criteria.
+- [x] Test and implement the day a task was finished, and counting finished
+  tasks, chosen or by type, within the span and breaks, once in totals.
+- [x] Test and implement results, consistency, and pace and expected progress
+  in whole tasks.
+- [x] Test and implement offering the measure in the editor, its explanation,
+  summary and suggested title.
+- [x] Test and implement the finished tasks in goal details, and updating goals,
+  task details and One goal after finishing and reopening.
+- [x] Add both languages and fit the new states.
+- [x] Run formatting, analysis and tests; verify acceptance criteria.
+
 **Review checkpoint:** Before handing these tasks to an agent, confirm the
 assumptions below and check that Task 1's schema fixture will be generated
 before Task 3 removes the old migrations.

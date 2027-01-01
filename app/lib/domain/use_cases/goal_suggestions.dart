@@ -11,6 +11,7 @@ const creatableGoalMeasures = [
   GoalMeasureKind.activeDays,
   GoalMeasureKind.occurrences,
   GoalMeasureKind.completionRate,
+  GoalMeasureKind.finishedTasks,
   GoalMeasureKind.metric,
 ];
 

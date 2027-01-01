@@ -105,9 +105,11 @@ class GoalProgress {
     this.sourceProblem,
     this.sourceNotice,
     Set<String> contributors = const {},
+    Map<TaskId, LocalDate> finished = const {},
   }) : history = List.unmodifiable(history),
        notices = List.unmodifiable(notices),
-       contributors = Set.unmodifiable(contributors);
+       contributors = Set.unmodifiable(contributors),
+       finished = Map.unmodifiable(finished);
 
   /// The type a goal over a type counts; `null` if it no longer exists.
   final TaskType? sourceType;
@@ -118,6 +120,10 @@ class GoalProgress {
 
   /// The tasks that counted within the span of a goal over a type.
   final Set<String> contributors;
+
+  /// The tasks a finished tasks goal counts in the current period, with the day
+  /// each one was finished.
+  final Map<TaskId, LocalDate> finished;
 
   /// The calendar period containing today, or the single period of a fixed
   /// goal, even after it ended. `null` before the first period begins.
@@ -191,12 +197,16 @@ GoalProgress goalProgress(
   final archived = archivedOn != null && archivedOn.compareTo(today) < 0;
   if (archived) today = archivedOn;
 
+  LocalDateRange measuredOf(_Span span) {
+    final measured = span.measured;
+    return archived && archivedOn.compareTo(measured.end) < 0
+        ? LocalDateRange(measured.start, archivedOn)
+        : measured;
+  }
+
   GoalPeriodResult evaluate(_Span span, {required bool closed}) {
     final target = _targetFor(goal, span.start);
-    var measured = span.measured;
-    if (archived && archivedOn.compareTo(measured.end) < 0) {
-      measured = LocalDateRange(measured.start, archivedOn);
-    }
+    var measured = measuredOf(span);
     if (goal.measure.kind == GoalMeasureKind.completionRate &&
         !closed &&
         today.compareTo(measured.end) < 0) {
@@ -272,7 +282,13 @@ GoalProgress goalProgress(
         end,
       );
       final elapsed = total - remainingDays;
-      if (total > 0) expected = current.target! * elapsed / total;
+      if (total > 0) {
+        expected = current.target! * elapsed / total;
+        // A task is only due once the whole of it is.
+        if (goal.measure.kind == GoalMeasureKind.finishedTasks) {
+          expected = expected.floorToDouble();
+        }
+      }
     }
     final remaining = current!.remaining;
     if (supportsPace &&
@@ -319,6 +335,12 @@ GoalProgress goalProgress(
             ),
             startOfDay: startOfDay,
           ),
+    finished:
+        goal.measure.kind != GoalMeasureKind.finishedTasks ||
+            span == null ||
+            sourceProblem != null
+        ? const {}
+        : goalFinishedTasks(goal, activity, measuredOf(span)),
     current: current,
     history: history,
     consistency: _consistency(history),
