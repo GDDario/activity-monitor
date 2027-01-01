@@ -243,6 +243,14 @@ class ProgressStrings {
     'Has no numeric value to add up.',
     'Não tem valor numérico para somar.',
   );
+  String get onlyReadings => tr(
+    'Only has readings, such as a weight, which do not add up.',
+    'Só tem medições, como um peso, que não se somam.',
+  );
+  String get addsReadings => tr(
+    'These are readings, and this goal adds them up.',
+    'São medições, e esta meta soma todas elas.',
+  );
 
   /// The [units] of a task's values, none of which is [goalUnit]. The goal's own
   /// is named when it is the translated one of two that read the same.
@@ -481,6 +489,7 @@ class ProgressStrings {
   String get unknownTask => tr('Task unavailable', 'Tarefa indisponível');
   String openTask(String title) => tr('Open $title', 'Abrir $title');
   String notice(GoalNoticeKind kind) => switch (kind) {
+    GoalNoticeKind.addsReadings => addsReadings,
     GoalNoticeKind.taskNoLongerRecordsTime => tr(
       'No longer records time. Earlier time still counts.',
       'Não registra mais tempo. O tempo anterior continua contando.',

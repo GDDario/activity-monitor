@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/allocate_log_time.dart';
+import 'package:app/domain/use_cases/goal_task_compatibility.dart';
 import 'package:app/domain/use_cases/measure_goal.dart';
 import 'package:app/domain/use_cases/tracking_metrics.dart';
 import 'package:app/domain/value_objects/goal_period.dart';
@@ -16,10 +17,13 @@ typedef GoalStanding = ({Goal goal, GoalProgress progress});
 /// The calculated outcome of a period; never stored (REQ-GOL-025).
 enum GoalResult { inProgress, met, exceeded, notMet, onBreak }
 
-enum GoalNoticeKind { taskNoLongerRecordsTime, metricNoLongerRecorded }
+enum GoalNoticeKind {
+  taskNoLongerRecordsTime,
+  metricNoLongerRecorded,
+  addsReadings,
+}
 
-/// A linked task that can no longer add to the goal. Its past activity still
-/// counts.
+/// A notice about a linked task and how it contributes to the goal.
 typedef GoalNotice = ({TaskId taskId, GoalNoticeKind kind});
 
 /// One period of a goal: a calendar period of a recurring goal, or the whole
@@ -434,6 +438,15 @@ List<GoalNotice> _notices(Goal goal, GoalActivity activity) {
         taskId: link.taskId,
         kind: GoalNoticeKind.metricNoLongerRecorded,
       ));
+    } else if (goal.measure.kind == GoalMeasureKind.metric &&
+        goalRecordedMetrics(
+              activity.setups[link.taskId]!,
+              activity.logs
+                  .where((log) => log.taskId == link.taskId.value)
+                  .toList(),
+            ).where((m) => m.id == link.metricId).firstOrNull?.additive ==
+            false) {
+      notices.add((taskId: link.taskId, kind: GoalNoticeKind.addsReadings));
     }
   }
   return notices;

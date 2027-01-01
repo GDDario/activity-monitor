@@ -179,7 +179,7 @@ class TaskGoalsViewModel extends ChangeNotifier {
 
   /// Some metrics, such as exercise repetitions, only show in the history.
   Future<List<TrackingMetric>> _metrics(TrackingSetup setup) async =>
-      goalMetricChoices(
+      goalRecordedMetrics(
         setup,
         await contributions.tracking.loadLogs({
           taskId.value,
@@ -192,10 +192,14 @@ class TaskGoalsViewModel extends ChangeNotifier {
     TrackingSetup setup,
   ) {
     final kind = goal.measure.kind;
+    final additive = [
+      for (final metric in all)
+        if (metric.additive) metric,
+    ];
     final refusal = goalTaskRefusal(kind, goal.measure.unit, setup, all);
     final matching = [
       if (kind == GoalMeasureKind.metric)
-        for (final metric in all)
+        for (final metric in additive)
           if (metric.unit == goal.measure.unit) metric,
     ];
     return GoalLinkOption(
@@ -203,7 +207,7 @@ class TaskGoalsViewModel extends ChangeNotifier {
       refusal: refusal,
       metrics: matching,
       otherUnits: refusal == GoalTaskRefusal.unitMismatch
-          ? ({for (final m in all) m.unit}.toList()..sort())
+          ? ({for (final m in additive) m.unit}.toList()..sort())
           : const [],
       metricId: matching.firstOrNull?.id,
     );

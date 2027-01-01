@@ -416,6 +416,7 @@ class _TaskChoice extends StatelessWidget {
 
   String? _note(ProgressStrings strings) {
     final refusal = option.refusal;
+    if (option.addsReadings) return strings.addsReadings;
     if (option.retained && (refusal != null || option.metricRetired)) {
       return model.draft.measure == GoalMeasureKind.time
           ? strings.retainedDuration
@@ -424,6 +425,7 @@ class _TaskChoice extends StatelessWidget {
     return switch (refusal) {
       GoalTaskRefusal.needsDuration => strings.needsDuration,
       GoalTaskRefusal.noMetric => strings.noMetric,
+      GoalTaskRefusal.onlyReadings => strings.onlyReadings,
       GoalTaskRefusal.unitMismatch => strings.unitMismatch(
         option.otherUnits,
         model.draft.unit,

@@ -107,6 +107,22 @@ Goal _weekly({
 );
 
 void main() {
+  for (final pt in [false, true]) {
+    testWidgets('details explain saved reading totals ($pt)', (tester) async {
+      _logs.setups['study'] = readingSetup();
+      _goals.goals.add(readingGoal());
+      await _pump(tester, 'reading', pt: pt);
+      expect(
+        find.text(
+          pt
+              ? 'São medições, e esta meta soma todas elas.'
+              : 'These are readings, and this goal adds them up.',
+        ),
+        findsOneWidget,
+      );
+    });
+  }
+
   group('from the goals list', () {
     testWidgets('a goal opens its details', (tester) async {
       tester.view.physicalSize = const Size(400, 2400);

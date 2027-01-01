@@ -135,6 +135,21 @@ void main() {
     expect(goals.goals.expand((g) => g.tasks), isEmpty);
   });
 
+  test('refuses readings and checks the task again before linking', () async {
+    goals.goals.add(pages('numbers', unit: 'kg'));
+    logs.setups['study'] = readingSetup();
+    await model.load();
+    expect(option('numbers').refusal, GoalTaskRefusal.onlyReadings);
+    expect(await model.link(GoalId('numbers')), isFalse);
+    logs.setups['study'] = _pagesSetup();
+    goals.goals.add(pages('pages'));
+    await model.load();
+    expect(option('pages').refusal, isNull);
+    logs.setups['study'] = readingSetup();
+    expect(await model.link(GoalId('pages')), isFalse);
+    expect(goals.goals.expand((g) => g.tasks), isEmpty);
+  });
+
   test('names the other units of a unit mismatch', () async {
     logs.setups['study'] = _pagesSetup();
     goals.goals.add(pages('money', unit: 'BRL'));

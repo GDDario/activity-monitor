@@ -177,6 +177,61 @@ void main() {
   });
 
   group('compatible tasks', () {
+    test('a new goal and a staged task refuse readings', () async {
+      _logs.setups['weight'] = readingSetup();
+      final model = await _open();
+      model.setMeasure(GoalMeasureKind.metric);
+      expect(model.units, isNot(contains('kg')));
+      model.setUnit('kg');
+      expect(_option(model, 'weight').refusal, GoalTaskRefusal.onlyReadings);
+      final draft = TaskDraft.newTask(
+        date: _today,
+        newId: () => 'new-weight',
+      ).copyWith(title: 'Weight', tracking: readingSetup());
+      model.stageTask(draft);
+      expect(
+        _option(model, 'new-weight').refusal,
+        GoalTaskRefusal.onlyReadings,
+      );
+      expect(_option(model, 'new-weight').selected, isFalse);
+    });
+
+    test('a saved reading can be toggled and saved unchanged', () async {
+      _logs.setups['study'] = readingSetup();
+      _goals.goals.add(readingGoal());
+      final model = await _open('reading');
+      expect(_option(model, 'study').addsReadings, isTrue);
+      expect(_option(model, 'study').metricRetired, isFalse);
+      expect(_option(model, 'study').metrics.single.label, 'Weight');
+      model.toggleTask(_study, false);
+      model.toggleTask(_study, true);
+      expect(model.draft.links[_study], 'weight');
+      model
+        ..setTitle('New title')
+        ..setAmount('79')
+        ..addBreak();
+      expect(await model.save(), isTrue);
+      expect(_goals.saves.single.$1.tasks.single.metricId, 'weight');
+    });
+
+    test(
+      'a saved exercise weight is retired after its logs are removed',
+      () async {
+        final gym = builtinTaskTypes().singleWhere((t) => t.name == 'Gym');
+        _logs.setups['study'] = TrackingSetup(type: gym);
+        _goals.goals.add(
+          readingGoal().copyWith(
+            tasks: [GoalTaskLink(_study, metricId: 'sets:Squat:kg:weight')],
+          ),
+        );
+        final model = await _open('reading');
+        expect(_option(model, 'study').addsReadings, isFalse);
+        expect(_option(model, 'study').metricRetired, isTrue);
+        expect(_option(model, 'study').metrics, isEmpty);
+        expect(await model.save(), isTrue);
+      },
+    );
+
     test('a time goal refuses a task without Duration', () async {
       final model = await _open();
 

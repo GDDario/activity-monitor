@@ -3,7 +3,7 @@ import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/tracking_metrics.dart';
 
 /// Why a task cannot provide a goal's measure (REQ-GOL-018, REQ-GOL-019).
-enum GoalTaskRefusal { needsDuration, noMetric, unitMismatch }
+enum GoalTaskRefusal { needsDuration, noMetric, onlyReadings, unitMismatch }
 
 /// The numeric metrics a goal can choose on a task: those of the log fields its
 /// current type has. Some, such as exercise repetitions, only exist once [logs],
@@ -11,16 +11,46 @@ enum GoalTaskRefusal { needsDuration, noMetric, unitMismatch }
 List<TrackingMetric> goalMetricChoices(
   TrackingSetup setup,
   List<ActivityLog> logs,
+) => [
+  for (final metric in goalRecordedMetrics(setup, logs))
+    if (metric.additive) metric,
+];
+
+/// Current numeric metrics, including readings retained by older goals.
+List<TrackingMetric> goalRecordedMetrics(
+  TrackingSetup setup,
+  List<ActivityLog> logs,
 ) {
   final fields = {
     for (final f in setup.type.fields)
-      if (f.scope == FieldScope.log) f.id,
+      if (f.scope == FieldScope.log) f.id: f,
   };
   return [
     for (final metric in trackingMetrics(setup, logs))
-      if (fields.contains(metric.id.split(':').first))
-        _unrecordedBookPages(setup, metric) ? _pagesRead(metric) : metric,
+      if (fields[metric.id.split(':').first] case final field?)
+        _currentMetric(
+          _unrecordedBookPages(setup, metric) ? _pagesRead(metric) : metric,
+          field,
+        ),
   ];
+}
+
+// A field's summary may have changed since its last log.
+TrackingMetric _currentMetric(TrackingMetric metric, TrackingField field) {
+  final additive =
+      field.summary == MetricSummary.total && !metric.id.endsWith(':weight');
+  if (metric.additive == additive) return metric;
+  return TrackingMetric(
+    id: metric.id,
+    label: metric.label,
+    unit: metric.unit,
+    summary: metric.summary,
+    points: metric.points,
+    additive: additive,
+    builtin: metric.builtin,
+    whole: metric.whole,
+    target: metric.target,
+  );
 }
 
 /// The units a new task of [type] could provide to a numeric goal before
@@ -38,7 +68,7 @@ final suppliedGoalUnits = {
       if (unit.isNotEmpty) unit,
 };
 
-/// Why a task with [setup] and the [metrics] of [goalMetricChoices] cannot
+/// Why a task with [setup] and the [metrics] of [goalRecordedMetrics] cannot
 /// provide [measure], or null if it can. Metric goals also need their [unit]; a
 /// blank unit matches only a blank one.
 GoalTaskRefusal? goalTaskRefusal(
@@ -58,7 +88,9 @@ GoalTaskRefusal? goalTaskRefusal(
   GoalMeasureKind.metric =>
     metrics.isEmpty
         ? GoalTaskRefusal.noMetric
-        : metrics.any((m) => m.unit == unit)
+        : !metrics.any((m) => m.additive)
+        ? GoalTaskRefusal.onlyReadings
+        : metrics.any((m) => m.additive && m.unit == unit)
         ? null
         : GoalTaskRefusal.unitMismatch,
 };

@@ -18,6 +18,34 @@ import 'package:app/domain/value_objects/task_id.dart';
 
 import 'fake_task_repository.dart';
 
+TrackingSetup readingSetup() => TrackingSetup(
+  type: TaskType(
+    id: 'weight',
+    name: 'Weight',
+    icon: 'task',
+    fields: [
+      TrackingField(
+        id: 'weight',
+        label: 'Weight',
+        kind: FieldKind.number,
+        scope: FieldScope.log,
+        unit: 'kg',
+        summary: MetricSummary.latest,
+      ),
+    ],
+  ),
+);
+
+Goal readingGoal() => Goal(
+  id: GoalId('reading'),
+  title: 'Weight goal',
+  measure: const GoalMeasure(GoalMeasureKind.metric, unit: 'kg'),
+  cadence: GoalCadence.month,
+  startDate: LocalDate(2027, 1, 1),
+  tasks: [GoalTaskLink(TaskId('study'), metricId: 'weight')],
+  targets: [GoalTarget(LocalDate(2027, 1, 1), 78)],
+);
+
 /// Task identities in order, so that requests compare by value.
 String _listed(Iterable<Object> ids) =>
     (ids.map((id) => '$id').toList()..sort()).join(',');
