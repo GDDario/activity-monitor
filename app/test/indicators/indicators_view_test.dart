@@ -10,6 +10,7 @@ import 'package:app/domain/models/indicator.dart';
 import 'package:app/domain/use_cases/measure_indicators.dart';
 import 'package:app/ui/profile/widgets/profile_avatar.dart';
 import 'package:app/ui/indicators/widgets/indicator_grid.dart';
+import 'package:app/ui/indicators/widgets/indicator_tile.dart';
 import 'package:app/ui/core/widgets/desktop_header.dart';
 
 import '../desktop/wide_app.dart';
@@ -23,6 +24,17 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
   await tester.tap(finder);
   await tester.pumpAndSettle();
+}
+
+/// The sidebar's moving plant would keep `pumpAndSettle` going until the undo
+/// offer expires.
+void _reduceMotion(WidgetTester tester, {bool accessibleNavigation = false}) {
+  tester.platformDispatcher.accessibilityFeaturesTestValue =
+      FakeAccessibilityFeatures(
+        disableAnimations: true,
+        accessibleNavigation: accessibleNavigation,
+      );
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
 }
 
 void main() {
@@ -324,6 +336,222 @@ void main() {
       await _tap(tester, find.text('Remove from panel'));
       expect(app.panels.items.single.indicators, hasLength(6));
       expect(find.text('Completed tasks'), findsNothing);
+    },
+  );
+
+  for (final pt in [false, true]) {
+    testWidgets(
+      'indicator removal offers undo in ${pt ? 'Portuguese' : 'English'}',
+      (tester) async {
+        _reduceMotion(tester);
+        final app = WideApp()
+          ..indicatorCalculator = examplePanelReadings
+          ..panels.items.add(exampleOverview());
+        await app.pump(tester, pt: pt);
+        await app.go(tester, '/indicators');
+        final semantics = tester.ensureSemantics();
+        await _tap(
+          tester,
+          find
+              .byTooltip(pt ? 'Opções do indicador' : 'Indicator options')
+              .first,
+        );
+        await _tap(
+          tester,
+          find.text(pt ? 'Remover do painel' : 'Remove from panel'),
+        );
+        final neighbour = tester.widget<IndicatorTile>(
+          find.byKey(const ValueKey('example-1')),
+        );
+        expect(neighbour.menuFocus!.hasFocus, isTrue);
+        expect(
+          find.text(pt ? 'Indicador removido' : 'Indicator removed'),
+          findsOneWidget,
+        );
+        final message = find.text(
+          pt ? 'Indicador removido' : 'Indicator removed',
+        );
+        expect(tester.getSemantics(message), isSemantics(isLiveRegion: true));
+        final undo = find.widgetWithText(TextButton, pt ? 'Desfazer' : 'Undo');
+        await tester.ensureVisible(undo);
+        tester.widget<TextButton>(undo).focusNode!.requestFocus();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 6));
+        expect(undo, findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(app.panels.items.single.indicators, hasLength(7));
+        final tile = tester.widget<IndicatorTile>(
+          find.byKey(const ValueKey('example-0')),
+        );
+        expect(tile.menuFocus!.hasFocus, isTrue);
+        semantics.dispose();
+      },
+    );
+  }
+
+  testWidgets('a newer removal replaces the undo offer', (tester) async {
+    _reduceMotion(tester);
+    final app = WideApp()
+      ..indicatorCalculator = examplePanelReadings
+      ..panels.items.add(exampleOverview());
+    await app.pump(tester);
+    await app.go(tester, '/indicators');
+    await _tap(tester, find.byTooltip('Indicator options').first);
+    await _tap(tester, find.text('Remove from panel'));
+    await _tap(tester, find.byTooltip('Indicator options').first);
+    await _tap(tester, find.text('Remove from panel'));
+    expect(find.text('Indicator removed'), findsOneWidget);
+    await _tap(tester, find.text('Undo'));
+    expect(
+      app.panels.items.single.indicators.map((i) => i.id),
+      isNot(contains('example-0')),
+    );
+    expect(
+      app.panels.items.single.indicators.map((i) => i.id),
+      contains('example-1'),
+    );
+  });
+
+  testWidgets('an unfocused undo offer expires after five seconds', (
+    tester,
+  ) async {
+    _reduceMotion(tester);
+    final app = WideApp()
+      ..indicatorCalculator = examplePanelReadings
+      ..panels.items.add(exampleOverview());
+    await app.pump(tester);
+    await app.go(tester, '/indicators');
+    await _tap(tester, find.byTooltip('Indicator options').first);
+    await _tap(tester, find.text('Remove from panel'));
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump();
+    expect(find.text('Undo'), findsNothing);
+  });
+
+  testWidgets('accessible navigation keeps the undo offer available', (
+    tester,
+  ) async {
+    _reduceMotion(tester, accessibleNavigation: true);
+    final app = WideApp()
+      ..indicatorCalculator = examplePanelReadings
+      ..panels.items.add(exampleOverview());
+    await app.pump(tester);
+    await app.go(tester, '/indicators');
+    await _tap(tester, find.byTooltip('Indicator options').first);
+    await _tap(tester, find.text('Remove from panel'));
+    await tester.pump(const Duration(seconds: 6));
+    expect(find.text('Undo'), findsOneWidget);
+  });
+
+  testWidgets('undo after switching panels does not change the selection', (
+    tester,
+  ) async {
+    _reduceMotion(tester);
+    final app = WideApp()
+      ..indicatorCalculator = examplePanelReadings
+      ..panels.items.addAll([exampleOverview(), _panel('Other')]);
+    await app.pump(tester);
+    await app.go(tester, '/indicators');
+    await _tap(tester, find.byTooltip('Indicator options').first);
+    await _tap(tester, find.text('Remove from panel'));
+    await tester.drag(
+      find.byKey(const PageStorageKey('indicators-panel')),
+      const Offset(0, 600),
+    );
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Other'));
+    await _tap(tester, find.text('Undo'));
+    final model = app.container.read(indicatorsViewModelProvider).requireValue;
+    expect(model.selectedPanel!.id, 'Other');
+    expect(app.panels.items.first.indicators, hasLength(7));
+  });
+
+  for (final pt in [false, true]) {
+    testWidgets(
+      'undo reports a changed panel in ${pt ? 'Portuguese' : 'English'}',
+      (tester) async {
+        _reduceMotion(tester);
+        final app = WideApp()
+          ..indicatorCalculator = examplePanelReadings
+          ..panels.items.add(exampleOverview());
+        await app.pump(tester, pt: pt);
+        await app.go(tester, '/indicators');
+        await _tap(
+          tester,
+          find
+              .byTooltip(pt ? 'Opções do indicador' : 'Indicator options')
+              .first,
+        );
+        await _tap(
+          tester,
+          find.text(pt ? 'Remover do painel' : 'Remove from panel'),
+        );
+        final panel = app.panels.items.single;
+        await app.panels.savePanel(
+          IndicatorPanel(
+            id: panel.id,
+            name: 'Newer',
+            period: panel.period,
+            indicators: panel.indicators,
+          ),
+          expected: panel.revision,
+        );
+        await tester.pumpAndSettle();
+        await _tap(tester, find.text(pt ? 'Desfazer' : 'Undo'));
+        expect(
+          find.text(
+            pt
+                ? 'O painel mudou e não foi possível desfazer a remoção.'
+                : 'The panel changed and the removal could not be undone.',
+          ),
+          findsOneWidget,
+        );
+        expect(app.panels.items.single.name, 'Newer');
+        expect(app.panels.items.single.indicators, hasLength(6));
+      },
+    );
+  }
+
+  testWidgets('undo reports a deleted panel', (tester) async {
+    _reduceMotion(tester);
+    final app = WideApp()
+      ..indicatorCalculator = examplePanelReadings
+      ..panels.items.add(exampleOverview());
+    await app.pump(tester);
+    await app.go(tester, '/indicators');
+    await _tap(tester, find.byTooltip('Indicator options').first);
+    await _tap(tester, find.text('Remove from panel'));
+    await app.panels.deletePanel('overview', app.panels.items.single.revision);
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Undo'));
+    expect(
+      find.text('The panel changed and the removal could not be undone.'),
+      findsOneWidget,
+    );
+    expect(app.panels.items, isEmpty);
+  });
+
+  testWidgets(
+    'a storage failure uses the existing save message and allows retry',
+    (tester) async {
+      _reduceMotion(tester);
+      final app = WideApp()
+        ..indicatorCalculator = examplePanelReadings
+        ..panels.items.add(exampleOverview());
+      await app.pump(tester);
+      await app.go(tester, '/indicators');
+      await _tap(tester, find.byTooltip('Indicator options').first);
+      await _tap(tester, find.text('Remove from panel'));
+      app.panels.failure = 'storageUnavailable';
+      await _tap(tester, find.text('Undo'));
+      expect(
+        find.text('Could not save the change. Try again.'),
+        findsOneWidget,
+      );
+      app.panels.failure = null;
+      await _tap(tester, find.text('Undo'));
+      expect(app.panels.items.single.indicators, hasLength(7));
     },
   );
 

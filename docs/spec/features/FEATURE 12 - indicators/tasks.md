@@ -213,6 +213,20 @@ localized wording, display mode and current previews.
 - [x] Update the plan, architecture and design reference.
 - [x] Run format, analysis and the test suite; verify the acceptance criteria.
 
+## Task 12: Undo indicator removal
+
+**What to build:** Restore a removed saved indicator with revision protection and
+accessible feedback, including across panel switches.
+**Acceptance criteria:** AC-IND-035 to 037.
+**Dependencies:** Tasks 2 and 4
+
+- [x] Test durable restoration of order and settings with SQLite.
+- [x] Test conflicts, deleted panels, panel switches and replacement of the offer.
+- [x] Test feedback, keyboard access, focus and announcements in both languages.
+- [x] Add the feedback state to the fit matrix in both languages and themes.
+- [x] Implement revision-checked restoration and accessible localized feedback.
+- [x] Run formatting, analysis and tests; validate the acceptance criteria.
+
 ## Review checkpoint
 
 Before relying on the numbers, use the Overview panel for a few days beside Progress

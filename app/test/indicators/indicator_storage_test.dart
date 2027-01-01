@@ -10,6 +10,12 @@ import 'package:app/data/repositories/indicator_repository.dart';
 import 'package:app/data/services/database/app_database.dart';
 import 'package:app/data/services/indicator_database.dart';
 import 'package:app/domain/models/indicator.dart';
+import 'package:app/domain/use_cases/load_goal_progress.dart';
+import 'package:app/domain/use_cases/load_indicators.dart';
+import 'package:app/domain/use_cases/measure_indicators.dart';
+import 'package:app/ui/indicators/view_models/indicators_view_model.dart';
+
+import '../helpers/fake_goal_sources.dart';
 
 IndicatorPanel _panel(
   String id, {
@@ -82,6 +88,91 @@ void main() {
     addTearDown(container.dispose);
     final repository = await container.read(indicatorRepositoryProvider.future);
     expect(await repository.loadPanels(), isEmpty);
+  });
+
+  test('undo restores ordered settings after reopening SQLite', () async {
+    final repository = open();
+    final field = Indicator(
+      id: 'field',
+      measure: IndicatorMeasure.field,
+      source: const IndicatorSource.task('book'),
+      fieldTypeId: 'reading',
+      fieldId: 'pages',
+      view: IndicatorView.overTime,
+      period: IndicatorPeriod.week,
+      wide: true,
+      name: 'Pages',
+    );
+    await repository.savePanel(
+      _panel('p', indicators: [_count('a'), field, _count('b')]),
+    );
+    final goals = FakeGoals();
+    final logs = FakeLogs();
+    final tasks = FakeCompletions();
+    final model = IndicatorsViewModel(
+      repository,
+      LoadIndicators(
+        logs,
+        tasks,
+        LoadGoalProgress(
+          goals,
+          logs,
+          tasks,
+          clock: () => now,
+          calculate: calculateInline,
+        ),
+        clock: () => now,
+        calculate: (input) async => calculateIndicators(input),
+      ),
+      newId: () => 'new',
+    );
+    addTearDown(() async {
+      model.dispose();
+      await goals.changed.close();
+      await logs.changed.close();
+      await tasks.dispose();
+    });
+    await model.load();
+    final result = await model.removeIndicator('field');
+    expect(result.error, isNull);
+    expect(await model.undoRemoval(result.receipt!), isNull);
+    final restored = (await open().loadPanels()).single;
+    expect(restored.indicators.map((i) => i.id), ['a', 'field', 'b']);
+    final item = restored.indicators[1];
+    expect(
+      (
+        item.measure,
+        item.source.kind,
+        item.source.id,
+        item.fieldTypeId,
+        item.fieldId,
+        item.view,
+        item.period,
+        item.wide,
+        item.name,
+      ),
+      (
+        field.measure,
+        field.source.kind,
+        field.source.id,
+        field.fieldTypeId,
+        field.fieldId,
+        field.view,
+        field.period,
+        field.wide,
+        field.name,
+      ),
+    );
+    final second = await model.removeIndicator('field');
+    final afterRemoval = (await repository.loadPanels()).single;
+    await repository.savePanel(
+      _panel('p', name: 'Newer', indicators: afterRemoval.indicators),
+      expected: afterRemoval.revision,
+    );
+    expect(await model.undoRemoval(second.receipt!), 'conflict');
+    final newer = (await open().loadPanels()).single;
+    expect(newer.name, 'Newer');
+    expect(newer.indicators.map((i) => i.id), ['a', 'b']);
   });
 
   test(
