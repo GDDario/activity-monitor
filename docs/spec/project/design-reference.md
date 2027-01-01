@@ -147,7 +147,10 @@ Panels follow "management at a glance": few numbers, large, and readable from a 
 - **Customize:** Edit an existing panel full-window on the same grid and tiles,
   with name and default period above it and Add indicator last. Tile controls wrap
   at narrow widths and retain 48px targets; movement keeps focus and announces the
-  position. New panel remains a dialog.
+  position. A handle beside the title starts a mouse drag or a touch long press.
+  The original tile dims, a light copy follows the pointer, and a green mark shows
+  the insertion position while the page scrolls near its edges. New panel remains
+  a dialog.
 - **Comparison:** the value at the same point of the previous period, in words ("16 at this point last week"). A closed past period compares with the whole preceding period ("16 in the week before"). No arrows, no red or green, no judgment.
 - **Charts:** one series in the application's green, so no legend. Bars are at most 36px wide with 4px rounded tops on a hairline. Only the largest and the current part carry a number; every part has a tooltip. A recorded zero is a thin neutral mark, and days still to come are empty.
 - **Ranking and progress:** labeled 8px bars with the value in text. Progress is a ring, or a bar when the tile is narrower than 240px.

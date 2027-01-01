@@ -10,6 +10,7 @@ class FakeIndicatorPanels extends IndicatorRepository {
   final items = <IndicatorPanel>[];
   final changed = StreamController<String>.broadcast();
   String? failure;
+  Completer<void>? saveGate;
   int loads = 0;
   @override
   Stream<String> get changes => changed.stream;
@@ -22,6 +23,7 @@ class FakeIndicatorPanels extends IndicatorRepository {
 
   @override
   Future<void> savePanel(IndicatorPanel panel, {int? expected}) async {
+    if (saveGate case final gate?) await gate.future;
     if (failure != null) throw IndicatorFailure(failure!);
     final index = items.indexWhere((p) => p.id == panel.id);
     if (expected == null && index >= 0) {

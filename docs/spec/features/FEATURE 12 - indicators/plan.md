@@ -125,7 +125,10 @@ sum of the rest; ties by name.
 - **Editors:** New panel and indicator editors use the existing dialog frame.
   Customizing an existing panel uses a full-window route with the same grid and
   calculated readings as the saved panel. Tile controls change the draft order and
-  size, and the add tile follows the grid on its own row.
+  size, and the add tile follows the grid on its own row. A handle supports mouse
+  dragging and touch or stylus long presses. The view calculates an insertion from
+  the pointer and tile rectangles, shows a mark without rearranging the draft, and
+  scrolls near the viewport edges until the drag ends or is canceled.
 - **Display mode:** a full-window route above the shell, larger text scale, own
   Escape shortcut and close button, fed by the same `IndicatorsViewModel`.
 - **Strings:** `ui/indicators/indicator_strings.dart`, following `ProgressStrings`.

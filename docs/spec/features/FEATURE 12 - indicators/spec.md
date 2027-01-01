@@ -161,7 +161,13 @@ the navigation of REQ-DSK-001 and of the compact drawer.
     Movement MUST preserve focus and announce the new
     position. Controls MUST name their indicator. The last tile MUST add an
     indicator and explain the limit when disabled. Changes MUST be saved together,
-    or discarded together after a confirmation.
+    or discarded together after a confirmation. Users MUST be able to drag a tile
+    by its handle with a mouse or a long press with touch or a stylus. The grid
+    MUST show the insertion position and scroll near its edges while dragging.
+    Other tiles MUST remain in place until the drop. Dropping outside, losing the
+    pointer, changing the draft, Escape or Back MUST cancel the drag. Escape and
+    Back during a drag MUST leave the editor open. A drop in the original place
+    MUST NOT make the draft dirty. Dragging MUST be unavailable while busy.
 15. **REQ-IND-015 — Limits:** Panel and indicator names are trimmed, nonblank and at
     most 60 characters. A panel MUST have at most 24 indicators; there MUST be at
     most 30 panels. A panel MAY be empty and then invites adding an indicator.
@@ -374,6 +380,22 @@ And its controls name the indicator
 AC-IND-025
 Given a new or edited draft indicator
 Then its real calculated value appears before the panel is saved
+
+AC-IND-026
+Given a panel with mixed tile sizes
+When a tile is dragged to a new position and the panel is saved
+Then the draft and saved panel MUST show the same order and rows
+And the position MUST be announced
+
+AC-IND-027
+Given a drag in progress
+When it is canceled or dropped outside the grid
+Then the draft MUST remain unchanged and nothing MUST be saved
+
+AC-IND-028
+Given a touch gesture over a tile
+When the user scrolls without a long press
+Then the page MUST scroll without dragging
 
 AC-IND-029
 Given a past period

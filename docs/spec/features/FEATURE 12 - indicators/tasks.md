@@ -183,6 +183,20 @@ localizations and the design reference.
       restoration and position announcements.
 - [x] Run the quality gates and check the implementation against the specification.
 
+## Task 10: Drag tiles on the panel grid
+
+**What to build:** Pointer-specific handles, insertion feedback, edge scrolling and
+cancellation, retaining keyboard controls and draft-only changes.
+**Acceptance criteria:** AC-IND-019 and 026 to 028.
+**Dependencies:** Task 9
+
+- [x] Test insertion positions, gaps, wide rows and moves in both directions.
+- [x] Test mouse and touch dragging, edge scrolling, saving and matching rows.
+- [x] Test cancellation, unchanged drops, touch scrolling and draft persistence.
+- [x] Add pointer-specific handles, feedback, insertion mark and edge scrolling.
+- [x] Cancel safely on navigation, pointer loss and draft changes; announce drops.
+- [x] Check fit in both languages and themes and run the quality gates.
+
 ## Task 11: View past periods
 
 **What to build:** Navigate and calculate past periods, with accessible controls,
