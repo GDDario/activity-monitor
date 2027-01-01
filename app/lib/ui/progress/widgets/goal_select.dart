@@ -12,11 +12,15 @@ class GoalSelect<T> extends StatelessWidget {
     required this.value,
     required this.options,
     required this.onChanged,
+    this.helps = const {},
   });
   final String label;
   final T? value;
   final Map<T, String> options;
   final ValueChanged<T>? onChanged;
+
+  /// A line explaining each entry of the open menu.
+  final Map<T, String> helps;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -25,7 +29,7 @@ class GoalSelect<T> extends StatelessWidget {
     child: DropdownButtonFormField<T>(
       // On wide windows the closed menu is as tall as the other fields; only
       // its open entries keep their room.
-      selectedItemBuilder: isWideWindow(context)
+      selectedItemBuilder: isWideWindow(context) || helps.isNotEmpty
           ? (context) => [for (final text in options.values) Text(text)]
           : null,
       key: ValueKey(value),
@@ -46,7 +50,19 @@ class GoalSelect<T> extends StatelessWidget {
               padding: EdgeInsets.symmetric(
                 vertical: isWideWindow(context) ? 10 : ActivitySpace.sm,
               ),
-              child: Text(text),
+              child: helps[option] == null
+                  ? Text(text)
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(text),
+                        Text(
+                          helps[option]!,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
             ),
           ),
       ],

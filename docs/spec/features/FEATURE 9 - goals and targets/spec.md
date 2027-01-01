@@ -172,6 +172,8 @@ updated to point here:
     chosen-task goals, users MUST link tasks explicitly, from the goal or from
     the task. A task MAY feed several goals. A goal MUST NOT
     accept a task that cannot provide its measure; the picker MUST explain why
+    (a new goal accepts the choice and asks for another measure instead,
+    REQ-GOL-051)
     (e.g. a time goal needs a type with Duration) (G10, G03). It MUST
     distinguish a task with only non-additive metrics from one with no numeric
     metrics.
@@ -350,6 +352,43 @@ updated to point here:
     Intervals stay fixed at 25/5/15 minutes; skipping a break starts the next
     focus interval, so long sessions are possible.
 
+### K. Starting a goal from tasks
+
+51. **REQ-GOL-051 — Task-first creation:** A new goal editor MUST present, in
+    order, the tasks, suggestions, measure with unit, repetition, target and
+    title. With chosen tasks it MUST offer only the measures and units all of
+    them can provide; with none it MUST offer every measure the editor creates
+    and no suggestion. Each measure MUST have a one-line explanation. A chosen
+    task MUST NOT be dropped, and a measure or unit the chosen tasks cannot
+    share MUST NOT be replaced: the editor MUST show it as unchosen, ask for
+    another, and accept it again once the tasks allow it. Only the measure a new
+    goal opens with, while the user has neither chosen one nor typed a target,
+    MUST give way to the first suggestion of a first task that cannot provide
+    it. When the chosen tasks
+    do not share a measure that one of them provides, the editor MUST name the
+    measures they have in common and why each other one is missing. Editing a
+    goal MUST keep its measure fixed and the fields the editor cannot create.
+52. **REQ-GOL-052 — Suggestions:** A suggestion MUST fill the measure, unit,
+    metric of each task and a weekly repetition, and MUST leave the target to
+    the user; a target typed for another measure MUST be cleared. No suggestion
+    may lead to a refused task. Built-in book and comic tasks MUST suggest
+    pages or issues, time and active days; gym and calisthenics sessions, active
+    days and repetitions; study and work time and active days; series episodes
+    and time; cleaning and general completed occurrences and active days.
+    Custom types MUST suggest their own additive numbers, time when they have
+    Duration, and completed occurrences. With several tasks, a number MUST be
+    suggested only when each of them has such a number of its own in the unit.
+    Every other combination MAY still be chosen by hand.
+53. **REQ-GOL-053 — Summary and title:** Once a new goal has tasks, a measure
+    and a target, the editor MUST sum it up in one sentence with the target,
+    unit, repetition and number of tasks, and MUST show the title that a blank
+    title field will be given. A typed title MUST NOT be overwritten.
+54. **REQ-GOL-054 — More options:** Description, start date and breaks MUST be
+    under More options, closed for a new goal, open when editing a goal with a
+    description or breaks, and open while it holds an error. Its state MUST be
+    announced. A fixed goal MUST keep its end date beside the repetition. In
+    Portuguese, goal breaks MUST be called "Folgas".
+
 ## Business rules
 
 - **Identity:** Goals, revisions, breaks, and links use stable identifiers.
@@ -520,6 +559,21 @@ updated to point here:
     have no result or consistency contribution. Given an open limit or rate,
     when Goals reached is shown, then it MUST remain in progress and be
     excluded from both counts but remain listed.
+
+38. **AC-GOL-038:** Given a book, when it is chosen with its pages suggestion
+    and a target, then a weekly goal in pages is saved with that book and, the
+    title left blank, with the suggested title.
+39. **AC-GOL-039:** Given any chosen tasks, then every suggestion MUST be
+    accepted for every one of them.
+40. **AC-GOL-040:** Given an English course and a walk, then both stay chosen,
+    the measures in common are named, and the walk is said to lack Duration for
+    tracked time; when the walk is removed, then tracked time is chosen again.
+41. **AC-GOL-041:** Given a draft, a failed save or a task created inside the
+    editor, then drafts, the discard question, retry and nested creation MUST
+    work as for any goal.
+42. **AC-GOL-042:** Given 320 px with enlarged text and wide windows, in both
+    languages and themes, with keyboard and screen reader, then the editor MUST
+    be usable without overflow.
 
 ## Out of scope
 

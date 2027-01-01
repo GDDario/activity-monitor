@@ -82,6 +82,128 @@ void main() {
       });
   });
 
+  test(
+    'adding a task keeps both tasks and clears an incompatible measure',
+    () async {
+      final model = await _open();
+      model.toggleTask(_study, true);
+      model.toggleTask(TaskId('walk'), true);
+      expect(model.draft.links.keys, containsAll([_study, TaskId('walk')]));
+      expect(model.measureCleared, isTrue);
+      expect(model.suggestions.measures, isNot(contains(GoalMeasureKind.time)));
+      model.setMeasure(GoalMeasureKind.activeDays);
+      expect(model.measureCleared, isFalse);
+      expect(model.draft.links.length, 2);
+    },
+  );
+
+  test('a suggestion fills its choices and leaves the target', () async {
+    _logs.setups['book'] = TrackingSetup(type: builtinTaskTypes()[1]);
+    final model = await _open();
+    model.toggleTask(TaskId('book'), true);
+    model.setHours('3');
+    final suggestion = model.suggestions.suggestions.first;
+    model.chooseSuggestion(suggestion);
+    expect(model.draft.measure, GoalMeasureKind.metric);
+    expect(model.draft.unit, 'pages');
+    expect(model.draft.cadence, GoalCadence.week);
+    expect(model.draft.links[TaskId('book')], 'currentPage');
+    // Hours typed for another measure are not the target of pages.
+    expect(model.draft.hours, '');
+    model.setAmount('200');
+    model.chooseSuggestion(suggestion);
+    expect(model.draft.amount, '200');
+    model.setMeasure(GoalMeasureKind.activeDays);
+    expect(model.draft.measure, GoalMeasureKind.activeDays);
+    expect(model.draft.links.keys, contains(TaskId('book')));
+  });
+
+  test('the measure returns when the incompatible task is removed', () async {
+    final model = await _open();
+    model
+      ..toggleTask(_study, true)
+      ..setHours('2')
+      ..toggleTask(TaskId('walk'), true);
+    expect(model.measureCleared, isTrue);
+    expect(model.errors['measure'], 'required');
+    expect(
+      [for (final m in model.unsharedMeasures) m.measure],
+      [GoalMeasureKind.time, GoalMeasureKind.metric],
+    );
+    expect(
+      model.unsharedMeasures.first.tasks.single.refusal,
+      GoalTaskRefusal.needsDuration,
+    );
+    // Only the task without numbers is to blame, not the other's units.
+    expect(
+      model.unsharedMeasures.last.tasks.single.refusal,
+      GoalTaskRefusal.noMetric,
+    );
+
+    model.toggleTask(TaskId('walk'), false);
+
+    expect(model.measureCleared, isFalse);
+    expect(model.draft.measure, GoalMeasureKind.time);
+    expect(model.draft.hours, '2');
+    expect(model.unsharedMeasures, isEmpty);
+  });
+
+  test('a unit only some tasks record is cleared, not replaced', () async {
+    TrackingField number(String unit) => TrackingField(
+      id: unit,
+      label: unit,
+      kind: FieldKind.number,
+      scope: FieldScope.log,
+      unit: unit,
+    );
+    TrackingSetup records(String id, List<String> units) => TrackingSetup(
+      type: TaskType(
+        id: id,
+        name: id,
+        icon: 'task',
+        fields: [for (final unit in units) number(unit)],
+      ),
+    );
+    _logs.setups.addAll({
+      'run': records('run', ['km', 'laps']),
+      'swim': records('swim', ['laps']),
+    });
+    final model = await _open();
+    model
+      ..toggleTask(TaskId('run'), true)
+      ..setMeasure(GoalMeasureKind.metric)
+      ..setUnit('km')
+      ..toggleTask(TaskId('swim'), true);
+
+    expect(model.measureCleared, isFalse);
+    expect(model.unitCleared, isTrue);
+    expect(model.draft.unit, 'km');
+    expect(model.units, ['laps']);
+    expect(await model.save(suggestedTitle: 'x'), isFalse);
+    expect(model.errors['unit'], 'required');
+
+    model.setUnit('laps');
+
+    expect(model.unitCleared, isFalse);
+    expect(model.draft.links, {TaskId('run'): 'laps', TaskId('swim'): 'laps'});
+  });
+
+  test('a suggested title is stored but not kept in the draft', () async {
+    final model = await _open();
+    model
+      ..toggleTask(_study, true)
+      ..setHours('1');
+    _goals.saveFailure = const GoalFailure('storageUnavailable');
+    expect(await model.save(suggestedTitle: '1 h a week'), isFalse);
+    expect(model.draft.title, '');
+    _goals.saveFailure = null;
+
+    model.setHours('2');
+    expect(await model.save(suggestedTitle: '2 h a week'), isTrue);
+
+    expect(_goals.saves.single.$1.title.value, '2 h a week');
+  });
+
   test('editing a type goal preserves its source and direction', () async {
     _goals.goals.add(
       Goal(
@@ -231,24 +353,28 @@ void main() {
   });
 
   group('compatible tasks', () {
-    test('a new goal and a staged task refuse readings', () async {
-      _logs.setups['weight'] = readingSetup();
-      final model = await _open();
-      model.setMeasure(GoalMeasureKind.metric);
-      expect(model.units, isNot(contains('kg')));
-      model.setUnit('kg');
-      expect(_option(model, 'weight').refusal, GoalTaskRefusal.onlyReadings);
-      final draft = TaskDraft.newTask(
-        date: _today,
-        newId: () => 'new-weight',
-      ).copyWith(title: 'Weight', tracking: readingSetup());
-      model.stageTask(draft);
-      expect(
-        _option(model, 'new-weight').refusal,
-        GoalTaskRefusal.onlyReadings,
-      );
-      expect(_option(model, 'new-weight').selected, isFalse);
-    });
+    test(
+      'a staged task with readings stays selected and clears the measure',
+      () async {
+        _logs.setups['weight'] = readingSetup();
+        final model = await _open();
+        model.setMeasure(GoalMeasureKind.metric);
+        expect(model.units, isNot(contains('kg')));
+        model.setUnit('kg');
+        expect(_option(model, 'weight').refusal, GoalTaskRefusal.onlyReadings);
+        final draft = TaskDraft.newTask(
+          date: _today,
+          newId: () => 'new-weight',
+        ).copyWith(title: 'Weight', tracking: readingSetup());
+        model.stageTask(draft);
+        expect(
+          _option(model, 'new-weight').refusal,
+          GoalTaskRefusal.onlyReadings,
+        );
+        expect(_option(model, 'new-weight').selected, isTrue);
+        expect(model.measureCleared, isTrue);
+      },
+    );
 
     test('a saved reading can be toggled and saved unchanged', () async {
       _logs.setups['study'] = readingSetup();
@@ -286,16 +412,43 @@ void main() {
       },
     );
 
-    test('a time goal refuses a task without Duration', () async {
-      final model = await _open();
+    test(
+      'a first task without Duration clears a chosen time measure',
+      () async {
+        final model = await _open();
 
-      expect(_option(model, 'walk').refusal, GoalTaskRefusal.needsDuration);
-      expect(_option(model, 'walk').enabled, isFalse);
-      model.toggleTask(TaskId('walk'), true);
-      expect(_option(model, 'walk').selected, isFalse);
+        expect(_option(model, 'walk').refusal, GoalTaskRefusal.needsDuration);
+        expect(_option(model, 'walk').enabled, isTrue);
+        model
+          ..setMeasure(GoalMeasureKind.time)
+          ..toggleTask(TaskId('walk'), true);
+        expect(_option(model, 'walk').selected, isTrue);
+        expect(model.measureCleared, isTrue);
+      },
+    );
+
+    test('a first task keeps a target typed before it', () async {
+      final model = await _open();
+      model
+        ..setHours('2')
+        ..toggleTask(TaskId('walk'), true);
+
+      expect(model.measureCleared, isTrue);
+      expect(model.draft.hours, '2');
     });
 
-    test('a measure change drops tasks that cannot provide it', () async {
+    test('a first task replaces a measure nobody chose', () async {
+      final model = await _open();
+      model
+        ..setCadence(GoalCadence.month)
+        ..toggleTask(TaskId('walk'), true);
+
+      expect(model.measureCleared, isFalse);
+      expect(model.draft.measure, GoalMeasureKind.occurrences);
+      expect(model.draft.cadence, GoalCadence.month);
+    });
+
+    test('a measure change keeps tasks that cannot provide it', () async {
       final model = await _open();
       model
         ..setMeasure(GoalMeasureKind.sessions)
@@ -303,7 +456,8 @@ void main() {
         ..toggleTask(_study, true)
         ..setMeasure(GoalMeasureKind.time);
 
-      expect(model.draft.links.keys, [_study]);
+      expect(model.draft.links.keys, containsAll([TaskId('walk'), _study]));
+      expect(model.errors['tasks'], 'incompatible');
     });
 
     test(
@@ -318,7 +472,7 @@ void main() {
         // Duration is a numeric field too, recorded in seconds.
         expect(model.units, ['pages', 'páginas', 'seconds']);
         expect(_option(model, 'en').needsUnit, isTrue);
-        expect(_option(model, 'en').enabled, isFalse);
+        expect(_option(model, 'en').enabled, isTrue);
 
         model.setUnit('pages');
 
@@ -326,7 +480,6 @@ void main() {
         expect(_option(model, 'pt').otherUnits, ['páginas']);
         expect(_option(model, 'walk').refusal, GoalTaskRefusal.noMetric);
         model
-          ..toggleTask(TaskId('pt'), true)
           ..toggleTask(TaskId('en'), true)
           ..setTitle('Pages')
           ..setAmount('12,5');
@@ -352,7 +505,7 @@ void main() {
       expect(_goals.saves.single.$1.measure.unit, '');
     });
 
-    test('a unit change drops tasks without a metric in it', () async {
+    test('a unit change keeps tasks without a metric in it', () async {
       _logs.setups.addAll({'en': _pagesIn('pages'), 'pt': _pagesIn('páginas')});
       final model = await _open();
       model
@@ -361,7 +514,8 @@ void main() {
         ..toggleTask(TaskId('en'), true)
         ..setUnit('páginas');
 
-      expect(model.draft.links, isEmpty);
+      expect(model.draft.links.keys, contains(TaskId('en')));
+      expect(model.errors['tasks'], 'incompatible');
     });
 
     group('units of task types (AC-GOL-027)', () {

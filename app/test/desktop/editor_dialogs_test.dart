@@ -227,9 +227,13 @@ void main() {
       testWidgets('has two columns at ${size.width}', (tester) async {
         await open(tester, size: size);
 
-        final title = tester.getRect(find.widgetWithText(TextField, 'Title'));
+        final tasks = tester.getRect(
+          find.widgetWithText(OutlinedButton, 'Create a task'),
+        );
         final measure = tester.getRect(find.byKey(const ValueKey('measure')));
-        expect(measure.left, greaterThan(title.right));
+        final title = tester.getRect(find.widgetWithText(TextField, 'Title'));
+        expect(measure.left, greaterThan(tasks.right));
+        expect(title.left, measure.left);
         expect(measure.top, lessThan(size.height / 2));
         _expectFooter(tester, 'Save');
         expect(tester.takeException(), isNull);
