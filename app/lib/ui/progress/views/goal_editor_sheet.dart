@@ -17,6 +17,7 @@ import 'package:app/ui/core/theme/activity_dimensions.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/core/widgets/editor_dialog.dart';
 import 'package:app/ui/core/widgets/loaders.dart';
+import 'package:app/ui/core/widgets/segmented_toggle.dart';
 import 'package:app/ui/progress/progress_strings.dart';
 import 'package:app/ui/progress/view_models/goal_editor_view_model.dart';
 import 'package:app/ui/progress/widgets/goal_select.dart';
@@ -178,6 +179,7 @@ String _summary(
       draft.cadence,
       draft.links.length,
       counted: model.counted,
+      limit: draft.direction == GoalDirection.atMost,
     );
   }
   final type = model.sourceType;
@@ -190,6 +192,7 @@ String _summary(
           draft.cadence,
           tracking.type(type),
           counted: model.counted,
+          limit: draft.direction == GoalDirection.atMost,
         );
 }
 
@@ -203,6 +206,7 @@ String _suggestedTitle(ProgressStrings strings, GoalEditorViewModel model) =>
         _enteredTarget(model),
         model.draft.cadence,
         counted: model.counted,
+        limit: model.draft.direction == GoalDirection.atMost,
       );
 
 class _Form extends StatelessWidget {
@@ -633,6 +637,18 @@ class _TargetSection extends StatelessWidget {
     final unit = model.unit;
     return _column([
       _Heading(strings.targetHeading),
+      // A stored limit may measure what cannot be given one here.
+      if (limitGoalMeasures.contains(draft.measure) ||
+          draft.direction == GoalDirection.atMost)
+        SegmentedToggle<GoalDirection>(
+          name: 'goal-direction',
+          values: GoalDirection.values,
+          selected: draft.direction,
+          label: strings.direction,
+          onChanged: model.creating ? model.setDirection : null,
+          expanded: true,
+          tall: true,
+        ),
       if (draft.measure == GoalMeasureKind.time)
         ..._sideBySide(context, [
           _NumberField(
@@ -672,12 +688,7 @@ class _TargetSection extends StatelessWidget {
           Text(
             strings.revision(
               target.effectiveFrom,
-              strings.amount(
-                goal.measure.kind,
-                goal.measure.unit,
-                target.target,
-                null,
-              ),
+              strings.revisedTarget(goal.measure, target.target),
             ),
           ),
       ],

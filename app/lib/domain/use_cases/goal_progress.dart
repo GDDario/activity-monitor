@@ -36,6 +36,7 @@ class GoalPeriodResult {
     required this.actual,
     required this.result,
     this.isLevel = false,
+    this.isLimit = false,
     this.planned,
     this.completed,
   });
@@ -50,6 +51,9 @@ class GoalPeriodResult {
   /// In seconds for time goals; `null` when there is no reading.
   final double? actual;
   final bool isLevel;
+
+  /// Whether the target is a limit to stay within.
+  final bool isLimit;
   final int? planned, completed;
 
   /// `null` for a closed period without a target or reading.
@@ -62,8 +66,11 @@ class GoalPeriodResult {
   };
 
   /// May exceed 100; `null` without a reading or positive target, or for a
-  /// level (REQ-GOL-035). A rate is already a percentage.
-  double? get percent => switch ((target, actual)) {
+  /// level or limit (REQ-GOL-035). A rate is already a percentage.
+  double? get percent => isLimit ? null : barPercent;
+
+  /// How much of the target or limit the progress bar shows.
+  double? get barPercent => switch ((target, actual)) {
     _ when planned != null => actual,
     (final target?, final actual?) when target > 0 && !isLevel =>
       actual / target * 100,
@@ -211,6 +218,7 @@ GoalProgress goalProgress(
       target: target,
       actual: actual,
       isLevel: goal.measure.kind == GoalMeasureKind.level,
+      isLimit: goal.measure.direction == GoalDirection.atMost,
       planned: counts?.planned,
       completed: counts?.completed,
       result: sourceProblem == null
@@ -426,7 +434,9 @@ GoalResult? _result(
   double? actual, {
   required bool closed,
 }) {
-  if (goal.measure.kind == GoalMeasureKind.completionRate &&
+  // These stay open until they close, so a break is told at once.
+  if ((goal.measure.direction == GoalDirection.atMost ||
+          goal.measure.kind == GoalMeasureKind.completionRate) &&
       _onBreak(goal, span)) {
     return GoalResult.onBreak;
   }

@@ -141,12 +141,21 @@ class ProgressStrings {
     return 'Total · $counted';
   }
 
-  /// [actual], out of [target] when there is one. Time is given in seconds and
-  /// shown in minutes.
   /// What a period reached against its target. The rate of a completion rate
   /// goal is its percentage, which is shown beside it.
   String periodAmount(GoalMeasure measure, GoalPeriodResult period) {
     final planned = period.planned, target = period.target;
+    if (period.isLimit) {
+      final actual = period.actual;
+      if (actual == null) return noReading;
+      if (target == null) return limitValue(measure, actual);
+      // "3 of at most 5 sessions": the noun is said once, with the limit.
+      final counted = measure.kind == GoalMeasureKind.time
+          ? span(actual)
+          : number(actual);
+      final limit = limitValue(measure, target);
+      return tr('$counted of at most $limit', '$counted de no máximo $limit');
+    }
     if (planned == null) {
       return amount(measure.kind, measure.unit, period.actual, target);
     }
@@ -160,12 +169,65 @@ class ProgressStrings {
           );
   }
 
+  /// What a bar stands for, in words.
+  String barLabel(GoalMeasure measure, GoalPeriodResult period) => [
+    periodAmount(measure, period),
+    if (period.percent case final value?) percent(value),
+    ?limitStanding(measure, period),
+  ].join(', ');
+
+  /// How much of a limit is left or was passed while its period is open.
+  String? limitStanding(GoalMeasure measure, GoalPeriodResult period) {
+    final actual = period.actual, target = period.target;
+    if (!period.isLimit ||
+        period.isLevel ||
+        period.result != GoalResult.inProgress ||
+        actual == null ||
+        target == null) {
+      return null;
+    }
+    if (actual == target) return tr('At the limit', 'No limite');
+    final gap = limitValue(measure, (target - actual).abs());
+    if (actual > target) {
+      return tr('$gap above the limit', '$gap acima do limite');
+    }
+    final one = gap == '1' || gap.startsWith('1 ');
+    return tr('$gap left', '${one ? 'Resta' : 'Restam'} $gap');
+  }
+
+  /// An amount of a limit goal, with time in hours and minutes.
+  String limitValue(GoalMeasure measure, double value) =>
+      measure.kind == GoalMeasureKind.time
+      ? span(value)
+      : amount(measure.kind, measure.unit, value, null);
+
+  String span(double seconds) =>
+      seconds < 1 ? '0 min' : TrackingStrings(pt).duration(seconds);
+
+  String atMost(String amount) => tr('At most $amount', 'No máximo $amount');
+
+  /// A target as its history lists it.
+  String revisedTarget(GoalMeasure measure, double target) =>
+      measure.direction == GoalDirection.atMost
+      ? tr(
+          'at most ${limitValue(measure, target)}',
+          'no máximo ${limitValue(measure, target)}',
+        )
+      : amount(measure.kind, measure.unit, target, null);
+
+  String direction(GoalDirection direction) => switch (direction) {
+    GoalDirection.atLeast => tr('At least', 'No mínimo'),
+    GoalDirection.atMost => tr('At most', 'No máximo'),
+  };
+
   String plannedCount(int completed, int planned) =>
       tr('$completed of $planned planned', '$completed de $planned planejadas');
 
   String get nothingPlanned =>
       tr('Nothing planned in this period.', 'Nada planejado neste período.');
 
+  /// [actual], out of [target] when there is one. Time is given in seconds and
+  /// shown in minutes.
   String amount(
     GoalMeasureKind measure,
     String? unit,
@@ -441,6 +503,7 @@ class ProgressStrings {
     String target,
     GoalCadence cadence, {
     GoalCounted? counted,
+    bool limit = false,
   }) {
     if (target.isEmpty || kind == GoalMeasureKind.metric && unit == null) {
       return '';
@@ -509,7 +572,8 @@ class ProgressStrings {
       GoalCadence.year => tr('a year', 'por ano'),
       GoalCadence.fixed => tr('in total', 'no total'),
     };
-    return [amount, if (noun.isNotEmpty) noun, period].join(' ');
+    final quantity = [amount, if (noun.isNotEmpty) noun, period].join(' ');
+    return limit ? atMost(quantity) : quantity;
   }
 
   String goalSummary(
@@ -519,6 +583,7 @@ class ProgressStrings {
     GoalCadence cadence,
     int tasks, {
     GoalCounted? counted,
+    bool limit = false,
   }) {
     final quantity = goalQuantity(
       kind,
@@ -526,6 +591,7 @@ class ProgressStrings {
       target,
       cadence,
       counted: counted,
+      limit: limit,
     );
     if (quantity.isEmpty || tasks == 0) return '';
     return tr(
@@ -541,6 +607,7 @@ class ProgressStrings {
     GoalCadence cadence,
     String type, {
     GoalCounted? counted,
+    bool limit = false,
   }) {
     final quantity = goalQuantity(
       kind,
@@ -548,6 +615,7 @@ class ProgressStrings {
       target,
       cadence,
       counted: counted,
+      limit: limit,
     );
     if (quantity.isEmpty) return '';
     return tr(
