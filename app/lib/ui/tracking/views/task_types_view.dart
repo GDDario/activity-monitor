@@ -236,16 +236,29 @@ class _TaskTypesViewState extends ConsumerState<TaskTypesView>
             child: retry(context),
           ),
         ],
-        for (final type in model.types)
-          _TypeRow(
-            key: ValueKey('type-row-${type.id}'),
-            type: type,
-            selected: !_creating && type.id == _selected,
-            onTap: () => _select(type.id),
-            onVisibility: type.id == generalTaskType().id
-                ? null
-                : () => _visibility(type),
-          ),
+        for (final section in typeSections(l, model.types))
+          if (section.$2.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 20, bottom: 12),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  '${section.$1} (${section.$2.length})',
+                  style: theme.titleMedium,
+                ),
+              ),
+            ),
+            for (final type in section.$2)
+              _TypeRow(
+                key: ValueKey('type-row-${type.id}'),
+                type: type,
+                selected: !_creating && type.id == _selected,
+                onTap: () => _select(type.id),
+                onVisibility: type.id == generalTaskType().id
+                    ? null
+                    : () => _visibility(type),
+              ),
+          ],
         if (details != null) ...[
           const SizedBox(height: 32),
           KeyedSubtree(key: _editor, child: details),

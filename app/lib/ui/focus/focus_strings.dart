@@ -51,6 +51,13 @@ class FocusStrings {
     'Em foco, $n de ${FocusSession.intervals}',
   );
 
+  String phaseAt(FocusPhase phase, int n) => phase == FocusPhase.focus
+      ? inFocusAt(n)
+      : tr(
+          '${label(phase)}, $n of ${FocusSession.intervals}',
+          '${label(phase)}, $n de ${FocusSession.intervals}',
+        );
+
   String chip(FocusPhase phase) {
     final minutes = phase.length.inMinutes;
     return switch (phase) {

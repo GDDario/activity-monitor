@@ -33,7 +33,10 @@ class DesktopCalendarGrid extends StatelessWidget {
     final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
     final calendar = model.calendar;
     final days = calendar.visibleDays;
-    final matching = calendar.matchingEntries;
+    final entriesByDate = <DateTime, List<CalendarEntry>>{};
+    for (final entry in calendar.matchingEntries) {
+      (entriesByDate[DateUtils.dateOnly(entry.date)] ??= []).add(entry);
+    }
     final header = 16 * scale + 17;
     final cell = max(
       12 + 64 * scale,
@@ -93,7 +96,8 @@ class DesktopCalendarGrid extends StatelessWidget {
                         ),
                         day: day,
                         height: cell,
-                        entries: calendarEntriesOn(day, matching),
+                        entries:
+                            entriesByDate[DateUtils.dateOnly(day)] ?? const [],
                         selected: DateUtils.isSameDay(day, calendar.selected),
                         today: DateUtils.isSameDay(day, today),
                         adjacent:

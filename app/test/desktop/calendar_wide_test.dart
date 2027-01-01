@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +23,40 @@ Finder _row(String title) =>
     find.ancestor(of: find.text(title), matching: find.byType(DesktopTaskRow));
 
 void main() {
+  testWidgets('reload shows one progress indicator above the wide grid', (
+    tester,
+  ) async {
+    final app = CalendarApp()..add('Entry');
+    await app.pump(tester);
+    app.held = Completer<void>();
+    final load = app.model.load();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 301));
+    expect(find.bySemanticsLabel('Loading calendar…'), findsOneWidget);
+    expect(find.text('Entry'), findsWidgets);
+    app.held!.complete();
+    await load;
+    await tester.pumpAndSettle();
+    await app.close(tester);
+  });
+
+  testWidgets('reload does not duplicate the empty day loading message', (
+    tester,
+  ) async {
+    final app = CalendarApp()..add('Entry');
+    await app.pump(tester, selected: DateTime(2026, 11, 18));
+    app.held = Completer<void>();
+    final load = app.model.load();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 301));
+    expect(find.text('Loading calendar…'), findsOneWidget);
+    expect(find.bySemanticsLabel('Loading calendar…'), findsOneWidget);
+    app.held!.complete();
+    await load;
+    await tester.pumpAndSettle();
+    await app.close(tester);
+  });
+
   testWidgets('header names the period and moves by it', (tester) async {
     final app = CalendarApp();
     await app.pump(tester);

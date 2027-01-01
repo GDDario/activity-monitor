@@ -79,7 +79,7 @@ class FocusSidebarCard extends StatelessWidget {
                         spacing: 12,
                         children: [
                           Text(
-                            l.inFocusAt(session.interval),
+                            l.phaseAt(session.phase, session.interval),
                             style: theme.labelMedium?.copyWith(color: ink),
                           ),
                           Text(

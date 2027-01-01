@@ -55,6 +55,25 @@ String _draftName(WidgetTester tester) => tester
     .text;
 
 void main() {
+  testWidgets('groups types with localized counts and semantic headings', (
+    tester,
+  ) async {
+    final (_, fake) = await _open(tester);
+    expect(find.text('Custom (1)'), findsOneWidget);
+    expect(find.text('Built-in (${fake.types.length - 1})'), findsOneWidget);
+    expect(find.text('Hidden (1)'), findsNothing);
+    await _tap(tester, _inRow(builtin('Book').id, find.text('Hide')));
+    expect(find.text('Hidden (1)'), findsOneWidget);
+    expect(
+      tester
+          .getSemantics(find.text('Hidden (1)'))
+          .getSemanticsData()
+          .flagsCollection
+          .isHeader,
+      isTrue,
+    );
+  });
+
   testWidgets('is a destination with list and details together', (
     tester,
   ) async {

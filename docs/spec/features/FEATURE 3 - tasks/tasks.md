@@ -896,3 +896,7 @@ decisions first. P05 includes the user's explicit clarification answer.
 - [x] Test and restore the spacing of the compact editor's reminder, tags and
   checklist.
 - [x] Use palette colors for the time period selector and progress tracks.
+
+## Shared focus indicator phase (#29)
+
+- [x] Test and show the current phase, including both breaks, in the sidebar card.
