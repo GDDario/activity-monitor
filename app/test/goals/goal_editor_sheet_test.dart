@@ -130,6 +130,8 @@ Future<void> _enter(WidgetTester tester, String label, String text) async {
 
 Future<void> _choose(WidgetTester tester, String key, String option) async {
   await _tap(tester, find.byKey(ValueKey(key)));
+  await tester.ensureVisible(find.text(option).last);
+  await tester.pumpAndSettle();
   await tester.tap(find.text(option).last);
   await tester.pumpAndSettle();
 }
@@ -145,6 +147,36 @@ void _expectIn(Finder container, String text) => expect(
 );
 
 void main() {
+  for (final width in [320.0, 390.0, 840.0, 1280.0, 1920.0]) {
+    for (final pt in [false, true]) {
+      for (final dark in [false, true]) {
+        testWidgets('new rate editor fits $width pt=$pt dark=$dark', (
+          tester,
+        ) async {
+          await _open(
+            tester,
+            pt: pt,
+            dark: dark,
+            size: Size(width, 900),
+            scale: width == 320 ? 2 : 1,
+          );
+          await _choose(
+            tester,
+            'measure',
+            pt ? 'Taxa de conclusão' : 'Completion rate',
+          );
+          final field = find.widgetWithText(
+            TextField,
+            pt ? 'Quantidade' : 'Amount',
+          );
+          await tester.ensureVisible(field);
+          await tester.pumpAndSettle();
+          expect(find.text('%'), findsWidgets);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  }
   for (final width in [320.0, 390.0, 840.0, 1280.0, 1920.0]) {
     for (final pt in [false, true]) {
       for (final dark in [false, true]) {

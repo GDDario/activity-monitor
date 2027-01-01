@@ -36,6 +36,8 @@ class GoalPeriodResult {
     required this.actual,
     required this.result,
     this.isLevel = false,
+    this.planned,
+    this.completed,
   });
   final LocalDate start;
 
@@ -48,6 +50,7 @@ class GoalPeriodResult {
   /// In seconds for time goals; `null` when there is no reading.
   final double? actual;
   final bool isLevel;
+  final int? planned, completed;
 
   /// `null` for a closed period without a target or reading.
   final GoalResult? result;
@@ -59,8 +62,9 @@ class GoalPeriodResult {
   };
 
   /// May exceed 100; `null` without a reading or positive target, or for a
-  /// level (REQ-GOL-035).
+  /// level (REQ-GOL-035). A rate is already a percentage.
   double? get percent => switch ((target, actual)) {
+    _ when planned != null => actual,
     (final target?, final actual?) when target > 0 && !isLevel =>
       actual / target * 100,
     _ => null,
@@ -167,9 +171,23 @@ GoalProgress goalProgress(
     if (archived && archivedOn.compareTo(measured.end) < 0) {
       measured = LocalDateRange(measured.start, archivedOn);
     }
+    if (goal.measure.kind == GoalMeasureKind.completionRate &&
+        !closed &&
+        today.compareTo(measured.end) < 0) {
+      measured = LocalDateRange(measured.start, today);
+    }
+    final counts =
+        goal.measure.kind == GoalMeasureKind.completionRate &&
+            goal.sourceTypeId == null
+        ? goalOccurrenceCounts(goal, activity, measured)
+        : null;
     final actual = _reaching(
       target,
-      measureGoal(goal, activity, measured, startOfDay: startOfDay),
+      counts == null
+          ? measureGoal(goal, activity, measured, startOfDay: startOfDay)
+          : counts.planned == 0
+          ? null
+          : counts.completed / counts.planned * 100,
     );
     return GoalPeriodResult(
       start: span.start,
@@ -177,6 +195,8 @@ GoalProgress goalProgress(
       target: target,
       actual: actual,
       isLevel: goal.measure.kind == GoalMeasureKind.level,
+      planned: counts?.planned,
+      completed: counts?.completed,
       result: _result(goal, span, target, actual, closed: closed),
     );
   }
@@ -367,6 +387,10 @@ GoalResult? _result(
   double? actual, {
   required bool closed,
 }) {
+  if (goal.measure.kind == GoalMeasureKind.completionRate &&
+      _onBreak(goal, span)) {
+    return GoalResult.onBreak;
+  }
   if (!closed &&
       (goal.measure.direction == GoalDirection.atMost ||
           goal.measure.kind == GoalMeasureKind.completionRate)) {

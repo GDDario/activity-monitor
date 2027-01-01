@@ -11,6 +11,43 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 void main() {
+  test('slot and schedule reads restrict results to requested tasks', () {
+    final db = sqlite3.openInMemory();
+    addTearDown(db.close);
+    migrateDatabase(db);
+    db.execute(
+      "INSERT INTO tasks (id, title, start_date, recurrence_enabled, cadence) VALUES ('a', 'A', '2024-01-01', 1, 'daily'), ('b', 'B', '2024-01-01', 1, 'daily')",
+    );
+    db.execute(
+      "INSERT INTO task_occurrences (id, task_id, scheduled_date, effective_date) VALUES ('a1', 'a', '2024-01-02', '2024-01-02'), ('b1', 'b', '2024-01-02', '2024-01-02')",
+    );
+    expect(
+      readOccurrenceSlots(
+        db,
+        '2024-01-01',
+        '2024-01-31',
+        taskIds: ['a'],
+      ).map((r) => r['id']),
+      ['a1'],
+    );
+    expect(
+      readOccurrenceSlots(db, '2024-01-01', '2024-01-31', taskIds: []),
+      isEmpty,
+    );
+    expect(
+      readTaskSchedules(
+        db,
+        '2024-01-01',
+        '2024-01-31',
+        taskIds: ['a'],
+      ).map((r) => (r['task'] as Map)['id']),
+      ['a'],
+    );
+    expect(
+      readTaskSchedules(db, '2024-01-01', '2024-01-31', taskIds: []),
+      isEmpty,
+    );
+  });
   test(
     'reads deleted and moved slots by either scheduled or effective date',
     () {

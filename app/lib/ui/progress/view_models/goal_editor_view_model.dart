@@ -620,6 +620,10 @@ class GoalEditorViewModel extends ChangeNotifier {
     if (value == null || !value.isFinite || value <= 0) {
       return (null, 'invalid');
     }
+    if (_draft.measure == GoalMeasureKind.completionRate &&
+        (value < 1 || value > 100)) {
+      return (null, 'rateRange');
+    }
     final counts =
         _draft.measure == GoalMeasureKind.sessions ||
         _draft.measure == GoalMeasureKind.activeDays ||

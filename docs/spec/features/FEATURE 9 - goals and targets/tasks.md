@@ -507,3 +507,24 @@ before Task 3 removes the old migrations.
 
 - [x] Test and keep the goal end date's clear action on the same row.
 - [x] Test that cancelling either form leaves no goal or task behind.
+
+## Task 33: Completion rate goals
+
+**What to build:** Measure and present completion rate goals using the same
+occurrence counting as indicators.
+**Acceptance criteria:** REQ-GOL-050 and AC-GOL-034–037.
+**Dependencies:** Task 32
+
+- [ ] Verify that goal and indicator counts agree for completed, postponed,
+  deleted, and unopened occurrences, and that 3 of 5 yields 60%.
+- [ ] Verify start, today, closed, past, archive, and break boundaries.
+- [ ] Verify the 80% and 79% outcomes, missing readings, consistency, totals,
+  and open-period status.
+- [ ] Verify editor target validation, decimal entry, the percent suffix, and
+  the translated cards, rows, history, details, task contributions, week card,
+  and One goal indicator.
+- [x] Share occurrence counting and load rate activity once for all goals.
+- [x] Present counts and target across goal views and indicators.
+- [x] Run formatting and static analysis.
+- [ ] Run tests and verify fit and acceptance criteria.
+  - Flutter tests are not available in the sandbox.

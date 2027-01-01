@@ -14,6 +14,7 @@ import 'package:app/data/services/task_database.dart';
 import 'package:app/data/services/tracking_codec.dart';
 import 'package:app/data/services/tracking_database.dart';
 import 'package:app/domain/models/goal.dart';
+import 'package:app/domain/models/task.dart';
 import 'package:app/domain/models/task_result.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/goal_progress.dart';
@@ -38,7 +39,130 @@ DateTime _workerStartOfDay(LocalDate date) =>
     ? utcStartOfDay(date).add(const Duration(hours: 13))
     : utcStartOfDay(date);
 
+class _RateTasks extends FakeCompletions {
+  final slotRanges = <LocalDateRange>[];
+  final scheduleRanges = <LocalDateRange>[];
+  final requestedTasks = <Set<TaskId>?>[];
+
+  @override
+  Future<TaskResult<List<OccurrenceSlot>>> loadOccurrenceSlots(
+    LocalDateRange range, {
+    Set<TaskId>? taskIds,
+  }) {
+    slotRanges.add(range);
+    requestedTasks.add(taskIds);
+    return super.loadOccurrenceSlots(range, taskIds: taskIds);
+  }
+
+  @override
+  Future<TaskResult<List<TaskScheduleSnapshot>>> loadScheduleSnapshot(
+    LocalDateRange range, {
+    Set<TaskId>? taskIds,
+  }) {
+    scheduleRanges.add(range);
+    requestedTasks.add(taskIds);
+    return super.loadScheduleSnapshot(range, taskIds: taskIds);
+  }
+}
+
 void main() {
+  test(
+    'loads slots and schedules once only for rate goal dates and tasks',
+    () async {
+      final goals = FakeGoals()
+        ..goals.addAll([
+          testGoal('rate', kind: GoalMeasureKind.completionRate, target: 80),
+          testGoal(
+            'rate2',
+            kind: GoalMeasureKind.completionRate,
+            target: 75,
+            tasks: ['other'],
+            start: LocalDate(2027, 1, 10),
+          ),
+          testGoal('time', tasks: ['unrelated']),
+        ]);
+      final tasks = _RateTasks();
+      GoalCalculation? observed;
+      final load = LoadGoalProgress(
+        goals,
+        FakeLogs(),
+        tasks,
+        clock: () => _now,
+        startOfDay: utcStartOfDay,
+        calculate: (input) async {
+          observed = input;
+          return calculateGoals(input);
+        },
+      );
+      await load.executeAll();
+      expect(tasks.slotRanges, [
+        LocalDateRange(_start, LocalDate(2027, 1, 20)),
+      ]);
+      expect(tasks.scheduleRanges, tasks.slotRanges);
+      expect(tasks.requestedTasks, [
+        {TaskId('study'), TaskId('other')},
+        {TaskId('study'), TaskId('other')},
+      ]);
+      expect(observed!.activity.slots, isEmpty);
+      goals.goals.removeWhere(
+        (g) => g.measure.kind == GoalMeasureKind.completionRate,
+      );
+      await load.executeAll();
+      expect(tasks.slotRanges, hasLength(1));
+      expect(tasks.scheduleRanges, hasLength(1));
+    },
+  );
+
+  test('an archived rate goal reads no dates after its archive', () async {
+    final goals = FakeGoals()
+      ..goals.add(
+        testGoal(
+          'rate',
+          kind: GoalMeasureKind.completionRate,
+          target: 80,
+          state: GoalState.archived,
+          archivedOn: LocalDate(2027, 1, 12),
+        ),
+      );
+    final tasks = _RateTasks();
+    final load = LoadGoalProgress(
+      goals,
+      FakeLogs(),
+      tasks,
+      clock: () => _now,
+      startOfDay: utcStartOfDay,
+      calculate: calculateInline,
+    );
+    await load.execute(GoalId('rate'));
+    expect(
+      tasks.slotRanges.single,
+      LocalDateRange(_start, LocalDate(2027, 1, 12)),
+    );
+    expect(tasks.scheduleRanges, tasks.slotRanges);
+  });
+
+  test('unavailable rate occurrences fail the goal load', () async {
+    final goals = FakeGoals()
+      ..goals.add(
+        testGoal('rate', kind: GoalMeasureKind.completionRate, target: 80),
+      );
+    final tasks = _RateTasks()
+      ..failNext = TaskFailure(TaskFailureCode.storageUnavailable);
+    final load = LoadGoalProgress(
+      goals,
+      FakeLogs(),
+      tasks,
+      clock: () => _now,
+      startOfDay: utcStartOfDay,
+      calculate: calculateInline,
+    );
+    await expectLater(
+      load.execute(GoalId('rate')),
+      throwsA(
+        isA<GoalFailure>().having((e) => e.code, 'code', 'storageUnavailable'),
+      ),
+    );
+  });
   late FakeGoals goals;
   late FakeLogs logs;
   late FakeCompletions tasks;

@@ -141,6 +141,29 @@ class ProgressStrings {
 
   /// [actual], out of [target] when there is one. Time is given in seconds and
   /// shown in minutes.
+  /// What a period reached against its target. The rate of a completion rate
+  /// goal is its percentage, which is shown beside it.
+  String periodAmount(GoalMeasure measure, GoalPeriodResult period) {
+    final planned = period.planned, target = period.target;
+    if (planned == null) {
+      return amount(measure.kind, measure.unit, period.actual, target);
+    }
+    if (planned == 0) return nothingPlanned;
+    final counts = plannedCount(period.completed!, planned);
+    return target == null
+        ? counts
+        : tr(
+            '$counts, target ${number(target)}%',
+            '$counts, alvo ${number(target)}%',
+          );
+  }
+
+  String plannedCount(int completed, int planned) =>
+      tr('$completed of $planned planned', '$completed de $planned planejadas');
+
+  String get nothingPlanned =>
+      tr('Nothing planned in this period.', 'Nada planejado neste período.');
+
   String amount(
     GoalMeasureKind measure,
     String? unit,
@@ -172,7 +195,11 @@ class ProgressStrings {
       GoalMeasureKind.metric =>
         unit == null || unit.isEmpty ? '' : unitName(unit),
     };
-    return noun.isEmpty ? counted : '$counted $noun';
+    return switch (noun) {
+      '' => counted,
+      '%' => '$counted%',
+      _ => '$counted $noun',
+    };
   }
 
   /// Rounds down, so that a target is never shown as reached before it is,
@@ -370,6 +397,10 @@ class ProgressStrings {
       'Uma tarefa selecionada não fornece esta medida. Desmarque-a.',
     ),
     ('target', 'required') => tr('Enter a target.', 'Informe um alvo.'),
+    ('target', 'rateRange') => tr(
+      'Enter a percentage from 1 to 100.',
+      'Informe uma porcentagem de 1 a 100.',
+    ),
     ('target', 'notWhole') => tr(
       'Enter a whole number.',
       'Informe um número inteiro.',

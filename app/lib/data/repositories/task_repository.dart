@@ -11,8 +11,9 @@ export 'package:app/domain/models/task_occurrence.dart' show OccurrenceSlot;
 abstract class TaskRepository {
   /// Every slot whose scheduled or effective date is in [range].
   Future<TaskResult<List<OccurrenceSlot>>> loadOccurrenceSlots(
-    LocalDateRange range,
-  );
+    LocalDateRange range, {
+    Set<TaskId>? taskIds,
+  });
   Stream<TaskChange> get changes;
   Future<TaskResult<TaskAggregate>> loadTask(
     TaskId taskId,
@@ -20,8 +21,9 @@ abstract class TaskRepository {
   );
   Future<TaskResult<List<TaskAggregate>>> loadRange(LocalDateRange range);
   Future<TaskResult<List<TaskScheduleSnapshot>>> loadScheduleSnapshot(
-    LocalDateRange range,
-  );
+    LocalDateRange range, {
+    Set<TaskId>? taskIds,
+  });
   Future<TaskResult<List<TaskOccurrence>>> loadFutureOccurrences(
     TaskId taskId,
     LocalDate after,

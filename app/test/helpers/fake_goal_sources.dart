@@ -14,6 +14,7 @@ import 'package:app/domain/use_cases/measure_goal.dart';
 import 'package:app/domain/value_objects/goal_id.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/local_date_range.dart';
+import 'package:app/domain/value_objects/occurrence_id.dart';
 import 'package:app/domain/value_objects/task_id.dart';
 
 import 'fake_task_repository.dart';
@@ -279,6 +280,22 @@ class FakeCompletions extends FakeTaskRepository {
 /// A calendar in which days begin at midnight UTC.
 DateTime utcStartOfDay(LocalDate date) =>
     DateTime.utc(date.year, date.month, date.day);
+
+/// Four planned days through Wednesday, three of them completed.
+void addRateOccurrences(FakeTaskRepository tasks) {
+  final taskId = TaskId('study');
+  for (var i = 0; i < 4; i++) {
+    final id = OccurrenceId('rate-$i');
+    final date = LocalDate(2027, 1, 17 + i);
+    tasks.occurrences[id] = TaskOccurrence(
+      id: id,
+      taskId: taskId,
+      scheduledDate: date,
+      effectiveDate: date,
+      completed: i < 3,
+    );
+  }
+}
 
 TaskType studyType() =>
     builtinTaskTypes().singleWhere((t) => t.name == 'Study');

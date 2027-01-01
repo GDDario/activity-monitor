@@ -44,6 +44,7 @@ Map<String, Object?> _taskDatabaseWorker(Map<String, Object?> request) {
         db,
         request['from'] as String,
         request['through'] as String,
+        taskIds: (request['taskIds'] as List?)?.cast<String>(),
       ),
       'range' => readTaskAggregates(
         db,
@@ -60,6 +61,7 @@ Map<String, Object?> _taskDatabaseWorker(Map<String, Object?> request) {
         db,
         request['from'] as String,
         request['through'] as String,
+        taskIds: (request['taskIds'] as List?)?.cast<String>(),
       ),
       'future' => readFutureTaskOccurrences(
         db,

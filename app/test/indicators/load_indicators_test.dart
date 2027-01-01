@@ -31,13 +31,14 @@ import '../helpers/fake_task_repository.dart';
 class _StoredSchedules extends FakeTaskRepository {
   @override
   Future<TaskResult<List<TaskScheduleSnapshot>>> loadScheduleSnapshot(
-    LocalDateRange range,
-  ) async {
+    LocalDateRange range, {
+    Set<TaskId>? taskIds,
+  }) async {
     bool active(TaskSchedule rule, LocalDate? until) =>
         rule.recurrenceEnabled &&
         rule.startDate.compareTo(range.end) <= 0 &&
         (until == null || until.compareTo(range.start) > 0);
-    final all = await super.loadScheduleSnapshot(range);
+    final all = await super.loadScheduleSnapshot(range, taskIds: taskIds);
     return TaskSuccess([
       for (final snapshot in all.value!)
         if (active(snapshot.task.schedule, null) ||
@@ -416,6 +417,58 @@ void main() {
       ],
     );
   });
+
+  test(
+    'one goal reads the completion rate and counts from its own period',
+    () async {
+      final id = TaskId('study');
+      final start = LocalDate(2027, 1, 3);
+      tracking.setups['study'] = TrackingSetup(type: study);
+      tasks.tasks[id] = Task(
+        id: id,
+        title: TaskTitle('Study'),
+        tracking: tracking.setups['study'],
+        schedule: TaskSchedule(
+          cadence: TaskCadence.daily,
+          recurrenceEnabled: true,
+          startDate: start,
+        ),
+      );
+      for (var i = 0; i < 3; i++) {
+        final occurrenceId = OccurrenceId('done-$i');
+        final date = start.addDays(i);
+        tasks.occurrences[occurrenceId] = TaskOccurrence(
+          id: occurrenceId,
+          taskId: id,
+          scheduledDate: date,
+          effectiveDate: date,
+          completed: true,
+        );
+      }
+      goals.goals.add(
+        testGoal(
+          'rate',
+          kind: GoalMeasureKind.completionRate,
+          start: start,
+          target: 80,
+        ),
+      );
+      final reading = await read(
+        _indicator(
+          IndicatorMeasure.goal,
+          source: const IndicatorSource.goal('rate'),
+        ),
+      );
+      expect(reading.value, 60);
+      expect(
+        (
+          reading.goal!.progress.current!.completed,
+          reading.goal!.progress.current!.planned,
+        ),
+        (3, 5),
+      );
+    },
+  );
 
   test(
     'goals reached lists open limits and rates without counting them',
