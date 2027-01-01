@@ -49,6 +49,9 @@ class WideApp {
   /// Lets task types and finished tasks really load over these.
   FakeLogs? tracking;
 
+  /// The saved tasks and their occurrences.
+  final tasks = FakeCompletions();
+
   /// Lets the profile really save over this.
   FakeProfileRepository? profiles;
 
@@ -153,7 +156,7 @@ class WideApp {
           trackingRepositoryProvider.overrideWith(
             (ref) async => tracking ?? FakeLogs(),
           ),
-          taskRepositoryProvider.overrideWith((ref) async => FakeCompletions()),
+          taskRepositoryProvider.overrideWith((ref) async => tasks),
           taskEditorFactoryProvider.overrideWithValue((request) async {
             final LocalDate date = request.date;
             created.add('task ${date.year}-${date.month}-${date.day}');

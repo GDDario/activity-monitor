@@ -270,6 +270,43 @@ the navigation of REQ-DSK-001 and of the compact drawer.
     MUST give its rate with its completed and planned counts as text. The value
     MUST remain the rate of the whole elapsed part, not the average of the parts.
 
+### H. Details
+
+31. **REQ-IND-031 — Opening a tile:** Activating a tile of a panel MUST open what
+    is behind its number, for the same source and period, past periods included.
+    The whole tile MUST be the target, with visible focus and hover states, and
+    MUST be announced as a button that says what it opens. Its options menu MUST
+    remain a separate control. Customizing, dragging and display mode MUST NOT
+    open details, and a tile whose source is missing MUST open nothing. The
+    details MUST fill a compact window and MUST be a dialog on a wide one, with
+    the indicator's name, period and value at the top. Closing them MUST return
+    the focus to the tile.
+32. **REQ-IND-032 — Rows:** The details MUST come from the same calculation as
+    the number, so that their amounts add up to it:
+
+    | Measure | Details |
+    | --- | --- |
+    | Completed tasks, completion rate, open, overdue | Each occurrence, with its task, day and state, ordered by day; the completion rate also gives its counts |
+    | Tracked time, sessions, progress field | Each task that added something, with its amount, largest first |
+    | Active days | Each task with its own days, and a sentence saying that a day shared by several tasks counts once |
+    | Goals reached | Each active goal with its progress, saying which are not counted yet |
+
+    The state MUST be Done, Overdue (an occurrence that overdue tasks count,
+    REQ-IND-029), Still to come (a later day) or Planned (any other occurrence
+    not done). The lists MUST NOT be limited to five and MUST NOT add entries up
+    as “Others”. A long list MUST be built as it is scrolled. With nothing to
+    list, the details MUST use the sentences of the tile.
+33. **REQ-IND-033 — Further:** A task MUST open its task details, for the
+    occurrence of its day when the row has one, where it is completed and edited
+    as anywhere else. One goal MUST open the goal's details directly, and each
+    goal of Goals reached MUST open them. A ranking entry on a tile MUST open its
+    own details: a task type the same indicator narrowed to that type, a task its
+    task details, and “Others” the details of the whole indicator.
+34. **REQ-IND-034 — Current details:** Open details MUST update when activity
+    changes or a day passes, together with the panel, and MUST keep their scroll
+    position. A failed update MUST keep what is shown, say it may be outdated and
+    offer to try again.
+
 ## Business rules
 
 - An indicator is a question; its answer always comes from Features 3, 8 and 9.
@@ -551,6 +588,43 @@ AC-IND-047
 Given a completion rate over the period that follows its panel
 When the panel is viewed by day
 Then the indicator shows its number
+
+AC-IND-048
+Given an indicator of any measure and source, now or in a past period
+When its details are opened
+Then the amounts or rows add up to the number of the tile
+And for active days a day shared by tasks counts once, which the details say
+
+AC-IND-049
+Given a completion rate with occurrences done, missed, never opened, of today and of a later day
+When the details of an indicator that includes them are read
+Then each has its day and state, and the counts of the rate are given
+
+AC-IND-050
+Given the details of an indicator
+When a task is completed from them
+Then the details and the panel update without losing the scroll position
+
+AC-IND-051
+Given a panel
+When a tile is activated with the keyboard or a screen reader
+Then it is announced as a button that opens its details, which open
+And its menu still opens by itself, and closing the details returns the focus to the tile
+
+AC-IND-052
+Given a compact window and a wide one
+When details are opened
+Then they fill the first and are a dialog on the second
+
+AC-IND-053
+Given a ranking by type, a ranking by task, One goal and Goals reached
+When an entry, the tile or a goal is activated
+Then the narrowed details, the task's details or the goal's details open
+
+AC-IND-054
+Given a tile being customized or dragged, in display mode, or with a missing source
+When it is activated
+Then no details open
 ```
 
 ## Out of scope

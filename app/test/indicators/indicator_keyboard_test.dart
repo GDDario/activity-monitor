@@ -114,8 +114,22 @@ void main() {
       'Previous week',
       'Customize',
       'Panel options',
-      for (var i = 0; i < 7; i++) 'Indicator options',
-      ...stops.sublist(from + 20),
+      // Each tile, then its menu, then the entries of a ranking.
+      for (final title in [
+        'Completed tasks',
+        'Completion rate',
+        'Tracked time',
+        'Active days',
+        'Tracked time over the week',
+        'Completed tasks by type',
+      ]) ...[title, 'Indicator options'],
+      'Work',
+      'Book',
+      'Study',
+      'General',
+      'Gym',
+      'Goals reached',
+      'Indicator options',
     ]);
   });
 

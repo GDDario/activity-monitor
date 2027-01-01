@@ -262,6 +262,30 @@ localized tiles.
 - [x] Update the plan and design reference.
 - [x] Run formatting, analysis and tests; validate the acceptance criteria.
 
+## Task 15: Open what is behind a number
+
+**What to build:** Details of a tile's number: the rows of the calculation, in a
+full screen or a dialog, leading to task and goal details.
+**Files likely affected:** `app/lib/domain/use_cases/measure_indicators.dart`,
+`load_indicators.dart`, `count_occurrences.dart`,
+`app/lib/domain/models/indicator_row.dart`, `app/lib/ui/indicators/`,
+`app/test/indicators/`
+**Acceptance criteria:** AC-IND-048 to 054 and AC-IND-019.
+**Dependencies:** Tasks 3 to 14
+
+- [x] Test that the rows of every measure and source add up to the number, now and
+      in past periods, and that active days count a shared day once.
+- [x] Test the state and order of occurrence rows, never-opened days included.
+- [x] Give the calculation its rows, and load what they need.
+- [x] Test opening with the pointer, keyboard and screen reader, the menu, the
+      focus after closing, and the tiles that open nothing.
+- [x] Test the full screen and the dialog, task, goal and ranking entries, and
+      completing a task from the details with the scroll position kept.
+- [x] Make the tiles buttons and add the details in both languages.
+- [x] Add the details to the fit matrix in both languages and themes.
+- [x] Update the plan, architecture and design reference.
+- [x] Run formatting, analysis and tests; validate the acceptance criteria.
+
 ## Review checkpoint
 
 Before relying on the numbers, use the Overview panel for a few days beside Progress
