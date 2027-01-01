@@ -180,6 +180,8 @@ String _summary(
       draft.links.length,
       counted: model.counted,
       limit: draft.direction == GoalDirection.atMost,
+      reading: draft.reading,
+      name: _levelName(strings, model),
     );
   }
   final type = model.sourceType;
@@ -196,6 +198,15 @@ String _summary(
         );
 }
 
+/// The number a level reads, as the summary and title name it.
+String? _levelName(ProgressStrings strings, GoalEditorViewModel model) {
+  final metric = model.levelMetric;
+  return metric == null
+      ? null
+      : TrackingStrings(strings.pt)
+            .metricName(metric.label, builtin: metric.builtin);
+}
+
 /// The title a new goal gets if the user leaves it blank.
 String _suggestedTitle(ProgressStrings strings, GoalEditorViewModel model) =>
     !model.hasSource
@@ -207,6 +218,8 @@ String _suggestedTitle(ProgressStrings strings, GoalEditorViewModel model) =>
         model.draft.cadence,
         counted: model.counted,
         limit: model.draft.direction == GoalDirection.atMost,
+        reading: model.draft.reading,
+        name: _levelName(strings, model),
       );
 
 class _Form extends StatelessWidget {
@@ -496,6 +509,9 @@ class _MeasureSection extends StatelessWidget {
     final offered = [
       for (final kind in creatableGoalMeasures)
         if (!model.creating || model.suggestions.measures.contains(kind)) kind,
+      if (model.creating &&
+          model.suggestions.measures.contains(GoalMeasureKind.level))
+        GoalMeasureKind.level,
       // A stored goal may measure what cannot be created here.
       if (!model.creating && !creatableGoalMeasures.contains(draft.measure))
         draft.measure,
@@ -517,6 +533,8 @@ class _MeasureSection extends StatelessWidget {
       else
         Text(strings.measureHelp(draft.measure)),
       if (!model.creating) Text(strings.measureFixed),
+      if (!cleared && draft.measure == GoalMeasureKind.level)
+        _LevelSection(model: model),
       if (!cleared && draft.measure == GoalMeasureKind.metric) ...[
         if (draft.byType) ...[
           _FieldSelect(model: model),
@@ -537,7 +555,92 @@ class _MeasureSection extends StatelessWidget {
 
   String _cleared(ProgressStrings strings) => model.draft.byType
       ? strings.measureClearedForType
+      : model.draft.measure == GoalMeasureKind.level &&
+            model.draft.links.length != 1
+      ? strings.levelOneTask
       : strings.measureCleared;
+}
+
+/// The number a level reads from its task, and which of its readings.
+class _LevelSection extends StatelessWidget {
+  const _LevelSection({required this.model});
+  final GoalEditorViewModel model;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = ProgressStrings.of(context);
+    final draft = model.draft;
+    // A saved level may have lost its task.
+    final link = draft.links.entries.firstOrNull;
+    final option = model.options.where((o) => o.id == link?.key).firstOrNull;
+    return _column([
+      if (link != null && option != null)
+        GoalSelect<String>(
+          key: const ValueKey('level-number'),
+          label: strings.levelNumber,
+          value: link.value,
+          options: {
+            for (final m in option.metrics)
+              m.id: strings.levelMetricName(
+                m.label,
+                m.unit,
+                builtin: m.builtin,
+              ),
+            if (option.metricRetired) option.metricId!: strings.retiredMetric,
+          },
+          onChanged: model.canChooseLevelNumber
+              ? (id) => model.chooseMetric(option.id, id)
+              : null,
+        ),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final reading in GoalReading.values)
+            _RadioChoice(
+              tileKey: ValueKey('reading-${reading.name}'),
+              title: strings.reading(reading),
+              help: strings.readingHelp(reading),
+              selected: draft.reading == reading,
+              onTap: model.creating ? () => model.setReading(reading) : null,
+            ),
+        ],
+      ),
+    ]);
+  }
+}
+
+/// One of a few exclusive choices; without [onTap] it cannot be changed.
+class _RadioChoice extends StatelessWidget {
+  const _RadioChoice({
+    required this.tileKey,
+    required this.title,
+    required this.selected,
+    required this.onTap,
+    this.help,
+  });
+  final Key tileKey;
+  final String title;
+  final String? help;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    inMutuallyExclusiveGroup: true,
+    checked: selected,
+    child: ListTile(
+      key: tileKey,
+      contentPadding: EdgeInsets.zero,
+      enabled: onTap != null,
+      selected: selected,
+      leading: Icon(
+        selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+      ),
+      title: Text(title),
+      subtitle: help == null ? null : Text(help!),
+      onTap: onTap,
+    ),
+  );
 }
 
 /// The value of the chosen type that a number adds up, named with its unit.
@@ -638,7 +741,7 @@ class _TargetSection extends StatelessWidget {
     return _column([
       _Heading(strings.targetHeading),
       // A stored limit may measure what cannot be given one here.
-      if (limitGoalMeasures.contains(draft.measure) ||
+      if (goalMeasureHasDirection(draft.measure) ||
           draft.direction == GoalDirection.atMost)
         SegmentedToggle<GoalDirection>(
           name: 'goal-direction',
@@ -664,11 +767,16 @@ class _TargetSection extends StatelessWidget {
         ])
       else
         _NumberField(
-          key: ValueKey(draft.measure),
+          // A level's target starts over with another unit.
+          key: ValueKey((
+            draft.measure,
+            draft.measure == GoalMeasureKind.level ? unit : null,
+          )),
           label: strings.targetAmount,
           value: draft.amount,
           decimal:
               draft.measure == GoalMeasureKind.metric ||
+              draft.measure == GoalMeasureKind.level ||
               draft.measure == GoalMeasureKind.completionRate,
           suffix: draft.measure == GoalMeasureKind.completionRate
               ? '%'
@@ -708,24 +816,11 @@ class _SourceSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final byType in const [false, true])
-          Semantics(
-            inMutuallyExclusiveGroup: true,
-            checked: model.draft.byType == byType,
-            child: ListTile(
-              key: ValueKey(byType ? 'source-by-type' : 'source-chosen'),
-              contentPadding: EdgeInsets.zero,
-              enabled: model.creating,
-              selected: model.draft.byType == byType,
-              leading: Icon(
-                model.draft.byType == byType
-                    ? Icons.radio_button_checked
-                    : Icons.radio_button_unchecked,
-              ),
-              title: Text(
-                byType ? strings.everyTaskOfType : strings.chosenTasks,
-              ),
-              onTap: () => model.setByType(byType),
-            ),
+          _RadioChoice(
+            tileKey: ValueKey(byType ? 'source-by-type' : 'source-chosen'),
+            title: byType ? strings.everyTaskOfType : strings.chosenTasks,
+            selected: model.draft.byType == byType,
+            onTap: model.creating ? () => model.setByType(byType) : null,
           ),
         if (!model.creating) Text(strings.sourceFixed),
       ],
@@ -818,10 +913,11 @@ class _UnsharedMeasures extends StatelessWidget {
           Text(strings.unshared(measure)),
           for (final task in tasks)
             Text(
-              strings.obstacle(task.title, task.refusal, task.units),
+              strings.obstacle(task.title, measure, task.refusal, task.units),
               style: Theme.of(context).textTheme.bodySmall,
             ),
         ],
+        if (model.levelNeedsOneTask) Text(strings.levelOneTask),
       ],
     );
   }
@@ -901,7 +997,9 @@ class _TaskChoice extends StatelessWidget {
 
   String? _note(ProgressStrings strings) {
     final refusal = option.refusal;
+    final level = model.draft.measure == GoalMeasureKind.level;
     if (option.addsReadings) return strings.addsReadings;
+    if (refusal == GoalTaskRefusal.oneTaskOnly) return strings.levelOneTask;
     if (option.retained && (refusal != null || option.metricRetired)) {
       return model.draft.measure == GoalMeasureKind.time
           ? strings.retainedDuration
@@ -909,13 +1007,14 @@ class _TaskChoice extends StatelessWidget {
     }
     return switch (refusal) {
       GoalTaskRefusal.needsDuration => strings.needsDuration,
+      GoalTaskRefusal.noMetric when level => strings.noReadingValue,
       GoalTaskRefusal.noMetric => strings.noMetric,
       GoalTaskRefusal.onlyReadings => strings.onlyReadings,
       GoalTaskRefusal.unitMismatch => strings.unitMismatch(
         option.otherUnits,
         model.draft.unit,
       ),
-      null => null,
+      GoalTaskRefusal.oneTaskOnly || null => null,
     };
   }
 
@@ -948,7 +1047,11 @@ class _TaskChoice extends StatelessWidget {
           title: Text(option.title),
           subtitle: note.isEmpty ? null : Text(note),
         ),
-        if (option.selected && !model.measureCleared && !model.unitCleared)
+        // A level chooses its number beside the measure.
+        if (option.selected &&
+            !model.measureCleared &&
+            !model.unitCleared &&
+            model.draft.measure != GoalMeasureKind.level)
           if (metrics.length > 1)
             GoalSelect<String>(
               key: ValueKey('metric-${option.id.value}'),
