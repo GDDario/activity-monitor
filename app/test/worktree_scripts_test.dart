@@ -2,9 +2,57 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// Runs the worktree scripts against a temporary repository. A stand-in for
-/// `flutter` records its calls, so nothing is downloaded, built or launched.
+/// Runs the port search by itself on every platform, and the Bash scripts
+/// against a temporary repository. A stand-in for `flutter` records its calls,
+/// so nothing is downloaded, built or launched.
 void main() {
+  group('find_free_ports.dart', () {
+    const checkout = '/projects/activity-monitor';
+
+    test('returns four consecutive free ports', () async {
+      final ports = await _findFreePorts(checkout);
+
+      expect(ports, hasLength(4));
+      expect(ports, [for (var i = 0; i < 4; i++) ports.first + i]);
+      for (final port in ports) {
+        final listener = await ServerSocket.bind(
+          InternetAddress.loopbackIPv4,
+          port,
+        );
+        await listener.close();
+      }
+    });
+
+    test('returns the same ports for the same path', () async {
+      expect(await _findFreePorts(checkout), await _findFreePorts(checkout));
+    });
+
+    test('accepts a path with a space', () async {
+      expect(await _findFreePorts('/my projects/monitor'), hasLength(4));
+    });
+
+    test('skips a range when any of its ports is in use', () async {
+      final first = await _findFreePorts(checkout);
+
+      for (final port in first) {
+        final listener = await ServerSocket.bind(
+          InternetAddress.loopbackIPv4,
+          port,
+        );
+        try {
+          final next = await _findFreePorts(checkout);
+          expect(
+            next.toSet().intersection(first.toSet()),
+            isEmpty,
+            reason: '$port is in use',
+          );
+        } finally {
+          await listener.close();
+        }
+      }
+    });
+  });
+
   group(
     'worktree scripts',
     () {
@@ -341,6 +389,23 @@ void main() {
         ? 'The worktree scripts need Bash and POSIX paths.'
         : false,
   );
+}
+
+/// The ports that the script prints for [checkout].
+Future<List<int>> _findFreePorts(String checkout) async {
+  // Inside `flutter test` the running executable is not Dart, so take the one
+  // of the Flutter SDK that the tool names.
+  final flutterRoot = Platform.environment['FLUTTER_ROOT']!;
+  final dart = Platform.isWindows ? 'dart.exe' : 'dart';
+  final script = File(
+    '../.agents/skills/git-worktree/scripts/find_free_ports.dart',
+  );
+  final result = await Process.run(
+    '$flutterRoot/bin/cache/dart-sdk/bin/$dart',
+    [script.absolute.path, checkout],
+  );
+  expect(result.exitCode, 0, reason: '${result.stderr}');
+  return (result.stdout as String).trim().split(' ').map(int.parse).toList();
 }
 
 /// A main checkout on `main`, a linked worktree with `feature/open`, and a

@@ -42,7 +42,7 @@ own.
 ```bash
 git config core.symlinks true
 links=$(git ls-files -s | sed -n 's/^120000 [^\t]*\t//p')
-rm $links && git checkout -- $links
+rm -f $links && git checkout -- $links
 ```
 
 ## Create the worktree

@@ -168,6 +168,18 @@ OpenCode already had.
 - [x] Explain in the skill how to restore skill links that Git checked out as text.
 - [x] Run `dart format .`, `flutter analyze` and `flutter test`.
 
+## Task 8: Check the Windows tools on Windows
+
+**What to build:** The port search is tested on Windows too, and restoring the skill
+links works when one is already missing.
+**Files:** `app/test/worktree_scripts_test.dart`, `.agents/skills/git-worktree/SKILL.md`
+**Acceptance criteria:** AC-DEV-002
+**Dependencies:** Task 7
+
+- [x] Test on every platform that the port search returns four free ports and skips
+      a range with a port in use.
+- [x] Restore the links when some of them are already missing.
+
 ## Review checkpoint
 
 Confirmed by the user on 2026-12-24: Linux is the platform when no device is
