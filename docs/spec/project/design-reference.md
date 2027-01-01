@@ -153,6 +153,11 @@ Panels follow "management at a glance": few numbers, large, and readable from a 
   The original tile dims, a light copy follows the pointer, and a green mark shows
   the insertion position while the page scrolls near its edges. New panel remains
   a dialog.
+- **Templates:** grouped under small muted headings by the question they answer.
+  On the first visit the direction, management and day-to-day cards share a row
+  where they fit, the subject cards follow (two in a row rather than three, so
+  none is left alone) and the empty panel closes the page. New panel lists the
+  same groups as choices.
 - **Comparison:** the value at the same point of the previous period, in words ("16 at this point last week"). A closed past period compares with the whole preceding period ("16 in the week before"). No arrows, no red or green, no judgment.
 - **Charts:** one series in the application's green, so no legend. Bars are at most 36px wide with 4px rounded tops on a hairline. Only the largest and the current part carry a number; every part has a tooltip. A recorded zero is a thin neutral mark, and days still to come are empty. A completion rate has a fixed scale from 0% to 100%, and a part with nothing planned is empty too; its text says which of the two it is.
 - **A goal over time:** one bar per period of the goal, each with its target or limit as a short dark line across it and a legend in words. A break is its word written upright in its place; "In progress" stands under the open period. Numbers, tooltips and the axis follow the other charts, with labels thinned when there is no room.
@@ -166,6 +171,8 @@ Panels follow "management at a glance": few numbers, large, and readable from a 
   least 48px high. The details fill compact windows and are a 560px dialog on
   wide ones: name, period, value and then rows separated by hairlines, built as
   they scroll. States are words, never color.
+- **Tags:** the editor lists tags last among the sources, under a heading, and
+  every entry, automatic name and message says that it is a tag.
 - **Open and overdue:** tiles say "Now" in past panels as well as current ones.
   Empty values use "Nothing left in this period." or "Nothing is late." Lists
   show dates and the number beyond the first five, without alarm colors.

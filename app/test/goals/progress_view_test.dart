@@ -239,6 +239,23 @@ void main() {
                 ),
                 findsWidgets,
               );
+            } else if (measure.kind == GoalMeasureKind.level) {
+              expect(
+                find.text(
+                  pt
+                      ? 'Nenhuma leitura neste período.'
+                      : 'No reading in this period.',
+                ),
+                findsWidgets,
+              );
+            } else if (measure.kind == GoalMeasureKind.finishedTasks) {
+              // Nothing was finished, which is a count like any other.
+              expect(
+                find.text(
+                  pt ? '0 de 50 tarefas finalizadas' : '0 of 50 finished tasks',
+                ),
+                findsWidgets,
+              );
             } else if (measure.kind != GoalMeasureKind.sessions) {
               expect(
                 find.text(pt ? 'Sem leitura' : 'No reading'),

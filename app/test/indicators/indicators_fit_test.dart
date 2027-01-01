@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:app/domain/models/indicator.dart';
 import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/models/indicator_row.dart';
+import 'package:app/domain/models/panel_template.dart';
 import 'package:app/domain/use_cases/goal_progress.dart';
 import 'package:app/domain/use_cases/measure_indicators.dart';
 import 'package:app/domain/value_objects/goal_period.dart';
@@ -17,6 +18,7 @@ import '../desktop/fit_helpers.dart';
 import '../desktop/fonts.dart';
 import '../desktop/wide_app.dart';
 import '../helpers/fake_goal_sources.dart';
+import '../helpers/indicator_activity.dart';
 import '../helpers/indicator_panel_fixture.dart';
 
 /// Two looks a size, each pair having both languages and both themes. Text is
@@ -433,6 +435,84 @@ IndicatorReading? _reading(IndicatorCalculation input, Indicator indicator) {
   };
 }
 
+/// As long as a tag name may be.
+const _longTag = 'A tag name as long as it may be.';
+
+/// Tiles over a tag, named automatically, and their editor with the menu of
+/// sources open.
+Future<void> _tags(WidgetTester tester, FitConfig c) async {
+  _reduceMotion(tester);
+  final logs = ActivityLogs();
+  final app = WideApp()..tracking = logs;
+  logs
+    ..addTask(app.tasks, _long, days: [16, 17], completed: {16})
+    ..tagNames['t'] = _longTag
+    ..taskTags[_long] = {'t'};
+  app.panels.items.add(
+    IndicatorPanel(
+      id: 'panel',
+      name: 'Panel',
+      period: IndicatorPeriod.week,
+      indicators: [
+        for (final (id, view, tag) in [
+          ('number', IndicatorView.number, 't'),
+          ('ranking', IndicatorView.ranking, 't'),
+          ('list', IndicatorView.list, 't'),
+          ('gone', IndicatorView.number, 'gone'),
+        ])
+          Indicator(
+            id: id,
+            measure: IndicatorMeasure.openTasks,
+            source: IndicatorSource.tag(tag),
+            view: view,
+            wide: requiresWideIndicator(view),
+          ),
+      ],
+    ),
+  );
+  await app.pump(tester, size: c.size, pt: c.pt, dark: c.dark, scale: c.scale);
+  await app.go(tester, '/indicators');
+  final list = find
+      .descendant(
+        of: find.byKey(const PageStorageKey('indicators-panel')),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+  for (final id in ['number', 'ranking', 'list', 'gone']) {
+    await tester.scrollUntilVisible(
+      find.byKey(ValueKey(id)),
+      250,
+      scrollable: list,
+    );
+    await tester.ensureVisible(find.byKey(ValueKey(id)));
+    await tester.pumpAndSettle();
+    _expectReadable(tester);
+  }
+  tester.state<ScrollableState>(list).position.jumpTo(0);
+  await tester.pumpAndSettle();
+  await tapVisible(
+    tester,
+    find.descendant(
+      of: find.byKey(const ValueKey('number')),
+      matching: find.byTooltip(
+        inLanguage(c, 'Indicator options', 'Opções do indicador'),
+      ),
+    ),
+  );
+  await tapVisible(
+    tester,
+    find.text(inLanguage(c, 'Edit indicator', 'Editar indicador')),
+  );
+  _expectReadable(tester);
+  await tapVisible(
+    tester,
+    _inDialog(
+      find.text(inLanguage(c, 'Tag: $_longTag', 'Marcador: $_longTag')),
+    ),
+  );
+  _expectReadable(tester);
+}
+
 WideApp _app(List<Indicator>? indicators) {
   final app = WideApp()..indicatorCalculator = _readings;
   app.goals.goals.add(testGoal(_long));
@@ -545,6 +625,42 @@ Future<Finder> _readEveryTile(
   return list;
 }
 
+/// Opens a panel made from the template [key], calculated as the application
+/// does, and scrolls through it.
+Future<void> _readTemplatePanel(
+  WidgetTester tester,
+  FitConfig c,
+  String key,
+) async {
+  _reduceMotion(tester);
+  final template = panelTemplate(key);
+  var id = 0;
+  final app = WideApp()
+    ..panels.items.add(
+      IndicatorPanel(
+        id: 'panel',
+        name: _long,
+        period: template.period,
+        indicators: template.buildIndicators(() => '${id++}'),
+      ),
+    );
+  await app.pump(tester, size: c.size, pt: c.pt, dark: c.dark, scale: c.scale);
+  await app.go(tester, '/indicators');
+  _expectReadable(tester);
+  final list = find
+      .descendant(
+        of: find.byKey(const PageStorageKey('indicators-panel')),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+  final position = tester.state<ScrollableState>(list).position;
+  while (position.extentAfter > 0) {
+    position.jumpTo((position.pixels + 250).clamp(0, position.maxScrollExtent));
+    await tester.pumpAndSettle();
+    _expectReadable(tester);
+  }
+}
+
 Future<void> _display(
   WidgetTester tester,
   FitConfig c,
@@ -647,6 +763,7 @@ final _screens = <String, Future<void> Function(WidgetTester, FitConfig)>{
         _openDetails(tester, c, indicator.id),
   'Details that could not update': (tester, c) =>
       _openDetails(tester, c, 'occurrences', fails: true),
+  'Tag indicators and editor': _tags,
   'Open and overdue indicators': (tester, c) async {
     await _open(tester, c, _openAndOverdue);
     await _readEveryTile(tester, _openAndOverdue);
@@ -685,6 +802,8 @@ final _screens = <String, Future<void> Function(WidgetTester, FitConfig)>{
       buttonLabelled(inLanguage(c, 'Delete panel', 'Excluir painel')),
     ]);
   },
+  for (final key in ['strategy', 'weeklyReview', 'operations'])
+    'Panel from $key': (tester, c) => _readTemplatePanel(tester, c, key),
   'Indicators first visit': (tester, c) async {
     await _open(tester, c);
     _expectReadable(tester);

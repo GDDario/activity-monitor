@@ -207,7 +207,11 @@ class IndicatorTile extends StatelessWidget {
         presentationScale: presentationScale,
       ),
     );
-    return switch (reading.view) {
+    // A level has nothing a ring or bar could fill.
+    final view = format.isLevel && reading.view == IndicatorView.progress
+        ? IndicatorView.number
+        : reading.view;
+    return switch (view) {
       IndicatorView.number => [ExcludeSemantics(child: figure)],
       IndicatorView.overTime => [
         ExcludeSemantics(child: figure),

@@ -47,7 +47,7 @@ exactly for measure `field`; source goal exactly for measure `goal`. Sources hav
 | `IndicatorView` | number, overTime, ranking, progress, list; `viewsFor(measure, source)` is the only place with the table of REQ-IND-009 |
 | `IndicatorPeriod` | day, week, month, quarter, year |
 | `IndicatorSpan` | From a period and calculation date: `range`, `elapsed`, `previous` and `parts`. A closed past period compares with the whole previous period; otherwise comparison uses the same number of elapsed days, capped at the previous period, or the whole previous day. Built on `GoalPeriod`. Week parts of a quarter are Sunday to Saturday, cut at the quarter's ends |
-| `PanelTemplate` | key and the indicators of REQ-IND-004; names come from the UI's strings when a panel is created |
+| `PanelTemplate` | key, group and the indicators of REQ-IND-004; names come from the UI's strings when a panel is created |
 
 New identifiers are UUID v7 from the injected generator.
 
@@ -107,7 +107,20 @@ schedules from today to the end of the period only. Schedules are one-time, dail
 or weekly, so the walk is short.
 
 Migration `0005_open_overdue` rebuilds `indicators` to allow the two measures and
-the source kind `tag`, which the domain does not accept yet.
+the source kind `tag`.
+
+## Tag sources
+
+- `IndicatorSource.tag(id)` keeps `tags.id`, which a rename does not change, so
+  no migration is needed.
+- `TrackingRepository.loadTaggedTasks()` gives the tasks with every tag by name
+  and the tags of each task, read in one transaction. `LoadIndicators` asks for
+  it only when an indicator has a tag; other readers of tasks do not carry tags.
+- `indicatorIncludesTask` selects by those current tags. A tag without a row is
+  a missing source; one on no task selects nothing. A ranking is by task.
+- The editor offers the tags on some task, and the chosen one, last among the
+  sources under a heading, each named as a tag.
+- Saving a task reports a task change, which already reloads an open panel.
 
 ## Presentation
 

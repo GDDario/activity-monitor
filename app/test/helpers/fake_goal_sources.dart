@@ -204,6 +204,10 @@ class FakeLogs extends Fake implements TrackingRepository {
 
   /// Titles by task, where they differ from the identity.
   final Map<String, String> titles = {};
+
+  /// Tag names, in name order, and the tags of each task.
+  final Map<String, String> tagNames = {};
+  final Map<String, Set<String>> taskTags = {};
   final List<(String, LocalDateRange?)> logRequests = [];
   final List<Set<String>> setupRequests = [];
   TrackingFailure? failure;
@@ -247,6 +251,10 @@ class FakeLogs extends Fake implements TrackingRepository {
         (id: key, title: titles[key] ?? key, setup: value),
     ]..sort((a, b) => a.title.compareTo(b.title));
   }
+
+  @override
+  Future<({List<TrackedTask> tasks, TaskTags tags})> loadTaggedTasks() async =>
+      (tasks: await loadTasks(), tags: (names: tagNames, byTask: taskTags));
 
   @override
   Future<Map<String, TrackingSetup>> loadSetups(Set<String> taskIds) async {

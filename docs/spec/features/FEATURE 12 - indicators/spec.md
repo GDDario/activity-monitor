@@ -45,7 +45,8 @@ the navigation of REQ-DSK-001 and of the compact drawer.
 - **Indicator:** one measure, over a source and a period, shown in one way.
 - **Panel:** a named, ordered set of indicators with a default period.
 - **Template:** a ready-made panel definition. Using it creates an ordinary panel.
-- **Source:** whose activity counts: everything, one task type, or one task.
+- **Source:** whose activity counts: everything, one task type, one task, or the
+  tasks with one tag.
 - **Elapsed part:** the days of a period from its first day through today.
 
 ## Requirements
@@ -64,16 +65,23 @@ the navigation of REQ-DSK-001 and of the compact drawer.
    an empty panel. No panel MUST be created without the user asking.
    `[ASSUMPTION I02: the user chooses the first panel; none appears by itself.]`
 4. **REQ-IND-004 — Templates:** The application MUST offer these templates, each
-   showing its name, purpose and indicators before it is used:
+   showing its group, name, purpose, period and indicators before it is used.
+   The templates MUST be presented by group, in the order Direction, Management,
+   Day to day and By subject, each group under a heading announced as a heading,
+   with the same groups on the first visit and in New panel. The group MUST be
+   only part of the presentation: a panel MUST NOT keep it. New panel MUST start
+   with Overview chosen.
    `[ASSUMPTION I03: this set and its contents.]`
 
-   | Template | Period | Indicators |
-   | --- | --- | --- |
-   | Overview | Week | Completed tasks; completion rate; tracked time; active days; tracked time over the period; completed tasks by type; goals reached as a list |
-   | Reading | Month | Pages read; reading time; reading sessions; reading days; pages over the period; pages by book |
-   | Focus and study | Week | Tracked time; sessions; active days; time over the period; time by type; study time |
-   | Goals | Month | Goals reached; goals one by one; completed tasks; tracked time |
-   | Operations | Day | Completion rate; completed tasks; tracked time; completion rate this month; completed tasks this week over the period; completed tasks this month by type |
+   | Group | Template | Period | Indicators |
+   | --- | --- | --- | --- |
+   | Direction | Strategy | Quarter | Goals one by one; goals reached; completion rate over the period; tracked time by type; completed tasks over the year |
+   | Management | Weekly review | Week | Completion rate over the period; completed tasks; tracked time over the period; completed tasks by type; overdue tasks by type; goals one by one |
+   | Day to day | Operations | Day | Open tasks; overdue tasks as a list; completion rate; completed tasks; tracked time; completion rate this week |
+   | By subject | Overview | Week | Completed tasks; completion rate; tracked time; active days; tracked time over the period; completed tasks by type; goals reached as a list |
+   | By subject | Reading | Month | Pages read; reading time; reading sessions; reading days; pages over the period; pages by book |
+   | By subject | Focus and study | Week | Tracked time; sessions; active days; time over the period; time by type; study time |
+   | By subject | Goals | Month | Goals reached; goals one by one; completed tasks; tracked time |
 
 5. **REQ-IND-005 — Independent copies:** A panel made from a template or by
    duplicating MUST be independent of its origin.
@@ -118,10 +126,22 @@ the navigation of REQ-DSK-001 and of the compact drawer.
 
 8. **REQ-IND-008 — Sources:** Completed tasks, completion rate, tracked time,
    sessions, active days, open tasks and overdue tasks MUST accept everything,
-   one task type, or one task. A progress field MUST accept all tasks of its
-   type or one of them. Task type
+   one task type, one task, or one tag. A progress field MUST accept all tasks of
+   its type or one of them. Task type
    means the task's current type, except for a progress field, where only values
    recorded under that type count.
+
+   A task MUST count for a tag when it has the tag now, in every period, past
+   ones included. A task with several tags MUST count in full for each of them,
+   and once in everything. An indicator MUST keep its tag when the tag is
+   renamed. Goals reached, One goal and a progress field MUST NOT accept a tag.
+
+   The editor MUST offer the tags as a group of sources of their own, by name:
+   those on at least one task, and the one already chosen. Without any, the group
+   MUST NOT appear. A tag MUST be told apart in words from a task or type of the
+   same name, also to assistive technology and in the automatic name
+   (REQ-IND-013). With a tag chosen, the editor MUST say that the tasks are those
+   with the tag now, also in past periods. Tag names MUST NOT be translated.
 9. **REQ-IND-009 — Presentations:** An indicator MUST be shown as one of:
 
    | Presentation | Shows | Available for |
@@ -131,6 +151,9 @@ the navigation of REQ-DSK-001 and of the compact drawer.
    | Ranking | The largest contributions: by task type when the source is everything, otherwise by task | completed tasks, tracked time, sessions, progress field, open tasks, overdue tasks; not for one task |
    | Progress | The value against its natural whole | completion rate, goals reached, one goal |
    | List | Each active goal with its progress, or the oldest five overdue or next five open occurrences, with dates and a remaining count | goals reached, open tasks, overdue tasks |
+
+   One goal of a level goal MUST be shown as a number where it would be Progress
+   (FEATURE 9, REQ-GOL-065).
 
    One goal MUST start as Progress, and the user MAY choose Number (requested by
    the user on 2026-12-31).
@@ -192,9 +215,11 @@ the navigation of REQ-DSK-001 and of the compact drawer.
 18. **REQ-IND-018 — No data is not zero:** A rate with nothing planned, or goals
     reached with no active goal, MUST say so instead of showing 0. Counts and time
     without activity are 0.
-19. **REQ-IND-019 — Missing source:** When the task, type, field or goal of an
-    indicator no longer exists, the indicator MUST stay, say so, and offer editing
-    or removing. It MUST NOT silently count everything. When only the field was
+19. **REQ-IND-019 — Missing source:** When the task, type, field, goal or tag of
+    an indicator no longer exists, the indicator MUST stay, say so, and offer
+    editing or removing. It MUST NOT silently count everything. A tag that exists
+    and is on no task is not missing: the indicator MUST show what it shows with
+    nothing to count. When only the field was
     removed from its type, the values already recorded MUST still count, and the
     indicator MUST say that the field is no longer recorded.
 20. **REQ-IND-020 — Shared work:** Activity on shared tasks counts once and in full.
@@ -354,6 +379,8 @@ the navigation of REQ-DSK-001 and of the compact drawer.
 | A field is removed from its type | The recorded values still count, and the indicator says that the field is no longer recorded. |
 | Tasks of a later day are completed early | They count, and show on their day in Over the period. |
 | A task changed type | Its completions and time follow its current type; its old field values stay with the old type. |
+| A task gains or loses a tag | Its whole activity joins or leaves the indicators of that tag, past periods included. |
+| A tag is on no task | Its indicators show 0, or that nothing was planned. |
 | A goal is archived or paused | It leaves Goals reached. One goal still shows it with its state. |
 | A day has nothing planned and another has nothing completed | The first has no bar and says nothing was planned; the second shows 0%. |
 | A ranking has many entries | The five largest are shown and the rest are added as one "Others" entry. |
@@ -675,10 +702,71 @@ Given One goal over the period, also in a panel viewed by day
 When it is read with a screen reader or without color
 Then every period gives its dates, amount, target and result as text
 And the current period is named as in progress
+
+AC-IND-060
+Given no panels
+When Indicators is opened
+Then the templates are offered under Direction, Management, Day to day and By subject, in that order
+And each shows its purpose, period and indicators, and each group's name is announced as a heading
+
+AC-IND-061
+Given New panel
+When it is opened
+Then it offers the same templates under the same headings as the first visit, with Overview chosen
+
+AC-IND-062
+Given the Strategy, Weekly review or Operations template
+When the user uses it
+Then the saved panel has the period and the indicators of REQ-IND-004, and no group
+
+AC-IND-063
+Given a panel created from the previous Operations template
+When the application is updated
+Then its name, period and indicators are unchanged
+
+AC-IND-064
+Given any template, in both languages and in the windows of REQ-IND-027
+When it is offered and a panel is made from it
+Then the panel is valid, nothing overflows and everything is reachable
+
+AC-IND-070
+Given two tasks of different types with the same tag, and a task without it
+When an indicator of any measure that accepts a tag is shown for it
+Then the first two are counted and the third is not
+
+AC-IND-071
+Given a task with two tags
+When the indicators of each tag and of everything are shown
+Then it counts in full for each tag and once in everything
+
+AC-IND-072
+Given an indicator for a tag
+When the tag is renamed, left on no task, or deleted
+Then the indicator follows the new name, shows that there is nothing to count,
+or says that its source no longer exists
+
+AC-IND-073
+Given an open panel with an indicator for a tag, viewing now or a past period
+When the tags of a task change
+Then its values change without action
+
+AC-IND-074
+Given tags on tasks, a tag on no task, and a task with the name of a tag
+When the sources of an indicator are chosen
+Then only the tags in use are offered, together and by name, and told apart in words
+And choosing one says that tasks count by the tags they have now
+And without tags in use no group of tags is offered
+
+AC-IND-075
+Given a ranking of a tag
+When it is shown and an entry or the tile is activated
+Then it ranks by task, the entry opens the task's details and the tile the rows
+behind the number
 ```
 
 ## Out of scope
 
-Targets on indicators, formulas between indicators, filters by tag or companion,
-values per person, sharing or exporting panels, alternating panels, forecasts,
-notifications, and data from outside the application.
+Targets on indicators, formulas between indicators, combining tags, tags on
+goals, filters by companion, values per person, sharing or exporting panels,
+alternating panels, forecasts, notifications, and data from outside the
+application.

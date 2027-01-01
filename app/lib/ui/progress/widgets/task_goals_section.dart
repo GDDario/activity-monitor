@@ -133,6 +133,7 @@ class _Contribution extends StatelessWidget {
       :sourceType,
       :sourceProblem,
     ) = contribution;
+    final level = goal.measure.kind == GoalMeasureKind.level;
     final rate = planned == null
         ? null
         : actual == null
@@ -159,20 +160,26 @@ class _Contribution extends StatelessWidget {
               TrackingStrings.of(context).type(sourceType),
             ),
           ),
-        if (goal.measure.direction == GoalDirection.atMost)
-          if (goal.targets.lastOrNull case final limit?)
+        if (goal.targets.lastOrNull case final latest?)
+          if (level)
+            Text(strings.directedLevel(goal.measure, latest.target))
+          else if (goal.measure.direction == GoalDirection.atMost)
             Text(
-              strings.atMost(strings.limitValue(goal.measure, limit.target)),
+              strings.atMost(strings.limitValue(goal.measure, latest.target)),
             ),
         Text(
           rate != null
               ? (actual == null ? rate : strings.thisPeriod(rate))
               : actual == null
-              ? (hasCurrentPeriod
-                    ? strings.noReading
-                    : strings.starts(goal.startDate))
+              ? (!hasCurrentPeriod
+                    ? strings.starts(goal.startDate)
+                    : level
+                    ? strings.noReadingInPeriod
+                    : strings.noReading)
               : strings.thisPeriod(
-                  goal.measure.direction == GoalDirection.atMost
+                  level
+                      ? strings.levelValue(goal.measure.unit, actual)
+                      : goal.measure.direction == GoalDirection.atMost
                       ? strings.limitValue(goal.measure, actual)
                       : strings.amount(
                           goal.measure.kind,
@@ -232,7 +239,11 @@ class _Offer extends StatelessWidget {
     final goal = option.goal;
     final refusal = switch (option.refusal) {
       GoalTaskRefusal.needsDuration => strings.needsDuration,
+      GoalTaskRefusal.noMetric
+          when goal.measure.kind == GoalMeasureKind.level =>
+        strings.noReadingValue,
       GoalTaskRefusal.noMetric => strings.noMetric,
+      GoalTaskRefusal.oneTaskOnly => strings.levelOneTask,
       GoalTaskRefusal.onlyReadings => strings.onlyReadings,
       GoalTaskRefusal.unitMismatch => strings.unitMismatch(
         option.otherUnits,
@@ -242,8 +253,11 @@ class _Offer extends StatelessWidget {
     };
     final metrics = {
       for (final m in option.metrics)
-        m.id: m.builtin ? tracking.text(m.label) : m.label,
+        m.id: tracking.metricName(m.label, builtin: m.builtin),
     };
+    final metricLabel = goal.measure.kind == GoalMeasureKind.level
+        ? strings.levelNumber
+        : strings.metricLabel;
     return _GoalBox(
       key: ValueKey('link-goal-${goal.id.value}'),
       goal: goal,
@@ -253,19 +267,16 @@ class _Offer extends StatelessWidget {
           Text(refusal)
         else if (metrics.length > 1) ...[
           // The chosen value alone would not say what it is for.
-          Text(
-            strings.metricLabel,
-            style: Theme.of(context).textTheme.labelLarge,
-          ),
+          Text(metricLabel, style: Theme.of(context).textTheme.labelLarge),
           GoalSelect<String>(
             key: ValueKey('link-metric-${goal.id.value}'),
-            label: strings.metricLabel,
+            label: metricLabel,
             value: option.metricId,
             options: metrics,
             onChanged: (id) => model.chooseMetric(goal.id, id),
           ),
         ] else if (metrics.length == 1)
-          Text('${strings.metricLabel}: ${metrics.values.single}'),
+          Text('$metricLabel: ${metrics.values.single}'),
         Align(
           alignment: AlignmentDirectional.centerEnd,
           child: Semantics(

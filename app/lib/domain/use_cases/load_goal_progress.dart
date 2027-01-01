@@ -217,7 +217,8 @@ Future<GoalActivity> loadGoalActivity(
         (g) =>
             g.measure.kind != GoalMeasureKind.metric &&
             g.measure.kind != GoalMeasureKind.occurrences &&
-            g.measure.kind != GoalMeasureKind.completionRate,
+            g.measure.kind != GoalMeasureKind.completionRate &&
+            g.measure.kind != GoalMeasureKind.finishedTasks,
       )
       .toList();
   try {

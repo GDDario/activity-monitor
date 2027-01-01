@@ -142,6 +142,9 @@ class _IndicatorEditorSheetState extends State<IndicatorEditorSheet> {
     final automaticName = automatic == null
         ? null
         : strings.draftTitle(automatic, model.viewedPeriod, choices);
+    final firstTag = model.sources
+        .where((option) => option.kind == IndicatorSourceKind.tag)
+        .firstOrNull;
     final source = IndicatorEditorField(
       label: strings.from,
       child: GoalSelect<IndicatorSource>(
@@ -155,6 +158,7 @@ class _IndicatorEditorSheetState extends State<IndicatorEditorSheet> {
               choices,
             ),
         },
+        headings: {?firstTag: strings.tags},
         onChanged: model.sources.isEmpty ? null : model.setSource,
       ),
     );
@@ -208,6 +212,8 @@ class _IndicatorEditorSheetState extends State<IndicatorEditorSheet> {
             );
           },
         ),
+      if (model.source?.kind == IndicatorSourceKind.tag)
+        Text(strings.tagExplanation),
       if (model.sources.isEmpty) Text(strings.noGoalChoices),
       _PresentationChoices(model),
       if (model.measure.measure != IndicatorMeasure.goal &&

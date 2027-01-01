@@ -11,6 +11,7 @@ const creatableGoalMeasures = [
   GoalMeasureKind.activeDays,
   GoalMeasureKind.occurrences,
   GoalMeasureKind.completionRate,
+  GoalMeasureKind.finishedTasks,
   GoalMeasureKind.metric,
 ];
 
@@ -22,6 +23,10 @@ const limitGoalMeasures = {
   GoalMeasureKind.occurrences,
   GoalMeasureKind.metric,
 };
+
+/// Whether a new goal of [measure] chooses between at least and at most.
+bool goalMeasureHasDirection(GoalMeasureKind measure) =>
+    measure == GoalMeasureKind.level || limitGoalMeasures.contains(measure);
 
 /// A chosen task, with the metrics of [goalRecordedMetrics].
 typedef GoalSuggestionTask = ({
@@ -105,8 +110,12 @@ GoalCounted? goalCounted(
 
 /// What goals the [tasks] can share. Every suggestion is accepted by
 /// [goalTaskRefusal] for every task. Without tasks, every measure is possible
-/// and nothing is suggested.
-GoalSuggestions goalSuggestions(List<GoalSuggestionTask> tasks) {
+/// and nothing is suggested. With [levels], the tasks are chosen ones, and a
+/// single one with a number can have a level.
+GoalSuggestions goalSuggestions(
+  List<GoalSuggestionTask> tasks, {
+  bool levels = false,
+}) {
   if (tasks.isEmpty) {
     return GoalSuggestions(creatableGoalMeasures.toSet(), const {}, const []);
   }
@@ -124,6 +133,10 @@ GoalSuggestions goalSuggestions(List<GoalSuggestionTask> tasks) {
           ? units.isNotEmpty
           : shared(kind, null))
         kind,
+    if (levels &&
+        tasks.length == 1 &&
+        hasGoalReading(tasks.single.setup, tasks.single.metrics))
+      GoalMeasureKind.level,
   };
   final suggestions = <GoalSuggestion>[];
   for (final source in tasks) {

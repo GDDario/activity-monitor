@@ -13,6 +13,7 @@ class GoalSelect<T> extends StatelessWidget {
     required this.options,
     required this.onChanged,
     this.helps = const {},
+    this.headings = const {},
   });
   final String label;
   final T? value;
@@ -22,6 +23,9 @@ class GoalSelect<T> extends StatelessWidget {
   /// A line explaining each entry of the open menu.
   final Map<T, String> helps;
 
+  /// A title of the open menu, above the entry that starts a group.
+  final Map<T, String> headings;
+
   @override
   Widget build(BuildContext context) => Semantics(
     container: true,
@@ -29,8 +33,15 @@ class GoalSelect<T> extends StatelessWidget {
     child: DropdownButtonFormField<T>(
       // On wide windows the closed menu is as tall as the other fields; only
       // its open entries keep their room.
-      selectedItemBuilder: isWideWindow(context) || helps.isNotEmpty
-          ? (context) => [for (final text in options.values) Text(text)]
+      selectedItemBuilder:
+          isWideWindow(context) || helps.isNotEmpty || headings.isNotEmpty
+          ? (context) => [
+              for (final MapEntry(key: option, value: text)
+                  in options.entries) ...[
+                if (headings.containsKey(option)) const SizedBox.shrink(),
+                Text(text),
+              ],
+            ]
           : null,
       key: ValueKey(value),
       initialValue: options.containsKey(value) ? value : null,
@@ -43,7 +54,18 @@ class GoalSelect<T> extends StatelessWidget {
           ? null
           : Text(label),
       items: [
-        for (final MapEntry(key: option, value: text) in options.entries)
+        for (final MapEntry(key: option, value: text) in options.entries) ...[
+          if (headings[option] case final heading?)
+            DropdownMenuItem(
+              enabled: false,
+              child: Semantics(
+                header: true,
+                child: Text(
+                  heading,
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+              ),
+            ),
           DropdownMenuItem(
             value: option,
             child: Padding(
@@ -65,6 +87,7 @@ class GoalSelect<T> extends StatelessWidget {
                     ),
             ),
           ),
+        ],
       ],
       onChanged: onChanged == null ? null : (next) => onChanged!(next as T),
     ),

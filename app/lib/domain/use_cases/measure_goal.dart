@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/models/task.dart';
 import 'package:app/domain/models/task_tracking.dart';
@@ -89,14 +91,39 @@ double? measureGoal(
     final counts = goalOccurrenceCounts(goal, activity, period);
     return counts.planned == 0 ? null : counts.completed / counts.planned * 100;
   }
-  if (goal.measure.kind == GoalMeasureKind.level ||
-      goal.measure.kind == GoalMeasureKind.finishedTasks) {
-    return null;
+  if (goal.measure.kind == GoalMeasureKind.level) {
+    return _readLevel(goal, activity, period, startOfDay);
   }
   return sumContributions(
     goal.measure.kind,
     goalContributions(goal, activity, period, startOfDay: startOfDay).values,
   );
+}
+
+/// The latest or best reading of a level goal, or null without one. Readings
+/// are never added.
+double? _readLevel(
+  Goal goal,
+  GoalActivity activity,
+  LocalDateRange period,
+  StartOfDay startOfDay,
+) {
+  final values = [
+    for (final link in goal.tasks)
+      for (final point
+          in linkedMetric(link, activity, asRecorded: true)?.points ??
+              const <MetricPoint>[])
+        if (localDateOf(point.at, startOfDay) case final date
+            when period.contains(date) && _inSpan(goal, date))
+          point.value,
+  ];
+  if (values.isEmpty) return null;
+  return switch (goal.measure.reading!) {
+    GoalReading.latest => values.last,
+    GoalReading.best => values.reduce(
+      goal.measure.direction == GoalDirection.atMost ? math.min : math.max,
+    ),
+  };
 }
 
 /// The total of the values of [goalContributions].
@@ -127,10 +154,18 @@ Map<Object, double> goalContributions(
       counts(localDateOf(instant, startOfDay));
 
   switch (goal.measure.kind) {
-    case GoalMeasureKind.completionRate ||
-        GoalMeasureKind.level ||
-        GoalMeasureKind.finishedTasks:
+    case GoalMeasureKind.completionRate || GoalMeasureKind.level:
       return {};
+    case GoalMeasureKind.finishedTasks:
+      return {
+        for (final id in goalFinishedTasks(
+          goal,
+          activity,
+          period,
+          only: tasks,
+        ).keys)
+          id: 1,
+      };
     case GoalMeasureKind.time:
       return {
         for (final log in logs)
@@ -174,6 +209,20 @@ Map<Object, double> goalContributions(
       };
   }
 }
+
+/// The tasks of [goal] that were finished within [period] and still are, with
+/// the day each one was (REQ-GOL-066). [only] narrows the tasks counted.
+Map<TaskId, LocalDate> goalFinishedTasks(
+  Goal goal,
+  GoalActivity activity,
+  LocalDateRange period, {
+  Set<String>? only,
+}) => {
+  for (final id in only ?? goalTaskIds(goal, activity.setups))
+    if (activity.setups[TaskId(id)]?.finishedOn case final day?
+        when period.contains(day) && _inSpan(goal, day))
+      TaskId(id): day,
+};
 
 /// What the number of [goal] reads from each of [tasks].
 Iterable<(TaskId, String, List<MetricPoint>)> _numbers(
@@ -239,11 +288,15 @@ Set<String> goalContributors(
 
 /// The metric chosen by [link], derived from the task's logs in [activity];
 /// null when neither its setup nor its logs have it.
-TrackingMetric? linkedMetric(GoalTaskLink link, GoalActivity activity) =>
-    trackingMetrics(
-      activity.setups[link.taskId] ?? TrackingSetup(),
-      activity.logs.where((log) => log.taskId == link.taskId.value).toList(),
-    ).where((m) => m.id == link.metricId).firstOrNull;
+TrackingMetric? linkedMetric(
+  GoalTaskLink link,
+  GoalActivity activity, {
+  bool asRecorded = false,
+}) => trackingMetrics(
+  activity.setups[link.taskId] ?? TrackingSetup(),
+  activity.logs.where((log) => log.taskId == link.taskId.value).toList(),
+  asRecorded: asRecorded,
+).where((m) => m.id == link.metricId).firstOrNull;
 
 bool _inSpan(Goal goal, LocalDate date) {
   final end = goal.endDate;

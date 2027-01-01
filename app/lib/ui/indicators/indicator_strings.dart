@@ -120,12 +120,17 @@ class IndicatorStrings {
         switch (reading.indicator.source.kind) {
           IndicatorSourceKind.task => IndicatorMissingSource.task,
           IndicatorSourceKind.goal => IndicatorMissingSource.goal,
+          IndicatorSourceKind.tag => IndicatorMissingSource.tag,
           _ => IndicatorMissingSource.type,
         };
     return switch (reason) {
       IndicatorMissingSource.task => tr(
         'This task no longer exists.',
         'Esta tarefa não existe mais.',
+      ),
+      IndicatorMissingSource.tag => tr(
+        'This tag no longer exists.',
+        'Este marcador não existe mais.',
       ),
       IndicatorMissingSource.goal => tr(
         'This goal no longer exists.',
@@ -269,6 +274,12 @@ class IndicatorStrings {
         '(${_trackingLabel(field.type.name, field.type.builtin)})';
   }
 
+  String get tags => tr('Tags', 'Marcadores');
+  String get tagExplanation => tr(
+    'Counts the tasks that have this tag today, also in past periods.',
+    'Conta as tarefas que têm este marcador hoje, também em períodos passados.',
+  );
+
   String sourceChoice(
     IndicatorSource source,
     IndicatorMeasure measure,
@@ -281,6 +292,9 @@ class IndicatorStrings {
     }
     final resolved = choices?.sourceName(source);
     if (resolved?.name case final name?) {
+      if (source.kind == IndicatorSourceKind.tag) {
+        return tr('Tag: $name', 'Marcador: $name');
+      }
       if (measure == IndicatorMeasure.field &&
           source.kind == IndicatorSourceKind.type) {
         return source.id == builtinBookTypeId
@@ -293,6 +307,7 @@ class IndicatorStrings {
       IndicatorSourceKind.type => tr('Missing task type', 'Tipo indisponível'),
       IndicatorSourceKind.task => tr('Missing task', 'Tarefa indisponível'),
       IndicatorSourceKind.goal => tr('Missing goal', 'Meta indisponível'),
+      IndicatorSourceKind.tag => tr('Missing tag', 'Marcador indisponível'),
       IndicatorSourceKind.everything => tr('Everything', 'Tudo'),
     };
   }
@@ -317,7 +332,16 @@ class IndicatorStrings {
   String _trackingLabel(String name, bool builtin) =>
       builtin ? TrackingStrings(progress.pt).text(name) : name;
 
+  String templateGroup(TemplateGroup group) => switch (group) {
+    TemplateGroup.direction => tr('Direction', 'Direção'),
+    TemplateGroup.management => tr('Management', 'Gestão'),
+    TemplateGroup.dayToDay => tr('Day to day', 'Dia a dia'),
+    TemplateGroup.subject => tr('By subject', 'Por assunto'),
+  };
+
   String templateName(PanelTemplate template) => switch (template.key) {
+    'strategy' => tr('Strategy', 'Estratégia'),
+    'weeklyReview' => tr('Weekly review', 'Revisão semanal'),
     'overview' => tr('Overview', 'Visão geral'),
     'reading' => tr('Reading', 'Leitura'),
     'focusAndStudy' => tr('Focus and study', 'Foco e estudo'),
@@ -327,6 +351,14 @@ class IndicatorStrings {
   };
 
   String templatePurpose(PanelTemplate template) => switch (template.key) {
+    'strategy' => tr(
+      'Whether your goals and the quarter’s work are heading where you meant them to.',
+      'Se suas metas e o trabalho do trimestre vão para onde você quer.',
+    ),
+    'weeklyReview' => tr(
+      'How the week went and what is still waiting.',
+      'Como foi a semana e o que ainda está esperando.',
+    ),
     'overview' => tr('Your week at a glance.', 'Sua semana de relance.'),
     'reading' => tr(
       'Pages, time and constancy in your books.',
@@ -341,14 +373,15 @@ class IndicatorStrings {
       'Como vão suas metas, uma por uma.',
     ),
     'operations' => tr(
-      'The work of the day, for a screen everyone can see.',
-      'O trabalho do dia em uma tela que todos podem ver.',
+      'What there is to do today and how far it has come.',
+      'O que há para fazer hoje e o quanto já avançou.',
     ),
     _ => '',
   };
 
   String templateIndicator(Indicator indicator, IndicatorPeriod period) {
-    if (indicator.view == IndicatorView.list) {
+    if (indicator.view == IndicatorView.list &&
+        indicator.measure == IndicatorMeasure.goalsReached) {
       return tr('Each goal and its progress', 'Cada meta e seu progresso');
     }
     if (indicator.fieldId == builtinBookCurrentPageFieldId &&
@@ -410,6 +443,8 @@ class IndicatorStrings {
               : null)
         : builtinSource
         ? tracking.text(sourceName)
+        : kind == IndicatorSourceKind.tag
+        ? tr('tag $sourceName', 'marcador $sourceName')
         : sourceName;
     if (kind == IndicatorSourceKind.goal && source != null) return source;
     final base = switch (indicator.measure) {
@@ -623,6 +658,7 @@ class IndicatorStrings {
     GoalMeasureKind.completionRate => progress.percent(actual),
     GoalMeasureKind.time when isLimit => progress.span(actual),
     GoalMeasureKind.time => duration(actual),
+    GoalMeasureKind.level => progress.levelValue(measure.unit, actual),
     _ => number(actual),
   };
 
@@ -638,7 +674,8 @@ class IndicatorStrings {
     }
     final target = period.target;
     final words = [
-      progress.barLabel(measure, period),
+      // A whole sentence would end inside the list.
+      progress.barLabel(measure, period).replaceFirst(RegExp(r'\.$'), ''),
       // Without an amount, the words above leave the target out.
       if (period.actual == null && target != null)
         '${progress.targetHeading}: '
@@ -652,8 +689,9 @@ class IndicatorStrings {
     return '$dates: ${words.join(', ')}';
   }
 
-  String targetLegend(GoalDirection direction) =>
-      direction == GoalDirection.atMost
+  String targetLegend(GoalMeasure measure) =>
+      measure.direction == GoalDirection.atMost &&
+          measure.kind != GoalMeasureKind.level
       ? tr('Limit', 'Limite')
       : tr('Target', 'Alvo');
 
@@ -673,7 +711,7 @@ class IndicatorStrings {
   String goalAmount(GoalStanding standing) {
     final current = standing.progress.current;
     if (current == null) return progress.noCurrentPeriod;
-    if (current.planned != null || current.isLimit) {
+    if (current.planned != null || current.isLimit || current.isLevel) {
       return [
         progress.periodAmount(standing.goal.measure, current),
         ?progress.limitStanding(standing.goal.measure, current),

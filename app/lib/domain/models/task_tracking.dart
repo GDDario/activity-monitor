@@ -5,6 +5,12 @@ import 'package:app/domain/value_objects/time_segment.dart';
 /// A task and its current tracking setup.
 typedef TrackedTask = ({String id, String title, TrackingSetup setup});
 
+/// The name of every tag, in name order, and the tags each task has now.
+typedef TaskTags = ({
+  Map<String, String> names,
+  Map<String, Set<String>> byTask,
+});
+
 enum FieldKind {
   text,
   number,
@@ -286,6 +292,11 @@ class TrackingSetup {
   final List<TrackingClosure> closures;
   final List<TrackingSetup> history;
   bool get finished => closures.any((c) => c.until == null);
+
+  /// The day the task was finished, while it still is: a closure starts on the
+  /// day after.
+  LocalDate? get finishedOn =>
+      closures.where((c) => c.until == null).firstOrNull?.from.addDays(-1);
   bool allowsDate(LocalDate date) => !closures.any((c) => c.contains(date));
   TrackingSetup copyWith({
     TaskType? type,

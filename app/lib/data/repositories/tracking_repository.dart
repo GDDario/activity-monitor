@@ -159,8 +159,30 @@ class TrackingRepository implements FocusLogStore {
 
   /// Every task by title, finished ones included, with its type at the latest
   /// revision.
-  Future<List<TrackedTask>> loadTasks() async => [
-    for (final row in (await _request('tasks'))['tasks'] as List)
+  Future<List<TrackedTask>> loadTasks() async =>
+      _decodeTasks(await _request('tasks'));
+
+  /// [loadTasks] with the tags, read together.
+  Future<({List<TrackedTask> tasks, TaskTags tags})> loadTaggedTasks() async {
+    final result = await _request('tasks', {'tags': true});
+    final byTask = <String, Set<String>>{};
+    for (final row in result['taskTags'] as List) {
+      (byTask[row['taskId'] as String] ??= {}).add(row['tagId'] as String);
+    }
+    return (
+      tasks: _decodeTasks(result),
+      tags: (
+        names: {
+          for (final row in result['tags'] as List)
+            row['id'] as String: row['name'] as String,
+        },
+        byTask: byTask,
+      ),
+    );
+  }
+
+  List<TrackedTask> _decodeTasks(Map<String, Object?> result) => [
+    for (final row in result['tasks'] as List)
       (
         id: row['id'] as String,
         title: row['title'] as String,

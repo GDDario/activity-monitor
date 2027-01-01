@@ -24,27 +24,36 @@ class IndicatorChoices {
   IndicatorChoices(
     List<TaskType> types,
     List<TrackedTask> tasks,
-    List<Goal> goals,
-  ) : types = Map.unmodifiable({for (final type in types) type.id: type}),
-      tasks = Map.unmodifiable({for (final task in tasks) task.id: task}),
-      goals = Map.unmodifiable({for (final goal in goals) goal.id.value: goal}),
-      fields = Map.unmodifiable({
-        for (final field in availableIndicatorFields(types))
-          (field.type.id, field.field.id): field,
-      });
+    List<Goal> goals, [
+    TaskTags tags = const (names: {}, byTask: {}),
+  ]) : tags = Map.unmodifiable(tags.names),
+       usedTags = Set.unmodifiable(tags.byTask.values.expand((ids) => ids)),
+       types = Map.unmodifiable({for (final type in types) type.id: type}),
+       tasks = Map.unmodifiable({for (final task in tasks) task.id: task}),
+       goals = Map.unmodifiable({
+         for (final goal in goals) goal.id.value: goal,
+       }),
+       fields = Map.unmodifiable({
+         for (final field in availableIndicatorFields(types))
+           (field.type.id, field.field.id): field,
+       });
 
   static Future<IndicatorChoices> load(LoadIndicators loader) async {
-    final (types, tasks, goals) = await (
+    final (types, tagged, goals) = await (
       loader.tracking.loadTypes(),
-      loader.tracking.loadTasks(),
+      loader.tracking.loadTaggedTasks(),
       loader.goals.goals.loadGoals(includeArchived: true),
     ).wait;
-    return IndicatorChoices(types, tasks, goals);
+    return IndicatorChoices(types, tagged.tasks, goals, tagged.tags);
   }
 
   final Map<String, TaskType> types;
   final Map<String, TrackedTask> tasks;
   final Map<String, Goal> goals;
+
+  /// Names by identity, in name order, and those on some task.
+  final Map<String, String> tags;
+  final Set<String> usedTags;
   final Map<(String?, String?), IndicatorField> fields;
 
   IndicatorField? fieldFor(IndicatorMeasureChoice choice) =>
@@ -54,6 +63,7 @@ class IndicatorChoices {
     final id = source.id;
     return switch (source.kind) {
       IndicatorSourceKind.everything => (name: null, builtin: false),
+      IndicatorSourceKind.tag => (name: tags[id], builtin: false),
       IndicatorSourceKind.task => (name: tasks[id]?.title, builtin: false),
       IndicatorSourceKind.goal => (
         name: goals[id]?.title.value,
@@ -144,11 +154,15 @@ class IndicatorEditorViewModel extends ChangeNotifier {
     _choice(IndicatorMeasure.goal),
   ];
 
-  List<IndicatorSource> get sources => [
-    ..._availableSources,
-    if (_source case final source? when !_availableSources.contains(source))
-      source,
-  ];
+  /// The tags are a group of their own, after everything else.
+  List<IndicatorSource> get sources {
+    final all = _availableSources.toList();
+    if (_source case final source? when !all.contains(source)) all.add(source);
+    return [
+      ...all.where((source) => source.kind != IndicatorSourceKind.tag),
+      ...all.where((source) => source.kind == IndicatorSourceKind.tag),
+    ];
+  }
 
   Iterable<IndicatorSource> get _availableSources sync* {
     final catalog = _choices;
@@ -173,6 +187,15 @@ class IndicatorEditorViewModel extends ChangeNotifier {
           task.setup.type.id == typeId ||
           task.setup.history.any((setup) => setup.type.id == typeId)) {
         yield IndicatorSource.task(task.id);
+      }
+    }
+    if (typeId != null || measure.measure == IndicatorMeasure.goalsReached) {
+      return;
+    }
+    for (final id in catalog?.tags.keys ?? const <String>[]) {
+      if (catalog!.usedTags.contains(id) ||
+          _source == IndicatorSource.tag(id)) {
+        yield IndicatorSource.tag(id);
       }
     }
   }

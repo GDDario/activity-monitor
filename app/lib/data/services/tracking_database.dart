@@ -350,6 +350,19 @@ TrackingSetup _currentSetup(Database db, Object? stored) {
       : setup.refreshType(latest);
 }
 
+Map<String, Object?> _readTags(Database db) => {
+  'tags': [
+    for (final row in db.select(
+      'SELECT id,name FROM tags ORDER BY normalized_name',
+    ))
+      {'id': row['id'], 'name': row['name']},
+  ],
+  'taskTags': [
+    for (final row in db.select('SELECT task_id,tag_id FROM task_tags'))
+      {'taskId': row['task_id'], 'tagId': row['tag_id']},
+  ],
+};
+
 Map<String, Object?> _worker(Map<String, Object?> request) {
   Database? db;
   try {
@@ -523,6 +536,7 @@ Map<String, Object?> trackingOperation(Database db, Map<String, Object?> r) {
             ),
           },
       ],
+      if (r['tags'] == true) ..._readTags(db),
     };
   }
   if (op == 'finished') {

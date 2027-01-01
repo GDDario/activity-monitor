@@ -16,7 +16,7 @@ Future<void> openNewIndicatorPanel(
   IndicatorsViewModel panels,
 ) async {
   final model = panels.newPanelEditor();
-  final template = panelTemplates.first;
+  final template = panelTemplate('overview');
   model.chooseTemplate(
     template,
     IndicatorStrings.of(context).templateName(template),

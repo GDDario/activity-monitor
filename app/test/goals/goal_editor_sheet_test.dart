@@ -364,12 +364,12 @@ void main() {
       for (final text
           in pt
               ? [
-                  'Em comum: Sessões, Dias ativos, Ocorrências concluídas, Taxa de conclusão.',
+                  'Em comum: Sessões, Dias ativos, Ocorrências concluídas, Taxa de conclusão, Tarefas finalizadas.',
                   'Não é comum a todas: Tempo registrado.',
                   'Walking: Precisa de um tipo de tarefa com Duração.',
                 ]
               : [
-                  'In common: Sessions, Active days, Completed occurrences, Completion rate.',
+                  'In common: Sessions, Active days, Completed occurrences, Completion rate, Finished tasks.',
                   'Not shared: Tracked time.',
                   'Walking: Needs a task type with Duration.',
                 ]) {

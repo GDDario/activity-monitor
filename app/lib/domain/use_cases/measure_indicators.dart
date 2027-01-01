@@ -17,7 +17,7 @@ import 'package:app/domain/value_objects/local_date_range.dart';
 
 enum IndicatorStatus { ready, nothingPlanned, noGoals, sourceMissing }
 
-enum IndicatorMissingSource { task, type, field, goal }
+enum IndicatorMissingSource { task, type, field, goal, tag }
 
 /// How many periods of one goal are shown over time.
 const _goalPeriods = 12;
@@ -136,6 +136,7 @@ class IndicatorCalculation {
     this.isPast = false,
     required this.startOfDay,
     this.tasks = const [],
+    this.tags = const (names: {}, byTask: {}),
     this.types = const [],
     this.logs = const [],
     this.slots = const [],
@@ -153,6 +154,7 @@ class IndicatorCalculation {
   final bool isPast;
   final StartOfDay startOfDay;
   final List<TrackedTask> tasks;
+  final TaskTags tags;
   final List<TaskType> types;
   final List<ActivityLog> logs;
   final List<OccurrenceSlot> slots;
@@ -180,15 +182,20 @@ IndicatorField _indicatorField(TaskType type, TrackingField field) {
 }
 
 /// Field indicators select by the log's type later, after loading history.
-bool indicatorIncludesTask(Indicator indicator, TrackedTask task) =>
-    switch (indicator.source.kind) {
-      IndicatorSourceKind.everything => true,
-      IndicatorSourceKind.type =>
-        indicator.measure == IndicatorMeasure.field ||
-            task.setup.type.id == indicator.source.id,
-      IndicatorSourceKind.task => task.id == indicator.source.id,
-      IndicatorSourceKind.goal => false,
-    };
+bool indicatorIncludesTask(
+  Indicator indicator,
+  TrackedTask task,
+  TaskTags tags,
+) => switch (indicator.source.kind) {
+  IndicatorSourceKind.everything => true,
+  IndicatorSourceKind.type =>
+    indicator.measure == IndicatorMeasure.field ||
+        task.setup.type.id == indicator.source.id,
+  IndicatorSourceKind.task => task.id == indicator.source.id,
+  IndicatorSourceKind.goal => false,
+  IndicatorSourceKind.tag =>
+    tags.byTask[task.id]?.contains(indicator.source.id) ?? false,
+};
 
 /// Calculates one reading per indicator on the calling isolate.
 List<IndicatorReading> calculateIndicators(IndicatorCalculation input) {
@@ -242,13 +249,17 @@ class _Activity {
         !_types.containsKey(source.id)) {
       return _missing(indicator, span, IndicatorMissingSource.type);
     }
+    if (source.kind == IndicatorSourceKind.tag &&
+        !input.tags.names.containsKey(source.id)) {
+      return _missing(indicator, span, IndicatorMissingSource.tag);
+    }
     if (indicator.measure == IndicatorMeasure.goal ||
         indicator.measure == IndicatorMeasure.goalsReached) {
       return _readGoal(indicator, span);
     }
 
     final tasks = input.tasks.where(
-      (task) => indicatorIncludesTask(indicator, task),
+      (task) => indicatorIncludesTask(indicator, task, input.tags),
     );
     if (indicator.measure == IndicatorMeasure.completionRate) {
       return _readRate(indicator, span, tasks);
@@ -677,6 +688,7 @@ class _Activity {
   String? _sourceName(IndicatorSource source) => switch (source.kind) {
     IndicatorSourceKind.task => _tasks[source.id]?.title,
     IndicatorSourceKind.type => _types[source.id]?.name,
+    IndicatorSourceKind.tag => input.tags.names[source.id],
     _ => null,
   };
 
@@ -744,7 +756,9 @@ class _Activity {
         whole: current?.target,
         unit: measure.kind == GoalMeasureKind.time ? 'seconds' : measure.unit,
         wholeNumber: switch (measure.kind) {
-          GoalMeasureKind.time || GoalMeasureKind.metric => false,
+          GoalMeasureKind.time ||
+          GoalMeasureKind.metric ||
+          GoalMeasureKind.level => false,
           _ => true,
         },
         goal: goal,
@@ -771,7 +785,9 @@ class _Activity {
           end == null ||
           end.compareTo(input.today) > 0 ||
           !input.isPast && end == input.today;
+      // An open level can already be met, unlike a limit.
       return !open ||
+          goal.measure.kind == GoalMeasureKind.level ||
           (goal.measure.direction != GoalDirection.atMost &&
               goal.measure.kind != GoalMeasureKind.completionRate);
     }).toList();

@@ -169,9 +169,7 @@ _Series _goalSeries(IndicatorStrings strings, IndicatorReading reading) {
     openWord: open == null
         ? null
         : strings.progress.result(GoalResult.inProgress),
-    targetWord: targets.nonNulls.isEmpty
-        ? null
-        : strings.targetLegend(measure.direction),
+    targetWord: targets.nonNulls.isEmpty ? null : strings.targetLegend(measure),
     ceiling: measure.kind == GoalMeasureKind.completionRate ? 100 : null,
     clearsNeighbors: true,
   );

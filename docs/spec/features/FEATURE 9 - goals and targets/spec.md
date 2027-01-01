@@ -438,8 +438,9 @@ updated to point here:
     MUST show its source and field without changing them.
 58. **REQ-GOL-058 — Showing the source:** Goal cards and details MUST name the
     type where linked tasks are told, and details MUST list the tasks that
-    contributed within the goal's span. Saving a task, changing its type, or
-    changing a type MUST refresh the goals shown.
+    contributed within the goal's span, which a finished tasks goal MUST replace
+    with the list of REQ-GOL-068. Saving a task, changing its type, or changing
+    a type MUST refresh the goals shown.
 
 ### M. Goals that stay within a limit
 
@@ -449,7 +450,8 @@ updated to point here:
     first. Other measures MUST NOT offer it, and choosing one of them MUST
     return to at least. The choice MUST apply over chosen tasks and over every
     task of a type. The target MUST still be positive. Editing a goal MUST
-    show its direction without changing it.
+    show its direction without changing it. Level goals offer the same choice
+   (REQ-GOL-064).
 60. **REQ-GOL-060 — Limit results:** An at-most goal MUST be in progress while
     its period is open, below, at, or above the limit. A closed eligible
     period MUST be met at or below the limit, without activity included, and
@@ -465,6 +467,67 @@ updated to point here:
     color MUST be shown. The progress bar MUST show how much of the limit was
     used, stop when full, and have that information as its textual equivalent.
     One goal MUST show it as a bar, never as a ring.
+
+### N. Goals that reach a level
+
+62. **REQ-GOL-062 — Readings:** A level MUST read one number of its one task:
+    a numeric field recorded in logs, whatever its summary, or the weight of an
+    exercise once it was logged. A reading MUST be the recorded value, also
+    where totals derive another, so that a book's current page gives the page
+    reached. Readings MUST NOT be added. Only readings of the goal's span
+    within the period count (REQ-GOL-027), dated by the start of their log.
+63. **REQ-GOL-063 — Level results:** Latest MUST be the last reading by instant
+    and then by log order. Best MUST be the highest reading for at least and the
+    lowest for at most. A level MUST be met while its reading is at or beyond
+    the target in its direction, also while the period is open, and MUST NOT be
+    exceeded. Otherwise an open period MUST be in progress and a closed one not
+    met. Without a reading there MUST be no actual and no closed result, unless
+    breaks cover the whole period. Goals reached MUST count open level goals.
+64. **REQ-GOL-064 — Creating a level:** A new goal MUST offer Reach a level only
+    when exactly one task is chosen and it has a number to read, and never over
+    a task type. With several tasks, the explanation of unshared measures MUST
+    say that a level uses one task, and another task MUST NOT be linked to a
+    saved level that has one. The editor MUST then offer the number, named with
+    its unit, latest or best with a line explaining each, and at least or at
+    most. The target MUST accept decimals, carry the unit, and follow
+    REQ-GOL-022. Editing a goal MUST show these choices without changing them,
+    except that a newly linked task MAY choose among its numbers in the goal's
+    unit.
+65. **REQ-GOL-065 — Showing a level:** Cards, rows, details, histories, and
+    indicators MUST show the reading and the target with at most or at least in
+    words, for example "79 kg, target 78 kg at most", and target history and
+    task details MUST say the same words. A period without a reading MUST say
+    "No reading in this period.", which is not zero. Durations MUST be shown in
+    hours, minutes, and seconds. No percentage, progress bar, remaining amount,
+    required pace, or expected progress MUST be shown. One goal MUST show a
+    level as a number where it would show Progress, without a ring or bar. The
+    summary and suggested title MUST name the number, the direction, the
+    reading, and the repetition, for example "Weight: at most 78 kg, latest
+    reading, each month".
+
+### O. Goals that count finished tasks
+
+66. **REQ-GOL-066 — Counted tasks:** A finished tasks goal MUST count each of
+    its tasks that is still finished, once, on the day it was finished, within
+    the span of REQ-GOL-027. It MUST count chosen tasks or every task of a type
+    (REQ-GOL-055). Reopening a task MUST remove it from every period, and
+    finishing it again MUST count it on the new day. Logged activity and
+    completed occurrences MUST NOT count. Totals MUST count a task once when
+    several goals count it.
+67. **REQ-GOL-067 — A count like others:** Results, consistency, required pace,
+    and expected progress MUST work as for other counts, in whole tasks, with
+    expected progress rounded down. The goal MUST use at least. A new goal MUST
+    offer Finished tasks for any task and type, MUST explain that a task counts
+    when it is finished and not on each completed day, and MUST NOT suggest it.
+    The summary and suggested title MUST read like "Finish 12 tasks a year", in
+    the singular for one task. In Portuguese the measure MUST call these tasks
+    "finalizadas", never "concluídas".
+68. **REQ-GOL-068 — Finished tasks shown:** Details MUST list the tasks finished
+    in the current period, each with its day, newest first, each opening its
+    task details, and MUST show no list without one. For a goal over a type,
+    this list MUST take the place of the contributors of REQ-GOL-058. Goal
+    lists, goal details, task details, and One goal MUST be updated when a task
+    is finished or reopened.
 
 ## Business rules
 
@@ -494,6 +557,12 @@ updated to point here:
 
 | Situation | Expected behavior |
 | --- | --- |
+| Book read on 12 days, not finished | A finished tasks goal counts nothing. |
+| Task finished on 31 December | It counts in that year; one finished on a Saturday counts in that week. |
+| Finished task reopened, then finished again | It leaves the old period and counts on the new day. |
+| At most 78 kg, reading 78 | Met; 79 is in progress until the period closes, then not met. |
+| Level of a book's current page, 40 then 90 | The page reached, 90, not 50 pages read. |
+| Level period without a reading | No reading; no result once closed, and left out of consistency. |
 | Limit of 5 h with 5 h 1 min in an open week | In progress, 1 min above the limit; not met once the week closes. |
 | Limit period without activity | Met once it closes. |
 | Fixed limit with no end date | Never closes; stays in progress. |
@@ -698,6 +767,39 @@ updated to point here:
 53. **AC-GOL-053:** Given a limit goal, then cards, rows, details, target
     history, period history, task details, and One goal say it is a limit and
     show no percentage, pace, or expected progress.
+
+54. **AC-GOL-054:** Given readings of 80 and then 79, then a latest goal shows
+    79 and a best goal of at most shows 79.
+55. **AC-GOL-055:** Given loads of 50 and then 45, then latest shows 45, best of
+    at least shows 50, and neither shows 95.
+56. **AC-GOL-056:** Given a goal of at most 78 kg, then a reading of 78 MUST be
+    met and one of 79 MUST NOT.
+57. **AC-GOL-057:** Given a period without readings, then it MUST show no
+    reading, no zero, and no closed result.
+58. **AC-GOL-058:** Given a new goal with one task that has a number, then Reach
+    a level can be chosen and saved with its number, reading, direction, and a
+    decimal target; with two tasks, a task without numbers, or a task type, it
+    MUST NOT be offered.
+59. **AC-GOL-059:** Given a level goal, then cards, rows, details, histories,
+    task details, and One goal show the reading and the target without
+    percentage, bar, ring, or pace.
+
+60. **AC-GOL-060:** Given a yearly goal of 12 finished books and two books
+    finished in the year, with any number of logs and completed days, then it
+    MUST show 2 of 12.
+61. **AC-GOL-061:** Given a task finished on 31 December, then it MUST count in
+    that year; one finished on a Saturday MUST count in that week.
+62. **AC-GOL-062:** Given a counted task, when it is reopened, then the count
+    MUST drop; when it is finished again, then it MUST count on the new day.
+63. **AC-GOL-063:** Given a task finished outside the goal's span or during a
+    break, then it MUST NOT count; given two goals counting one finished task,
+    then their total MUST count it once.
+64. **AC-GOL-064:** Given details of a finished tasks goal, then the tasks
+    finished in the current period MUST be listed newest first with their day
+    and open on selection, with no list when there are none.
+65. **AC-GOL-065:** Given a new goal, then Finished tasks MUST be offered for
+    any task or type, without a choice of at most, with its explanation, and a
+    target of 12 a year MUST suggest "Finish 12 tasks a year".
 
 ## Out of scope
 

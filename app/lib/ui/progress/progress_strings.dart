@@ -5,8 +5,10 @@ import 'package:app/domain/use_cases/goal_progress.dart';
 import 'package:app/domain/use_cases/goal_suggestions.dart';
 import 'package:app/domain/use_cases/goal_task_compatibility.dart';
 import 'package:app/domain/use_cases/measure_goal.dart';
+import 'package:app/domain/value_objects/goal_title.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/ui/tracking/tracking_strings.dart';
+import 'package:app/ui/tracking/widgets/task_history_table.dart';
 
 class ProgressStrings {
   const ProgressStrings(this.pt, this.material);
@@ -125,7 +127,7 @@ class ProgressStrings {
       GoalMeasureKind.level => tr('Level', 'Nível'),
       GoalMeasureKind.finishedTasks => tr(
         'Finished tasks',
-        'Tarefas concluídas',
+        'Tarefas finalizadas',
       ),
       GoalMeasureKind.sessions => tr('Sessions', 'Sessões'),
       GoalMeasureKind.activeDays => tr('Active days', 'Dias ativos'),
@@ -145,6 +147,14 @@ class ProgressStrings {
   /// goal is its percentage, which is shown beside it.
   String periodAmount(GoalMeasure measure, GoalPeriodResult period) {
     final planned = period.planned, target = period.target;
+    if (period.isLevel) {
+      final actual = period.actual;
+      if (actual == null) return noReadingInPeriod;
+      final reading = levelValue(measure.unit, actual);
+      if (target == null) return reading;
+      final aim = levelTarget(measure, target);
+      return tr('$reading, target $aim', '$reading, alvo $aim');
+    }
     if (period.isLimit) {
       final actual = period.actual;
       if (actual == null) return noReading;
@@ -206,14 +216,44 @@ class ProgressStrings {
 
   String atMost(String amount) => tr('At most $amount', 'No máximo $amount');
 
+  /// A reading or target of a level, with durations down to the second, since
+  /// the levels of two times can differ only there.
+  String levelValue(String? unit, double value) {
+    if (!isDurationUnit(unit)) {
+      return amount(GoalMeasureKind.level, unit, value, null);
+    }
+    final seconds = value.floor();
+    return seconds < 60 || seconds % 60 == 0
+        ? span(value)
+        : '${span(value)} ${seconds % 60} s';
+  }
+
+  /// "78 kg at most", where a level names its target.
+  String levelTarget(GoalMeasure measure, double target) {
+    final value = levelValue(measure.unit, target);
+    return measure.direction == GoalDirection.atMost
+        ? tr('$value at most', '$value no máximo')
+        : tr('$value at least', '$value no mínimo');
+  }
+
+  String get noReadingInPeriod =>
+      tr('No reading in this period.', 'Nenhuma leitura neste período.');
+
   /// A target as its history lists it.
   String revisedTarget(GoalMeasure measure, double target) =>
-      measure.direction == GoalDirection.atMost
+      measure.kind == GoalMeasureKind.level
+      ? '${direction(measure.direction).toLowerCase()} '
+            '${levelValue(measure.unit, target)}'
+      : measure.direction == GoalDirection.atMost
       ? tr(
           'at most ${limitValue(measure, target)}',
           'no máximo ${limitValue(measure, target)}',
         )
       : amount(measure.kind, measure.unit, target, null);
+
+  /// "At most 78 kg".
+  String directedLevel(GoalMeasure measure, double target) =>
+      '${direction(measure.direction)} ${levelValue(measure.unit, target)}';
 
   String direction(GoalDirection direction) => switch (direction) {
     GoalDirection.atLeast => tr('At least', 'No mínimo'),
@@ -246,10 +286,10 @@ class ProgressStrings {
       GoalMeasureKind.completionRate => '%',
       GoalMeasureKind.level =>
         unit == null || unit.isEmpty ? '' : unitName(unit),
-      GoalMeasureKind.finishedTasks => tr(
-        'finished tasks',
-        'tarefas concluídas',
-      ),
+      GoalMeasureKind.finishedTasks =>
+        one
+            ? tr('finished task', 'tarefa finalizada')
+            : tr('finished tasks', 'tarefas finalizadas'),
       GoalMeasureKind.sessions =>
         one ? tr('session', 'sessão') : tr('sessions', 'sessões'),
       GoalMeasureKind.activeDays =>
@@ -422,6 +462,34 @@ class ProgressStrings {
     'O valor escolhido não é mais registrado. Os anteriores continuam contando.',
   );
   String get metricLabel => tr('Value to add up', 'Valor a somar');
+
+  // Levels.
+  String get levelNumber => tr('Value', 'Valor');
+  String get noReadingValue =>
+      tr('Has no number to read.', 'Não tem valor numérico para ler.');
+  String get levelOneTask =>
+      tr('A level uses one task.', 'Um nível usa uma só tarefa.');
+  String reading(GoalReading reading) => switch (reading) {
+    GoalReading.latest => tr('Latest', 'Mais recente'),
+    GoalReading.best => tr('Best', 'Melhor'),
+  };
+  String readingHelp(GoalReading reading) => switch (reading) {
+    GoalReading.latest => tr(
+      'The last value recorded in the period.',
+      'O último valor registrado no período.',
+    ),
+    GoalReading.best => tr(
+      'The highest value for at least, the lowest for at most.',
+      'O maior valor para no mínimo, o menor para no máximo.',
+    ),
+  };
+
+  /// A number a level can read, with its unit.
+  String levelMetricName(String label, String unit, {required bool builtin}) {
+    final name = TrackingStrings(pt).metricName(label, builtin: builtin);
+    return unit.isEmpty ? name : '$name (${unitName(unit)})';
+  }
+
   String get retiredMetric => tr('No longer recorded', 'Não é mais registrado');
   String get breaks => tr('Breaks', 'Folgas');
   String get suggestions => tr('Suggestions', 'Sugestões');
@@ -441,12 +509,20 @@ class ProgressStrings {
     'Não é comum a todas: ${measure(kind)}.',
   );
 
-  /// Why a task stands in the way of a measure; [units] are those it records
+  /// Why a task stands in the way of [measure]; [units] are those it records
   /// when the tasks' numbers use different ones.
-  String obstacle(String title, GoalTaskRefusal refusal, List<String> units) {
+  String obstacle(
+    String title,
+    GoalMeasureKind measure,
+    GoalTaskRefusal refusal,
+    List<String> units,
+  ) {
     final reason = switch (refusal) {
       GoalTaskRefusal.needsDuration => needsDuration,
+      GoalTaskRefusal.noMetric when measure == GoalMeasureKind.level =>
+        noReadingValue,
       GoalTaskRefusal.noMetric => noMetric,
+      GoalTaskRefusal.oneTaskOnly => levelOneTask,
       GoalTaskRefusal.onlyReadings => onlyReadings,
       GoalTaskRefusal.unitMismatch => recordedUnits(units),
     };
@@ -490,13 +566,14 @@ class ProgressStrings {
       'O valor registrado mais recente ou o melhor.',
     ),
     GoalMeasureKind.finishedTasks => tr(
-      'Tasks finished.',
-      'Tarefas finalizadas.',
+      'A task counts once, when it is finished, not on each day it is completed.',
+      'Cada tarefa conta uma vez, ao ser finalizada, e não a cada dia em que é feita.',
     ),
   };
 
   /// How much a goal asks for and how often, such as "200 pages a week"; empty
-  /// until there is a target. [counted] names a number without a unit.
+  /// until there is a target. [counted] names a number without a unit. A level
+  /// names its number, [name], and the [reading] it takes.
   String goalQuantity(
     GoalMeasureKind kind,
     String? unit,
@@ -504,9 +581,16 @@ class ProgressStrings {
     GoalCadence cadence, {
     GoalCounted? counted,
     bool limit = false,
+    GoalReading? reading,
+    String? name,
   }) {
     if (target.isEmpty || kind == GoalMeasureKind.metric && unit == null) {
       return '';
+    }
+    if (kind == GoalMeasureKind.level) {
+      return name == null || reading == null
+          ? ''
+          : _levelQuantity(name, unit, target, cadence, reading, limit);
     }
     final one = double.tryParse(target.replaceAll(',', '.')) == 1;
     String count(String single, String many, String um, String varios) =>
@@ -562,7 +646,13 @@ class ProgressStrings {
         'of planned occurrences',
         'das ocorrências planejadas',
       ),
-      _ => measure(kind).toLowerCase(),
+      GoalMeasureKind.finishedTasks => count(
+        'task',
+        'tasks',
+        'tarefa',
+        'tarefas',
+      ),
+      GoalMeasureKind.level => '',
     };
     final amount = kind == GoalMeasureKind.completionRate ? '$target%' : target;
     final period = switch (cadence) {
@@ -572,8 +662,46 @@ class ProgressStrings {
       GoalCadence.year => tr('a year', 'por ano'),
       GoalCadence.fixed => tr('in total', 'no total'),
     };
-    final quantity = [amount, if (noun.isNotEmpty) noun, period].join(' ');
+    final quantity = [
+      if (kind == GoalMeasureKind.finishedTasks) tr('Finish', 'Finalizar'),
+      amount,
+      if (noun.isNotEmpty) noun,
+      period,
+    ].join(' ');
     return limit ? atMost(quantity) : quantity;
+  }
+
+  /// Such as "Weight: at most 78 kg, latest reading, each month". A long name
+  /// is left out, so that the suggested title stays a valid one.
+  String _levelQuantity(
+    String name,
+    String? unit,
+    String target,
+    GoalCadence cadence,
+    GoalReading reading,
+    bool atMostTarget,
+  ) {
+    final value = double.tryParse(target.replaceAll(',', '.'));
+    if (value == null) return '';
+    final aim = direction(
+      atMostTarget ? GoalDirection.atMost : GoalDirection.atLeast,
+    ).toLowerCase();
+    final which = switch (reading) {
+      GoalReading.latest => tr('latest reading', 'leitura mais recente'),
+      GoalReading.best => tr('best reading', 'melhor leitura'),
+    };
+    final period = switch (cadence) {
+      GoalCadence.week => tr('each week', 'a cada semana'),
+      GoalCadence.month => tr('each month', 'a cada mês'),
+      GoalCadence.quarter => tr('each quarter', 'a cada trimestre'),
+      GoalCadence.year => tr('each year', 'a cada ano'),
+      GoalCadence.fixed => tr('over the period', 'no período'),
+    };
+    final rest = '$aim ${levelValue(unit, value)}, $which, $period';
+    final named = '$name: $rest';
+    return named.length <= GoalTitle.maxLength
+        ? named
+        : '${rest[0].toUpperCase()}${rest.substring(1)}';
   }
 
   String goalSummary(
@@ -584,6 +712,8 @@ class ProgressStrings {
     int tasks, {
     GoalCounted? counted,
     bool limit = false,
+    GoalReading? reading,
+    String? name,
   }) {
     final quantity = goalQuantity(
       kind,
@@ -592,6 +722,8 @@ class ProgressStrings {
       cadence,
       counted: counted,
       limit: limit,
+      reading: reading,
+      name: name,
     );
     if (quantity.isEmpty || tasks == 0) return '';
     return tr(
@@ -736,8 +868,11 @@ class ProgressStrings {
       'Completion rate',
       'Taxa de conclusão',
     ),
-    GoalMeasureKind.level => tr('Level', 'Nível'),
-    GoalMeasureKind.finishedTasks => tr('Finished tasks', 'Tarefas concluídas'),
+    GoalMeasureKind.level => tr('Reach a level', 'Alcançar um nível'),
+    GoalMeasureKind.finishedTasks => tr(
+      'Finished tasks',
+      'Tarefas finalizadas',
+    ),
     GoalMeasureKind.sessions => tr('Sessions', 'Sessões'),
     GoalMeasureKind.activeDays => tr('Active days', 'Dias ativos'),
     GoalMeasureKind.occurrences => tr(
@@ -851,6 +986,10 @@ class ProgressStrings {
   String get pausedBreak => tr('Pause', 'Pausa');
   String get manualBreak => tr('Break', 'Folga');
   String get linkedTasks => tr('Linked tasks', 'Tarefas vinculadas');
+  String get finishedInPeriod =>
+      tr('Finished in this period', 'Finalizadas neste período');
+  String finishedOn(LocalDate date) =>
+      tr('Finished on ${day(date)}', 'Finalizada em ${day(date)}');
   String get unknownTask => tr('Task unavailable', 'Tarefa indisponível');
   String openTask(String title) => tr('Open $title', 'Abrir $title');
   String notice(GoalNoticeKind kind) => switch (kind) {

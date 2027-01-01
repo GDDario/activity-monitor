@@ -59,9 +59,12 @@ class GoalPeriodResult {
   /// `null` for a closed period without a target or reading.
   final GoalResult? result;
 
-  /// Never below zero; `null` without a target or reading.
+  /// Never below zero; `null` without a target or reading, and for a level.
   double? get remaining => switch ((target, actual)) {
-    (final target?, final actual?) => math.max(0, target - actual),
+    (final target?, final actual?) when !isLevel => math.max(
+      0,
+      target - actual,
+    ),
     _ => null,
   };
 
@@ -102,9 +105,11 @@ class GoalProgress {
     this.sourceProblem,
     this.sourceNotice,
     Set<String> contributors = const {},
+    Map<TaskId, LocalDate> finished = const {},
   }) : history = List.unmodifiable(history),
        notices = List.unmodifiable(notices),
-       contributors = Set.unmodifiable(contributors);
+       contributors = Set.unmodifiable(contributors),
+       finished = Map.unmodifiable(finished);
 
   /// The type a goal over a type counts; `null` if it no longer exists.
   final TaskType? sourceType;
@@ -115,6 +120,10 @@ class GoalProgress {
 
   /// The tasks that counted within the span of a goal over a type.
   final Set<String> contributors;
+
+  /// The tasks a finished tasks goal counts in the current period, with the day
+  /// each one was finished.
+  final Map<TaskId, LocalDate> finished;
 
   /// The calendar period containing today, or the single period of a fixed
   /// goal, even after it ended. `null` before the first period begins.
@@ -188,12 +197,16 @@ GoalProgress goalProgress(
   final archived = archivedOn != null && archivedOn.compareTo(today) < 0;
   if (archived) today = archivedOn;
 
+  LocalDateRange measuredOf(_Span span) {
+    final measured = span.measured;
+    return archived && archivedOn.compareTo(measured.end) < 0
+        ? LocalDateRange(measured.start, archivedOn)
+        : measured;
+  }
+
   GoalPeriodResult evaluate(_Span span, {required bool closed}) {
     final target = _targetFor(goal, span.start);
-    var measured = span.measured;
-    if (archived && archivedOn.compareTo(measured.end) < 0) {
-      measured = LocalDateRange(measured.start, archivedOn);
-    }
+    var measured = measuredOf(span);
     if (goal.measure.kind == GoalMeasureKind.completionRate &&
         !closed &&
         today.compareTo(measured.end) < 0) {
@@ -218,7 +231,9 @@ GoalProgress goalProgress(
       target: target,
       actual: actual,
       isLevel: goal.measure.kind == GoalMeasureKind.level,
-      isLimit: goal.measure.direction == GoalDirection.atMost,
+      isLimit:
+          goal.measure.direction == GoalDirection.atMost &&
+          goal.measure.kind != GoalMeasureKind.level,
       planned: counts?.planned,
       completed: counts?.completed,
       result: sourceProblem == null
@@ -267,7 +282,13 @@ GoalProgress goalProgress(
         end,
       );
       final elapsed = total - remainingDays;
-      if (total > 0) expected = current.target! * elapsed / total;
+      if (total > 0) {
+        expected = current.target! * elapsed / total;
+        // A task is only due once the whole of it is.
+        if (goal.measure.kind == GoalMeasureKind.finishedTasks) {
+          expected = expected.floorToDouble();
+        }
+      }
     }
     final remaining = current!.remaining;
     if (supportsPace &&
@@ -314,6 +335,12 @@ GoalProgress goalProgress(
             ),
             startOfDay: startOfDay,
           ),
+    finished:
+        goal.measure.kind != GoalMeasureKind.finishedTasks ||
+            span == null ||
+            sourceProblem != null
+        ? const {}
+        : goalFinishedTasks(goal, activity, measuredOf(span)),
     current: current,
     history: history,
     consistency: _consistency(history),
@@ -434,6 +461,9 @@ GoalResult? _result(
   double? actual, {
   required bool closed,
 }) {
+  if (goal.measure.kind == GoalMeasureKind.level) {
+    return _levelResult(goal, span, target, actual, closed: closed);
+  }
   // These stay open until they close, so a break is told at once.
   if ((goal.measure.direction == GoalDirection.atMost ||
           goal.measure.kind == GoalMeasureKind.completionRate) &&
@@ -462,6 +492,26 @@ GoalResult? _result(
   }
   if (!closed) return GoalResult.inProgress;
   return target == null ? null : GoalResult.notMet;
+}
+
+/// A level is met while its reading satisfies it, also in an open period, and
+/// is never exceeded (REQ-GOL-063).
+GoalResult? _levelResult(
+  Goal goal,
+  _Span span,
+  double? target,
+  double? actual, {
+  required bool closed,
+}) {
+  if (_onBreak(goal, span)) return GoalResult.onBreak;
+  if (target == null || actual == null) {
+    return closed ? null : GoalResult.inProgress;
+  }
+  final reached = goal.measure.direction == GoalDirection.atMost
+      ? actual <= target
+      : actual >= target;
+  if (reached) return GoalResult.met;
+  return closed ? GoalResult.notMet : GoalResult.inProgress;
 }
 
 /// Whether breaks and pauses together cover every day of [span]
@@ -582,7 +632,8 @@ List<GoalNotice> _notices(Goal goal, GoalActivity activity) {
         taskId: link.taskId,
         kind: GoalNoticeKind.taskNoLongerRecordsTime,
       ));
-    } else if (goal.measure.kind == GoalMeasureKind.metric &&
+    } else if ((goal.measure.kind == GoalMeasureKind.metric ||
+            goal.measure.kind == GoalMeasureKind.level) &&
         !_recordsMetric(type, link.metricId!)) {
       notices.add((
         taskId: link.taskId,

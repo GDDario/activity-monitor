@@ -1238,8 +1238,8 @@ void main() {
       );
       expect(_words(tester), [
         endsWith(': 82 kg, No target set'),
-        endsWith(': No reading, Target: 80 kg'),
-        endsWith(': No reading, In progress'),
+        endsWith(': No reading in this period, Target: at least 80 kg'),
+        endsWith(': No reading in this period, In progress'),
       ]);
       expect(_target(0), findsNothing);
       expect(_target(1), findsOneWidget);
@@ -1253,6 +1253,38 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('a level shows its readings against its target', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _overTime(
+          kind: GoalMeasureKind.level,
+          direction: GoalDirection.atMost,
+          [
+            _week(1, actual: 79, target: 78, isLevel: true),
+            _week(
+              0,
+              actual: 78,
+              target: 78,
+              result: GoalResult.met,
+              isLevel: true,
+            ),
+          ],
+        ),
+      );
+      expect(_words(tester), [
+        endsWith(': 79 kg, target 78 kg at most, Needs attention'),
+        endsWith(': 78 kg, target 78 kg at most, Met, In progress'),
+      ]);
+      expect(_bar(0), findsOneWidget);
+      expect(_target(1), findsOneWidget);
+      expect(find.text('Target'), findsOneWidget);
+      expect(find.text('Limit'), findsNothing);
+      // The figure, and the same reading above its bar.
+      expect(find.text('78 kg'), findsNWidgets(2));
     });
 
     testWidgets('no target draws no line and no legend', (tester) async {
@@ -1283,7 +1315,7 @@ void main() {
       );
       expect(_words(tester), [
         endsWith(': 3 of 5 planned, target 80%, 60%, Needs attention'),
-        endsWith(': Nothing planned in this period., Target: 80%, In progress'),
+        endsWith(': Nothing planned in this period, Target: 80%, In progress'),
       ]);
       final baseline = tester.getRect(_bar(0)).bottom;
       expect(

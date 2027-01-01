@@ -26,8 +26,8 @@ void main() {
     addTearDown(creating.dispose);
     var id = 0;
     String newId() => '${id++}';
-    creating.chooseTemplate(panelTemplates.first, 'Overview', newId);
-    creating.chooseTemplate(panelTemplates[1], 'Reading', newId);
+    creating.chooseTemplate(panelTemplate('overview'), 'Overview', newId);
+    creating.chooseTemplate(panelTemplate('reading'), 'Reading', newId);
     expect(creating.name, 'Reading');
     creating.setName('My reading');
     creating.chooseTemplate(null, 'Empty panel', newId);

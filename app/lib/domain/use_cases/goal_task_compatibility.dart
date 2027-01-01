@@ -3,7 +3,15 @@ import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/tracking_metrics.dart';
 
 /// Why a task cannot provide a goal's measure (REQ-GOL-018, REQ-GOL-019).
-enum GoalTaskRefusal { needsDuration, noMetric, onlyReadings, unitMismatch }
+enum GoalTaskRefusal {
+  needsDuration,
+  noMetric,
+  onlyReadings,
+  unitMismatch,
+
+  /// A level already has its task.
+  oneTaskOnly,
+}
 
 /// The numeric metrics a goal can choose on a task: those of the log fields its
 /// current type has. Some, such as exercise repetitions, only exist once [logs],
@@ -33,6 +41,31 @@ List<TrackingMetric> goalRecordedMetrics(
           field,
         ),
   ];
+}
+
+/// The numbers a level can read on a task: the values recorded in the numeric
+/// log fields of its current type, whatever their summary, and the weight of
+/// each exercise once logged.
+List<TrackingMetric> goalLevelMetrics(
+  TrackingSetup setup,
+  List<ActivityLog> logs,
+) => [
+  for (final metric in trackingMetrics(setup, logs, asRecorded: true))
+    if (_isReading(setup, metric)) metric,
+];
+
+/// Whether one of the [metrics] of a task can be read by a level.
+bool hasGoalReading(TrackingSetup setup, List<TrackingMetric> metrics) =>
+    metrics.any((metric) => _isReading(setup, metric));
+
+bool _isReading(TrackingSetup setup, TrackingMetric metric) {
+  final id = metric.id.split(':').first;
+  return setup.type.fields.any(
+    (f) =>
+        f.id == id &&
+        f.scope == FieldScope.log &&
+        (f.numeric || metric.id.endsWith(':weight')),
+  );
 }
 
 // A field's summary may have changed since its last log.
@@ -70,7 +103,8 @@ final suppliedGoalUnits = {
 
 /// Why a task with [setup] and the [metrics] of [goalRecordedMetrics] cannot
 /// provide [measure], or null if it can. Metric goals also need their [unit]; a
-/// blank unit matches only a blank one.
+/// blank unit matches only a blank one. A level takes the [metrics] of
+/// [goalLevelMetrics], and any unit while it has none.
 GoalTaskRefusal? goalTaskRefusal(
   GoalMeasureKind measure,
   String? unit,
@@ -90,7 +124,7 @@ GoalTaskRefusal? goalTaskRefusal(
   GoalMeasureKind.level =>
     metrics.isEmpty
         ? GoalTaskRefusal.noMetric
-        : metrics.any((m) => m.unit == unit)
+        : unit == null || metrics.any((m) => m.unit == unit)
         ? null
         : GoalTaskRefusal.unitMismatch,
   GoalMeasureKind.metric =>

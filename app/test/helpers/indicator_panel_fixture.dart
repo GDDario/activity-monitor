@@ -13,9 +13,8 @@ IndicatorPanel exampleOverview() {
     id: 'overview',
     name: 'Overview',
     period: IndicatorPeriod.week,
-    indicators: panelTemplates.first.buildIndicators(
-      () => 'example-${nextId++}',
-    ),
+    indicators: panelTemplate('overview')
+        .buildIndicators(() => 'example-${nextId++}'),
   );
 }
 
