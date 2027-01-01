@@ -3,65 +3,128 @@ import 'package:app/domain/models/panel_template.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+const _number = IndicatorView.number;
+const _bars = IndicatorView.overTime;
+const _ranking = IndicatorView.ranking;
+const _progress = IndicatorView.progress;
+const _list = IndicatorView.list;
+
+/// Measure, presentation and own period of each indicator of [key].
+List<(IndicatorMeasure, IndicatorView, IndicatorPeriod?)> _contents(
+  String key,
+) => [
+  for (final i in panelTemplate(key).buildIndicators(() => 'id'))
+    (i.measure, i.view, i.period),
+];
+
 void main() {
-  test(
-    'templates provide the specified measures in order with valid indicators',
-    () {
-      final expected = <String, List<IndicatorMeasure>>{
-        'overview': [
-          IndicatorMeasure.completedTasks,
-          IndicatorMeasure.completionRate,
-          IndicatorMeasure.trackedTime,
-          IndicatorMeasure.activeDays,
-          IndicatorMeasure.trackedTime,
-          IndicatorMeasure.completedTasks,
-          IndicatorMeasure.goalsReached,
-        ],
-        'reading': [
-          IndicatorMeasure.field,
-          IndicatorMeasure.trackedTime,
-          IndicatorMeasure.sessions,
-          IndicatorMeasure.activeDays,
-          IndicatorMeasure.field,
-          IndicatorMeasure.field,
-        ],
-        'focusAndStudy': [
-          IndicatorMeasure.trackedTime,
-          IndicatorMeasure.sessions,
-          IndicatorMeasure.activeDays,
-          IndicatorMeasure.trackedTime,
-          IndicatorMeasure.trackedTime,
-          IndicatorMeasure.trackedTime,
-        ],
-        'goals': [
-          IndicatorMeasure.goalsReached,
-          IndicatorMeasure.goalsReached,
-          IndicatorMeasure.completedTasks,
-          IndicatorMeasure.trackedTime,
-        ],
-        'operations': [
-          IndicatorMeasure.completionRate,
-          IndicatorMeasure.completedTasks,
-          IndicatorMeasure.trackedTime,
-          IndicatorMeasure.completionRate,
-          IndicatorMeasure.completedTasks,
-          IndicatorMeasure.completedTasks,
-        ],
-      };
-      var id = 0;
-      expect(panelTemplates.map((t) => t.key), expected.keys);
-      for (final template in panelTemplates) {
-        final indicators = template.buildIndicators(() => '${id++}');
-        expect(indicators.map((i) => i.measure), expected[template.key]);
-        expect(indicators.map((i) => i.id).toSet().length, indicators.length);
+  test('templates are ordered by group, each with its period', () {
+    expect(
+      [for (final t in panelTemplates) (t.group, t.key, t.period)],
+      [
+        (TemplateGroup.direction, 'strategy', IndicatorPeriod.quarter),
+        (TemplateGroup.management, 'weeklyReview', IndicatorPeriod.week),
+        (TemplateGroup.dayToDay, 'operations', IndicatorPeriod.day),
+        (TemplateGroup.subject, 'overview', IndicatorPeriod.week),
+        (TemplateGroup.subject, 'reading', IndicatorPeriod.month),
+        (TemplateGroup.subject, 'focusAndStudy', IndicatorPeriod.week),
+        (TemplateGroup.subject, 'goals', IndicatorPeriod.month),
+      ],
+    );
+  });
+
+  test('every template builds valid indicators with their own ids', () {
+    var id = 0;
+    for (final template in panelTemplates) {
+      final indicators = template.buildIndicators(() => '${id++}');
+      expect(indicators.map((i) => i.id).toSet().length, indicators.length);
+      IndicatorPanel(
+        id: template.key,
+        name: template.key,
+        period: template.period,
+        indicators: indicators,
+      );
+      for (final indicator in indicators) {
+        expect(indicator.wide, requiresWideIndicator(indicator.view));
       }
-    },
-  );
+    }
+  });
+
+  test('strategy follows goals and the quarter', () {
+    expect(_contents('strategy'), [
+      (IndicatorMeasure.goalsReached, _list, null),
+      (IndicatorMeasure.goalsReached, _number, null),
+      (IndicatorMeasure.completionRate, _bars, null),
+      (IndicatorMeasure.trackedTime, _ranking, null),
+      (IndicatorMeasure.completedTasks, _bars, IndicatorPeriod.year),
+    ]);
+  });
+
+  test('weekly review looks at the week and what is waiting', () {
+    expect(_contents('weeklyReview'), [
+      (IndicatorMeasure.completionRate, _bars, null),
+      (IndicatorMeasure.completedTasks, _number, null),
+      (IndicatorMeasure.trackedTime, _bars, null),
+      (IndicatorMeasure.completedTasks, _ranking, null),
+      (IndicatorMeasure.overdueTasks, _ranking, null),
+      (IndicatorMeasure.goalsReached, _list, null),
+    ]);
+  });
+
+  test('operations works through the day', () {
+    expect(_contents('operations'), [
+      (IndicatorMeasure.openTasks, _number, null),
+      (IndicatorMeasure.overdueTasks, _list, null),
+      (IndicatorMeasure.completionRate, _progress, null),
+      (IndicatorMeasure.completedTasks, _number, null),
+      (IndicatorMeasure.trackedTime, _number, null),
+      (IndicatorMeasure.completionRate, _progress, IndicatorPeriod.week),
+    ]);
+  });
+
+  test('the templates by subject keep their indicators', () {
+    expect(_contents('overview'), [
+      (IndicatorMeasure.completedTasks, _number, null),
+      (IndicatorMeasure.completionRate, _progress, null),
+      (IndicatorMeasure.trackedTime, _number, null),
+      (IndicatorMeasure.activeDays, _number, null),
+      (IndicatorMeasure.trackedTime, _bars, null),
+      (IndicatorMeasure.completedTasks, _ranking, null),
+      (IndicatorMeasure.goalsReached, _list, null),
+    ]);
+    expect(
+      [for (final c in _contents('reading')) c.$1],
+      [
+        IndicatorMeasure.field,
+        IndicatorMeasure.trackedTime,
+        IndicatorMeasure.sessions,
+        IndicatorMeasure.activeDays,
+        IndicatorMeasure.field,
+        IndicatorMeasure.field,
+      ],
+    );
+    expect(
+      [for (final c in _contents('focusAndStudy')) c.$1],
+      [
+        IndicatorMeasure.trackedTime,
+        IndicatorMeasure.sessions,
+        IndicatorMeasure.activeDays,
+        IndicatorMeasure.trackedTime,
+        IndicatorMeasure.trackedTime,
+        IndicatorMeasure.trackedTime,
+      ],
+    );
+    expect(_contents('goals'), [
+      (IndicatorMeasure.goalsReached, _number, null),
+      (IndicatorMeasure.goalsReached, _list, null),
+      (IndicatorMeasure.completedTasks, _number, null),
+      (IndicatorMeasure.trackedTime, _number, null),
+    ]);
+  });
+
   test('reading uses built-in book and current-page identifiers', () {
     final book = builtinTaskTypes().singleWhere((t) => t.name == 'Book');
-    final reading = panelTemplates
-        .singleWhere((t) => t.key == 'reading')
-        .buildIndicators(() => 'id');
+    final reading = panelTemplate('reading').buildIndicators(() => 'id');
     expect(reading.every((i) => i.source.id == book.id), isTrue);
     expect(
       reading
@@ -69,27 +132,5 @@ void main() {
           .every((i) => i.fieldId == 'currentPage' && i.fieldTypeId == book.id),
       isTrue,
     );
-  });
-  test('overview and operations show completion rates against their whole', () {
-    final rates = [
-      for (final template in [panelTemplates.first, panelTemplates.last])
-        for (final indicator in template.buildIndicators(() => 'id'))
-          if (indicator.measure == IndicatorMeasure.completionRate)
-            indicator.view,
-    ];
-    expect(rates, List.filled(3, IndicatorView.progress));
-  });
-
-  test('goal lists and operation period overrides match the template', () {
-    final overview = panelTemplates.first.buildIndicators(() => 'id');
-    final goals = panelTemplates
-        .singleWhere((t) => t.key == 'goals')
-        .buildIndicators(() => 'id');
-    final operations = panelTemplates.last.buildIndicators(() => 'id');
-    expect(overview.last.view, IndicatorView.list);
-    expect(goals[1].view, IndicatorView.list);
-    expect(operations[3].period, IndicatorPeriod.month);
-    expect(operations[4].period, IndicatorPeriod.week);
-    expect(operations[5].period, IndicatorPeriod.month);
   });
 }

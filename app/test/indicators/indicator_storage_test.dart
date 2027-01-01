@@ -79,6 +79,50 @@ void main() {
     initializeDatabaseAtPath(path);
   });
 
+  test('a panel of the previous Operations stays as it was', () async {
+    Indicator item(
+      String id,
+      IndicatorMeasure measure,
+      IndicatorView view, [
+      IndicatorPeriod? period,
+    ]) => Indicator(
+      id: id,
+      measure: measure,
+      source: const IndicatorSource.everything(),
+      view: view,
+      period: period,
+      wide: requiresWideIndicator(view),
+    );
+    const rate = IndicatorMeasure.completionRate;
+    const done = IndicatorMeasure.completedTasks;
+    final indicators = [
+      item('a', rate, IndicatorView.progress),
+      item('b', done, IndicatorView.number),
+      item('c', IndicatorMeasure.trackedTime, IndicatorView.number),
+      item('d', rate, IndicatorView.progress, IndicatorPeriod.month),
+      item('e', done, IndicatorView.overTime, IndicatorPeriod.week),
+      item('f', done, IndicatorView.ranking, IndicatorPeriod.month),
+    ];
+    await open().savePanel(
+      IndicatorPanel(
+        id: 'operations',
+        name: 'Operations',
+        period: IndicatorPeriod.day,
+        indicators: indicators,
+      ),
+    );
+
+    initializeDatabaseAtPath(path);
+    final kept = (await open().loadPanels()).single;
+
+    expect(kept.name, 'Operations');
+    expect(kept.period, IndicatorPeriod.day);
+    expect(
+      kept.indicators.map((i) => (i.id, i.measure, i.view, i.period, i.wide)),
+      indicators.map((i) => (i.id, i.measure, i.view, i.period, i.wide)),
+    );
+  });
+
   test('the provider opens the initialized database', () async {
     final container = ProviderContainer(
       overrides: [

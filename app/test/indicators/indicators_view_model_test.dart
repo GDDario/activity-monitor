@@ -78,7 +78,10 @@ void main() {
   });
   test('using a template saves and selects its independent panel', () async {
     await model.load();
-    expect(await model.useTemplate(panelTemplates.first, 'Overview'), isNull);
+    expect(
+      await model.useTemplate(panelTemplate('overview'), 'Overview'),
+      isNull,
+    );
     await pumpEventQueue();
     expect(model.selectedPanel?.name, 'Overview');
     expect(model.selectedPanel?.indicators, hasLength(7));
@@ -389,7 +392,7 @@ void main() {
   test('a failed write reports its code', () async {
     panels.failure = 'storageUnavailable';
     expect(
-      await model.useTemplate(panelTemplates.first, 'Overview'),
+      await model.useTemplate(panelTemplate('overview'), 'Overview'),
       'storageUnavailable',
     );
   });
@@ -397,7 +400,7 @@ void main() {
   test('creating a panel triggers one refresh', () async {
     await model.load();
     panels.loads = 0;
-    await model.useTemplate(panelTemplates.first, 'Overview');
+    await model.useTemplate(panelTemplate('overview'), 'Overview');
     await pumpEventQueue();
     expect(panels.loads, 1);
   });
