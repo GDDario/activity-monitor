@@ -179,7 +179,8 @@ development profile to create a fresh database.
 **Indicators** shows panels of chosen numbers: completed tasks, completion rate,
 tracked time, sessions, active days, progress fields such as pages read, and goals.
 Start from a template or an empty panel, and use **Customize** to add, order, size
-and remove indicators. **Display** fills the window with one panel and keeps it up
+and remove indicators. Templates are grouped by direction, management, day to day
+and subject. **Display** fills the window with one panel and keeps it up
 to date. Values are calculated from recorded activity and are never stored.
 
 ## Task types, custom fields, and activity metrics

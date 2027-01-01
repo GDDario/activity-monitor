@@ -7,6 +7,7 @@ import 'package:app/ui/core/widgets/editor_dialog.dart';
 import 'package:app/ui/indicators/indicator_strings.dart';
 import 'package:app/ui/indicators/view_models/panel_editor_view_model.dart';
 import 'package:app/ui/indicators/widgets/indicator_editor_frame.dart';
+import 'package:app/ui/indicators/widgets/template_section.dart';
 
 class PanelEditorSheet extends StatefulWidget {
   const PanelEditorSheet({super.key, required this.model, required this.newId});
@@ -135,36 +136,63 @@ class _TemplateChoices extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = IndicatorStrings.of(context);
-    final theme = Theme.of(context).textTheme;
-    final title = theme.bodyMedium?.copyWith(fontWeight: FontWeight.w600);
-    final caption = theme.bodySmall?.copyWith(
-      color: ActivityPalette.of(context).subtleText,
-    );
     return RadioGroup<String>(
       groupValue: selected?.key ?? 'empty',
       onChanged: onChanged,
       child: _column([
-        for (final template in panelTemplates)
-          IndicatorChoiceCard(
-            value: template.key,
-            selected: selected == template,
-            title: Wrap(
-              spacing: 10,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(strings.templateName(template), style: title),
-                Text(strings.byPeriod(template.period), style: caption),
-              ],
-            ),
-            subtitle: Text(strings.templatePurpose(template), style: caption),
+        for (final group in TemplateGroup.values)
+          TemplateSection(
+            group: group,
+            child: _column([
+              for (final template in templatesIn(group))
+                _choice(
+                  context,
+                  value: template.key,
+                  selected: selected == template,
+                  name: strings.templateName(template),
+                  period: strings.byPeriod(template.period),
+                  purpose: strings.templatePurpose(template),
+                ),
+            ], spacing: 10),
           ),
-        IndicatorChoiceCard(
+        _choice(
+          context,
           value: 'empty',
           selected: selected == null,
-          title: Text(strings.emptyPanel, style: title),
-          subtitle: Text(strings.emptyPurpose, style: caption),
+          name: strings.emptyPanel,
+          purpose: strings.emptyPurpose,
         ),
-      ], spacing: 10),
+      ]),
+    );
+  }
+
+  Widget _choice(
+    BuildContext context, {
+    required String value,
+    required bool selected,
+    required String name,
+    required String purpose,
+    String? period,
+  }) {
+    final theme = Theme.of(context).textTheme;
+    final caption = theme.bodySmall?.copyWith(
+      color: ActivityPalette.of(context).subtleText,
+    );
+    return IndicatorChoiceCard(
+      value: value,
+      selected: selected,
+      title: Wrap(
+        spacing: 10,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            name,
+            style: theme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          if (period != null) Text(period, style: caption),
+        ],
+      ),
+      subtitle: Text(purpose, style: caption),
     );
   }
 }

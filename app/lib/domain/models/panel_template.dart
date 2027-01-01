@@ -1,9 +1,13 @@
 import 'package:app/domain/models/indicator.dart';
 import 'package:app/domain/models/task_tracking.dart';
 
+/// The question a template answers. Only the offer of templates shows it.
+enum TemplateGroup { direction, management, dayToDay, subject }
+
 class PanelTemplate {
-  const PanelTemplate(this.key, this.period, this._definitions);
+  const PanelTemplate(this.key, this.group, this.period, this._definitions);
   final String key;
+  final TemplateGroup group;
   final IndicatorPeriod period;
   final List<_Definition> _definitions;
 
@@ -42,7 +46,80 @@ class _Definition {
 
 const _book = IndicatorSource.type(builtinBookTypeId);
 const panelTemplates = <PanelTemplate>[
-  PanelTemplate('overview', IndicatorPeriod.week, [
+  PanelTemplate('strategy', TemplateGroup.direction, IndicatorPeriod.quarter, [
+    _Definition(
+      IndicatorMeasure.goalsReached,
+      view: IndicatorView.list,
+      wide: true,
+    ),
+    _Definition(IndicatorMeasure.goalsReached),
+    _Definition(
+      IndicatorMeasure.completionRate,
+      view: IndicatorView.overTime,
+      wide: true,
+    ),
+    _Definition(
+      IndicatorMeasure.trackedTime,
+      view: IndicatorView.ranking,
+      wide: true,
+    ),
+    _Definition(
+      IndicatorMeasure.completedTasks,
+      view: IndicatorView.overTime,
+      wide: true,
+      period: IndicatorPeriod.year,
+    ),
+  ]),
+  PanelTemplate(
+    'weeklyReview',
+    TemplateGroup.management,
+    IndicatorPeriod.week,
+    [
+      _Definition(
+        IndicatorMeasure.completionRate,
+        view: IndicatorView.overTime,
+        wide: true,
+      ),
+      _Definition(IndicatorMeasure.completedTasks),
+      _Definition(
+        IndicatorMeasure.trackedTime,
+        view: IndicatorView.overTime,
+        wide: true,
+      ),
+      _Definition(
+        IndicatorMeasure.completedTasks,
+        view: IndicatorView.ranking,
+        wide: true,
+      ),
+      _Definition(
+        IndicatorMeasure.overdueTasks,
+        view: IndicatorView.ranking,
+        wide: true,
+      ),
+      _Definition(
+        IndicatorMeasure.goalsReached,
+        view: IndicatorView.list,
+        wide: true,
+      ),
+    ],
+  ),
+  PanelTemplate('operations', TemplateGroup.dayToDay, IndicatorPeriod.day, [
+    _Definition(IndicatorMeasure.openTasks),
+    _Definition(
+      IndicatorMeasure.overdueTasks,
+      view: IndicatorView.list,
+      wide: true,
+    ),
+    _Definition(IndicatorMeasure.completionRate, view: IndicatorView.progress),
+    _Definition(IndicatorMeasure.completedTasks),
+    _Definition(IndicatorMeasure.trackedTime),
+    _Definition(
+      IndicatorMeasure.completionRate,
+      view: IndicatorView.progress,
+      period: IndicatorPeriod.week,
+    ),
+  ]),
+  PanelTemplate('overview', TemplateGroup.subject, IndicatorPeriod.week, [
     _Definition(IndicatorMeasure.completedTasks),
     _Definition(IndicatorMeasure.completionRate, view: IndicatorView.progress),
     _Definition(IndicatorMeasure.trackedTime),
@@ -63,7 +140,7 @@ const panelTemplates = <PanelTemplate>[
       wide: true,
     ),
   ]),
-  PanelTemplate('reading', IndicatorPeriod.month, [
+  PanelTemplate('reading', TemplateGroup.subject, IndicatorPeriod.month, [
     _Definition(
       IndicatorMeasure.field,
       source: _book,
@@ -90,7 +167,7 @@ const panelTemplates = <PanelTemplate>[
       wide: true,
     ),
   ]),
-  PanelTemplate('focusAndStudy', IndicatorPeriod.week, [
+  PanelTemplate('focusAndStudy', TemplateGroup.subject, IndicatorPeriod.week, [
     _Definition(IndicatorMeasure.trackedTime),
     _Definition(IndicatorMeasure.sessions),
     _Definition(IndicatorMeasure.activeDays),
@@ -109,7 +186,7 @@ const panelTemplates = <PanelTemplate>[
       source: IndicatorSource.type(builtinStudyTypeId),
     ),
   ]),
-  PanelTemplate('goals', IndicatorPeriod.month, [
+  PanelTemplate('goals', TemplateGroup.subject, IndicatorPeriod.month, [
     _Definition(IndicatorMeasure.goalsReached),
     _Definition(
       IndicatorMeasure.goalsReached,
@@ -119,26 +196,12 @@ const panelTemplates = <PanelTemplate>[
     _Definition(IndicatorMeasure.completedTasks),
     _Definition(IndicatorMeasure.trackedTime),
   ]),
-  PanelTemplate('operations', IndicatorPeriod.day, [
-    _Definition(IndicatorMeasure.completionRate, view: IndicatorView.progress),
-    _Definition(IndicatorMeasure.completedTasks),
-    _Definition(IndicatorMeasure.trackedTime),
-    _Definition(
-      IndicatorMeasure.completionRate,
-      view: IndicatorView.progress,
-      period: IndicatorPeriod.month,
-    ),
-    _Definition(
-      IndicatorMeasure.completedTasks,
-      view: IndicatorView.overTime,
-      wide: true,
-      period: IndicatorPeriod.week,
-    ),
-    _Definition(
-      IndicatorMeasure.completedTasks,
-      view: IndicatorView.ranking,
-      wide: true,
-      period: IndicatorPeriod.month,
-    ),
-  ]),
+];
+
+PanelTemplate panelTemplate(String key) =>
+    panelTemplates.singleWhere((template) => template.key == key);
+
+List<PanelTemplate> templatesIn(TemplateGroup group) => [
+  for (final template in panelTemplates)
+    if (template.group == group) template,
 ];

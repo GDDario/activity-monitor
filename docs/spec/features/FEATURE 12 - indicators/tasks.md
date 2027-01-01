@@ -262,6 +262,24 @@ localized tiles.
 - [x] Update the plan and design reference.
 - [x] Run formatting, analysis and tests; validate the acceptance criteria.
 
+## Task 17: Templates for direction, management and day to day
+
+**What to build:** Group the templates by the question they answer, add Strategy
+and Weekly review, and change Operations.
+**Acceptance criteria:** AC-IND-060 to 064.
+**Dependencies:** Tasks 13 and 14
+
+- [x] Test the groups, order, periods and indicators of every template.
+- [x] Test the headings, their semantics and contents on the first visit and in
+      New panel, in both languages.
+- [x] Test that using each new or changed template saves its panel.
+- [x] Test that a stored panel of the previous Operations is unchanged.
+- [x] Add the group to the templates and change their contents.
+- [x] Add the shared group headings, names and purposes in both languages.
+- [x] Add a panel of each new or changed template to the fit matrix.
+- [x] Update the plan, architecture, design reference and README.
+- [x] Run format, analysis and the test suite; verify the acceptance criteria.
+
 ## Review checkpoint
 
 Before relying on the numbers, use the Overview panel for a few days beside Progress
@@ -288,9 +306,9 @@ chosen instead.
    Options: the whole previous period; or the same point with an arrow and the
    difference in percent. Suggested: keep.
    Assumption answer: Pending
-4. Assumption: I03. The five templates and their contents (REQ-IND-004) — Impact: MEDIUM
-   Options: change some; or add others, such as Exercise or Weekly review. Suggested:
-   use the five for a week first.
+4. Assumption: I03. The seven templates and their contents (REQ-IND-004) — Impact: MEDIUM
+   Options: change some; or add others, such as Exercise. Suggested: use them for a
+   week first.
    Assumption answer: Pending
 5. Assumption: I07. Display mode fills the window with one panel — Impact: MEDIUM
    Options: alternate between chosen panels (suggested next); or real full screen, which

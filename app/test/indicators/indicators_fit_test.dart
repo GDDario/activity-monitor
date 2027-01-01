@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:app/domain/models/indicator.dart';
 import 'package:app/domain/models/goal.dart';
+import 'package:app/domain/models/panel_template.dart';
 import 'package:app/domain/use_cases/goal_progress.dart';
 import 'package:app/domain/use_cases/measure_indicators.dart';
 import 'package:app/domain/value_objects/indicator_span.dart';
@@ -384,6 +385,42 @@ Future<Finder> _readEveryTile(
   return list;
 }
 
+/// Opens a panel made from the template [key], calculated as the application
+/// does, and scrolls through it.
+Future<void> _readTemplatePanel(
+  WidgetTester tester,
+  FitConfig c,
+  String key,
+) async {
+  _reduceMotion(tester);
+  final template = panelTemplate(key);
+  var id = 0;
+  final app = WideApp()
+    ..panels.items.add(
+      IndicatorPanel(
+        id: 'panel',
+        name: _long,
+        period: template.period,
+        indicators: template.buildIndicators(() => '${id++}'),
+      ),
+    );
+  await app.pump(tester, size: c.size, pt: c.pt, dark: c.dark, scale: c.scale);
+  await app.go(tester, '/indicators');
+  _expectReadable(tester);
+  final list = find
+      .descendant(
+        of: find.byKey(const PageStorageKey('indicators-panel')),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+  final position = tester.state<ScrollableState>(list).position;
+  while (position.extentAfter > 0) {
+    position.jumpTo((position.pixels + 250).clamp(0, position.maxScrollExtent));
+    await tester.pumpAndSettle();
+    _expectReadable(tester);
+  }
+}
+
 Future<void> _display(
   WidgetTester tester,
   FitConfig c,
@@ -519,6 +556,8 @@ final _screens = <String, Future<void> Function(WidgetTester, FitConfig)>{
       buttonLabelled(inLanguage(c, 'Delete panel', 'Excluir painel')),
     ]);
   },
+  for (final key in ['strategy', 'weeklyReview', 'operations'])
+    'Panel from $key': (tester, c) => _readTemplatePanel(tester, c, key),
   'Indicators first visit': (tester, c) async {
     await _open(tester, c);
     _expectReadable(tester);
