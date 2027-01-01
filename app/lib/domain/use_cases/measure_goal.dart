@@ -20,6 +20,7 @@ class GoalActivity {
     this.occurrences = const [],
     this.slots = const [],
     this.schedules = const [],
+    this.types,
   });
   final List<ActivityLog> logs;
 
@@ -30,19 +31,60 @@ class GoalActivity {
   final List<CompletedOccurrence> occurrences;
   final List<OccurrenceSlot> slots;
   final List<TaskScheduleSnapshot> schedules;
+
+  /// The task types that exist, by id, needed by goals over a type, for which
+  /// [setups] must then hold every task. `null` if they were not read.
+  final Map<String, TaskType>? types;
+}
+
+/// Why a goal over a task type cannot be measured (REQ-GOL-056).
+enum GoalSourceProblem { type, field }
+
+/// `null` for a goal over chosen tasks, and while types are not read.
+GoalSourceProblem? goalSourceProblem(Goal goal, GoalActivity activity) {
+  final typeId = goal.sourceTypeId;
+  final types = activity.types;
+  if (typeId == null || types == null) return null;
+  final type = types[typeId];
+  if (type == null) return GoalSourceProblem.type;
+  final fieldId = goal.sourceFieldId;
+  return fieldId != null && totalField(type, fieldId, activity.logs) == null
+      ? GoalSourceProblem.field
+      : null;
+}
+
+/// Whether [goal] can be measured from [activity].
+bool goalSourceReadable(Goal goal, GoalActivity activity) =>
+    goal.sourceTypeId == null ||
+    activity.types != null && goalSourceProblem(goal, activity) == null;
+
+/// The tasks [goal] counts: the linked ones, or those of its source type among
+/// [setups] (REQ-GOL-055). A number also counts what a task recorded under the
+/// type before it got another one.
+Set<String> goalTaskIds(Goal goal, Map<TaskId, TrackingSetup> setups) {
+  final type = goal.sourceTypeId;
+  if (type == null) return {for (final link in goal.tasks) link.taskId.value};
+  return {
+    for (final MapEntry(key: id, value: setup) in setups.entries)
+      if (setup.type.id == type ||
+          goal.sourceFieldId != null &&
+              setup.history.any((s) => s.type.id == type))
+        id.value,
+  };
 }
 
 /// What [goal] counts within [period] (REQ-GOL-028 to REQ-GOL-033), in seconds
 /// for time goals.
 ///
-/// Only linked tasks count, and only on dates inside the goal's span and outside
-/// its breaks and pauses (REQ-GOL-027).
+/// Only the tasks of [goalTaskIds] count, and only on dates inside the goal's
+/// span and outside its breaks and pauses (REQ-GOL-027).
 double? measureGoal(
   Goal goal,
   GoalActivity activity,
   LocalDateRange period, {
   StartOfDay startOfDay = deviceStartOfDay,
 }) {
+  if (!goalSourceReadable(goal, activity)) return null;
   if (goal.measure.kind == GoalMeasureKind.completionRate) {
     final counts = goalOccurrenceCounts(goal, activity, period);
     return counts.planned == 0 ? null : counts.completed / counts.planned * 100;
@@ -51,7 +93,6 @@ double? measureGoal(
       goal.measure.kind == GoalMeasureKind.finishedTasks) {
     return null;
   }
-  if (goal.sourceTypeId != null) return null;
   return sumContributions(
     goal.measure.kind,
     goalContributions(goal, activity, period, startOfDay: startOfDay).values,
@@ -71,14 +112,15 @@ double sumContributions(GoalMeasureKind kind, Iterable<double> values) {
 /// The parts of what [measureGoal] adds up, each under a key naming the
 /// recorded activity it comes from. Goals of one measure and unit that count the
 /// same activity from the same [activity] use the same key, so merging their
-/// maps counts it once (REQ-GOL-039).
+/// maps counts it once (REQ-GOL-039). [only] narrows the tasks counted.
 Map<Object, double> goalContributions(
   Goal goal,
   GoalActivity activity,
   LocalDateRange period, {
   StartOfDay startOfDay = deviceStartOfDay,
+  Set<String>? only,
 }) {
-  final tasks = {for (final link in goal.tasks) link.taskId.value};
+  final tasks = only ?? goalTaskIds(goal, activity.setups);
   final logs = activity.logs.where((log) => tasks.contains(log.taskId));
   bool counts(LocalDate date) => period.contains(date) && _inSpan(goal, date);
   bool startCounts(DateTime instant) =>
@@ -116,18 +158,84 @@ Map<Object, double> goalContributions(
           if (tasks.contains(o.taskId.value) && counts(o.effectiveDate)) i: 1,
       };
     case GoalMeasureKind.metric:
+      // The whole history is derived before filtering, because values such
+      // as pages read depend on earlier logs.
       return {
-        for (final link in goal.tasks)
-          // The whole history is derived before filtering, because values such
-          // as pages read depend on earlier logs.
-          for (final (i, point)
-              in (linkedMetric(link, activity)?.points ?? const <MetricPoint>[])
-                  .indexed)
+        for (final (taskId, metricId, points) in _numbers(
+          goal,
+          activity,
+          tasks,
+        ))
+          for (final (i, point) in points.indexed)
             if (startCounts(point.at))
-              (link.taskId, link.metricId, i): point.value,
+              // One log can yield several values, told apart by position.
+              (taskId, metricId, point.logId, _position(points, i)):
+                  point.value,
       };
   }
 }
+
+/// What the number of [goal] reads from each of [tasks].
+Iterable<(TaskId, String, List<MetricPoint>)> _numbers(
+  Goal goal,
+  GoalActivity activity,
+  Set<String> tasks,
+) sync* {
+  if (goal.sourceTypeId case final type?) {
+    final field = goal.sourceFieldId!;
+    final byTask = <String, List<ActivityLog>>{};
+    for (final log in activity.logs) {
+      if (tasks.contains(log.taskId)) (byTask[log.taskId] ??= []).add(log);
+    }
+    for (final MapEntry(key: id, value: logs) in byTask.entries) {
+      final taskId = TaskId(id);
+      final points = typeFieldPoints(
+        field,
+        activity.setups[taskId] ?? TrackingSetup(),
+        typeFieldLogs(type, field, logs),
+      );
+      yield (taskId, field, points);
+    }
+    return;
+  }
+  for (final link in goal.tasks) {
+    if (!tasks.contains(link.taskId.value)) continue;
+    yield (
+      link.taskId,
+      link.metricId!,
+      linkedMetric(link, activity)?.points ?? const [],
+    );
+  }
+}
+
+int _position(List<MetricPoint> points, int index) {
+  var position = 0;
+  while (position < index &&
+      points[index - position - 1].logId == points[index].logId) {
+    position++;
+  }
+  return position;
+}
+
+/// The tasks of [goal] with something counted within [period].
+Set<String> goalContributors(
+  Goal goal,
+  GoalActivity activity,
+  LocalDateRange period, {
+  StartOfDay startOfDay = deviceStartOfDay,
+}) => {
+  for (final id in goalTaskIds(goal, activity.setups))
+    if (goal.measure.kind == GoalMeasureKind.completionRate
+        ? goalOccurrenceCounts(goal, activity, period, only: {id}).planned > 0
+        : goalContributions(
+            goal,
+            activity,
+            period,
+            startOfDay: startOfDay,
+            only: {id},
+          ).values.any((value) => value > 0))
+      id,
+};
 
 /// The metric chosen by [link], derived from the task's logs in [activity];
 /// null when neither its setup nor its logs have it.
@@ -151,9 +259,10 @@ bool _inSpan(Goal goal, LocalDate date) {
 OccurrenceCounts goalOccurrenceCounts(
   Goal goal,
   GoalActivity activity,
-  LocalDateRange period,
-) => countOccurrences(
-  taskIds: {for (final link in goal.tasks) link.taskId.value},
+  LocalDateRange period, {
+  Set<String>? only,
+}) => countOccurrences(
+  taskIds: only ?? goalTaskIds(goal, activity.setups),
   slots: activity.slots,
   schedules: activity.schedules,
   range: period,

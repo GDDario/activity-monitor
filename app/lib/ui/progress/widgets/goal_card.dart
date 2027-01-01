@@ -55,9 +55,9 @@ class GoalCard extends StatelessWidget {
                   style: theme.textTheme.bodyMedium,
                 ),
               if (current != null) ..._period(context, current),
-              if (goal.tasks.isEmpty)
+              if (strings.sourceLine(goal, progress) case final line?)
                 Text(
-                  strings.noTasks,
+                  line,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: palette.mutedInk,
                   ),

@@ -4,9 +4,12 @@ import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 
 class MetricPoint {
-  const MetricPoint(this.at, this.value);
+  const MetricPoint(this.at, this.value, [this.logId]);
   final DateTime at;
   final double value;
+
+  /// The log the value comes from.
+  final String? logId;
 }
 
 class TrackingMetric {
@@ -60,6 +63,67 @@ bool trackingMetricIsWhole(TrackingField field) =>
     field.whole ||
     field.kind == FieldKind.episodes ||
     field.kind == FieldKind.checklist;
+
+/// Whether the values recorded in a log field can be counted (REQ-IND-008).
+bool isRecordedField(TaskType type, TrackingField field) =>
+    field.scope == FieldScope.log &&
+    field.id != type.sessionDurationField?.id &&
+    (field.numeric ||
+        field.kind == FieldKind.episodes ||
+        field.kind == FieldKind.checklist);
+
+TrackingField? recordedField(TaskType type, String fieldId) => type.fields
+    .where((field) => field.id == fieldId && isRecordedField(type, field))
+    .firstOrNull;
+
+/// The field [fieldId] of [type] as one that adds up: the type's own while it
+/// does, otherwise as one of the [logs] recorded it; null if neither does.
+({TaskType type, TrackingField field})? totalField(
+  TaskType type,
+  String fieldId,
+  Iterable<ActivityLog> logs,
+) {
+  ({TaskType type, TrackingField field})? under(TaskType candidate) {
+    final field = recordedField(candidate, fieldId);
+    return field?.summary == MetricSummary.total
+        ? (type: candidate, field: field!)
+        : null;
+  }
+
+  if (under(type) case final own?) return own;
+  for (final log in typeFieldLogs(type.id, fieldId, logs)) {
+    if (under(log.type) case final recorded?) return recorded;
+  }
+  return null;
+}
+
+/// The logs holding a value of [fieldId] recorded under the type [typeId].
+List<ActivityLog> typeFieldLogs(
+  String typeId,
+  String fieldId,
+  Iterable<ActivityLog> logs,
+) => [
+  for (final log in logs)
+    if (log.type.id == typeId &&
+        log.values[fieldId] != null &&
+        recordedField(log.type, fieldId) != null)
+      log,
+];
+
+/// The values of [fieldId] in one task's [recorded] logs, which are those of
+/// [typeFieldLogs]. Indicators and goals both read a type's number this way.
+List<MetricPoint> typeFieldPoints(
+  String fieldId,
+  TrackingSetup setup,
+  List<ActivityLog> recorded,
+) {
+  if (recorded.isEmpty) return const [];
+  return trackingMetrics(
+        setup,
+        recorded,
+      ).where((m) => m.id == fieldId).firstOrNull?.points ??
+      const [];
+}
 
 Map<String, String> validateTrackingHistory(
   TrackingSetup setup,
@@ -126,7 +190,7 @@ List<TrackingMetric> trackingMetrics(
   }
   void add(
     TrackingField f,
-    DateTime at,
+    ActivityLog log,
     num value, {
     String? suffix,
     String? label,
@@ -138,7 +202,9 @@ List<TrackingMetric> trackingMetrics(
     builtins[id] = currentBuiltin;
     labels[id] = label ?? f.label;
     units[id] = unit ?? f.measuredUnit;
-    (points[id] ??= []).add(MetricPoint(at, value.toDouble()));
+    (points[id] ??= []).add(
+      MetricPoint(log.recordedAt, value.toDouble(), log.id),
+    );
   }
 
   for (final f in setup.type.fields.where(
@@ -159,14 +225,14 @@ List<TrackingMetric> trackingMetrics(
           final name = trackingMetricName(log.type, f);
           add(
             f,
-            log.recordedAt,
+            log,
             math.max(0, v - before),
             label: name.label,
             unit: name.unit,
           );
           pageByType[log.type.id] = v;
         } else {
-          add(f, log.recordedAt, v);
+          add(f, log, v);
         }
       } else if (f.kind == FieldKind.episodes && v is List) {
         final seen = seenUnits.putIfAbsent(f.id, () => {});
@@ -174,13 +240,13 @@ List<TrackingMetric> trackingMetrics(
         for (final item in v.cast<Map>()) {
           if (seen.add('${item['season'] ?? 1}:${item['episode']}')) count++;
         }
-        add(f, log.recordedAt, count);
+        add(f, log, count);
       } else if (f.kind == FieldKind.exercises && v is List) {
         for (final item in v.cast<Map>()) {
           final name = (item['exercise'] as String).trim();
           add(
             f,
-            log.recordedAt,
+            log,
             item['reps'] as num,
             suffix: '$name:reps',
             label: '$name · repetitions',
@@ -188,7 +254,7 @@ List<TrackingMetric> trackingMetrics(
           if (item['weight'] is num) {
             add(
               f,
-              log.recordedAt,
+              log,
               item['weight'] as num,
               suffix: '$name:${item['unit'] ?? 'kg'}:weight',
               label: '$name · weight',
@@ -197,11 +263,7 @@ List<TrackingMetric> trackingMetrics(
           }
         }
       } else if (f.kind == FieldKind.checklist && v is List) {
-        add(
-          f,
-          log.recordedAt,
-          v.cast<Map>().where((m) => m['done'] == true).length,
-        );
+        add(f, log, v.cast<Map>().where((m) => m['done'] == true).length);
       }
     }
   }

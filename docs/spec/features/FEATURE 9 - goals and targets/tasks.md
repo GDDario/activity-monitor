@@ -481,6 +481,26 @@ measure explanations, a summary and options disclosed on request.
 - [x] Localize explanations and summaries and call goal breaks "Folgas".
 - [x] Run formatting, analysis and tests; verify acceptance criteria.
 
+## Task 35: Goals over every task of a type
+
+**Acceptance criteria:** REQ-GOL-055–058 and AC-GOL-043–048.
+**Dependencies:** Tasks 31, 32 and 34
+
+- [x] Update the requirements and acceptance criteria.
+- [x] Test which tasks a type goal counts, later ones included, and its missing
+  type and field.
+- [x] Test that a goal and an indicator of the same type, measure and week are
+  equal for every measure.
+- [x] Test totals, overlap, loading, task contributions and refreshing.
+- [x] Resolve a goal's tasks in one place and share the field rules with
+  indicators.
+- [x] Test and implement choosing the source, its type and field, and keeping
+  each choice while switching.
+- [x] Test and show the source on cards, details and task details, without
+  unlinking.
+- [x] Add both languages and fit the new states.
+- [x] Run formatting, analysis and tests; verify acceptance criteria.
+
 **Review checkpoint:** Before handing these tasks to an agent, confirm the
 assumptions below and check that Task 1's schema fixture will be generated
 before Task 3 removes the old migrations.

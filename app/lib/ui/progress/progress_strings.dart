@@ -4,6 +4,7 @@ import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/use_cases/goal_progress.dart';
 import 'package:app/domain/use_cases/goal_suggestions.dart';
 import 'package:app/domain/use_cases/goal_task_compatibility.dart';
+import 'package:app/domain/use_cases/measure_goal.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/ui/tracking/tracking_strings.dart';
 
@@ -227,6 +228,47 @@ class ProgressStrings {
       '${tr('met', total == 1 ? 'alcançada' : 'alcançadas')} · '
       '${number(inProgress)} ${tr('in progress', 'em andamento')}';
 
+  // Goals over a task type.
+  String get chosenTasks => tr('Chosen tasks', 'Tarefas escolhidas');
+  String get everyTaskOfType =>
+      tr('Every task of a type', 'Todas as tarefas de um tipo');
+  String get typeLabel => tr('Task type', 'Tipo de tarefa');
+  String get laterTasksCount => tr(
+    'Tasks created later count too.',
+    'As tarefas criadas depois também contam.',
+  );
+  String get sourceFixed => tr(
+    'The source of a saved goal stays the same.',
+    'A origem de uma meta salva não muda.',
+  );
+  String everyTask(String type) =>
+      tr('Every $type task', 'Todas as tarefas do tipo $type');
+  String countsEveryTask(String type) =>
+      tr('Counts every $type task', 'Conta todas as tarefas do tipo $type');
+  String get noContributors =>
+      tr('No task has counted yet.', 'Nenhuma tarefa contou ainda.');
+  String sourceProblem(GoalSourceProblem problem) => switch (problem) {
+    GoalSourceProblem.type => tr(
+      'This task type no longer exists.',
+      'Este tipo de tarefa não existe mais.',
+    ),
+    GoalSourceProblem.field => tr(
+      'This field no longer exists.',
+      'Este campo não existe mais.',
+    ),
+  };
+
+  /// What a card or row says about where the goal's activity comes from, if
+  /// anything.
+  String? sourceLine(Goal goal, GoalProgress? progress) {
+    if (goal.sourceTypeId == null) return goal.tasks.isEmpty ? noTasks : null;
+    if (progress?.sourceProblem case final problem?) {
+      return sourceProblem(problem);
+    }
+    final type = progress?.sourceType;
+    return type == null ? null : everyTask(TrackingStrings(pt).type(type));
+  }
+
   // Editor.
   String get editGoal => tr('Edit goal', 'Editar meta');
   String get createTask => tr('Create a task', 'Criar uma tarefa');
@@ -322,6 +364,10 @@ class ProgressStrings {
   String get breaks => tr('Breaks', 'Folgas');
   String get suggestions => tr('Suggestions', 'Sugestões');
   String get moreOptions => tr('More options', 'Mais opções');
+  String get measureClearedForType => tr(
+    'Choose a measure that this task type can provide.',
+    'Escolha uma medida que este tipo de tarefa possa fornecer.',
+  );
   String get measureCleared => tr(
     'Choose a measure that all selected tasks can provide.',
     'Escolha uma medida que todas as tarefas selecionadas possam fornecer.',
@@ -488,6 +534,28 @@ class ProgressStrings {
     );
   }
 
+  String goalSummaryOfType(
+    GoalMeasureKind kind,
+    String? unit,
+    String target,
+    GoalCadence cadence,
+    String type, {
+    GoalCounted? counted,
+  }) {
+    final quantity = goalQuantity(
+      kind,
+      unit,
+      target,
+      cadence,
+      counted: counted,
+    );
+    if (quantity.isEmpty) return '';
+    return tr(
+      '$quantity, from every $type task',
+      '$quantity, de todas as tarefas do tipo $type',
+    );
+  }
+
   String blankTitle(String title) => tr(
     'Left blank, the title is “$title”.',
     'Se ficar em branco, o título será “$title”.',
@@ -560,6 +628,12 @@ class ProgressStrings {
       'Vincule pelo menos uma tarefa.',
     ),
     ('tasks', 'notFound') => saveFailure('taskNotFound'),
+    ('source', 'notFound') => sourceProblem(GoalSourceProblem.type),
+    ('source', _) => tr('Choose a task type.', 'Escolha um tipo de tarefa.'),
+    ('field', _) => tr(
+      'Choose a value to add up.',
+      'Escolha um valor a somar.',
+    ),
     ('tasks', _) => tr(
       'A selected task cannot provide this measure. Unselect it.',
       'Uma tarefa selecionada não fornece esta medida. Desmarque-a.',

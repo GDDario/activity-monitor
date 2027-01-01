@@ -8,6 +8,7 @@ import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/allocate_log_time.dart';
 import 'package:app/domain/use_cases/goal_suggestions.dart';
 import 'package:app/domain/use_cases/goal_task_compatibility.dart';
+import 'package:app/domain/use_cases/measure_indicators.dart';
 import 'package:app/domain/use_cases/tracking_metrics.dart';
 import 'package:app/domain/value_objects/goal_id.dart';
 import 'package:app/domain/value_objects/goal_period.dart';
@@ -29,14 +30,17 @@ class GoalDraft {
     this.minutes = '',
     this.amount = '',
     this.links = const {},
+    this.byType = false,
+    this.typeId,
+    this.fieldId,
     this.breaks = const [],
   });
 
   final String title, description;
   final GoalMeasureKind measure;
 
-  /// Unit of a numeric goal; empty for metrics without one, `null` until
-  /// chosen.
+  /// Unit of a numeric goal over chosen tasks; empty for metrics without one,
+  /// `null` until chosen.
   final String? unit;
   final GoalCadence cadence;
   final LocalDate startDate;
@@ -52,6 +56,14 @@ class GoalDraft {
 
   /// The chosen metric, if the goal is numeric, by linked task.
   final Map<TaskId, String?> links;
+
+  /// Whether the goal counts every task of a type. Each choice keeps its own
+  /// entries, and only the one in view is saved.
+  final bool byType;
+  final String? typeId;
+
+  /// The field a number over a type adds up.
+  final String? fieldId;
 
   /// Breaks the user manages; pauses follow the goal's state and are kept as
   /// stored.
@@ -69,6 +81,9 @@ class GoalDraft {
     String? minutes,
     String? amount,
     Map<TaskId, String?>? links,
+    bool? byType,
+    String? typeId,
+    String? Function()? fieldId,
     List<GoalBreak>? breaks,
   }) => GoalDraft(
     title: title ?? this.title,
@@ -82,6 +97,9 @@ class GoalDraft {
     minutes: minutes ?? this.minutes,
     amount: amount ?? this.amount,
     links: links == null ? this.links : Map.unmodifiable(links),
+    byType: byType ?? this.byType,
+    typeId: typeId ?? this.typeId,
+    fieldId: fieldId == null ? this.fieldId : fieldId(),
     breaks: breaks == null ? this.breaks : List.unmodifiable(breaks),
   );
 }
@@ -185,6 +203,7 @@ class GoalEditorViewModel extends ChangeNotifier {
   }
 
   Map<TaskId, List<TrackingMetric>> _metrics = const {};
+  List<TaskType> _types = const [];
 
   /// The types a new task can have, with the units each provides.
   Map<TaskType, Set<String>> _typeUnits = const {};
@@ -212,18 +231,47 @@ class GoalEditorViewModel extends ChangeNotifier {
           metrics: _metrics[TaskId(task.id)] ?? const [],
         ),
   ];
-  GoalSuggestions get suggestions => goalSuggestions(_chosenTasks);
+  GoalSuggestions get suggestions => goalSuggestions(
+    !_draft.byType
+        ? _chosenTasks
+        : [if (sourceType case final type?) goalTypeSource(type)],
+  );
+
+  /// Whether something is chosen for the goal to count.
+  bool get hasSource =>
+      _draft.byType ? sourceType != null : _draft.links.isNotEmpty;
+
+  /// The chosen type, while it exists.
+  TaskType? get sourceType =>
+      _types.where((type) => type.id == _draft.typeId).firstOrNull;
+
+  /// The types a goal can count: those not hidden, and the one already chosen.
+  List<TaskType> get sourceTypes => [
+    for (final type in _types)
+      if (!type.hidden || type.id == _draft.typeId) type,
+  ];
+
+  /// The fields of the chosen type that add up.
+  List<IndicatorField> get sourceFields => [
+    if (sourceType case final type?) ...availableIndicatorFields([type]),
+  ];
+
+  IndicatorField? get _sourceField =>
+      sourceFields.where((f) => f.field.id == _draft.fieldId).firstOrNull;
+
+  /// The unit of a number: the one chosen, or that of the chosen field.
+  String? get unit =>
+      !_draft.byType || _stored ? _draft.unit : _sourceField?.unit;
 
   /// Whether the chosen tasks cannot all provide the measure. It stays in the
   /// draft, unusable, until another is chosen or those tasks are removed.
   bool get measureCleared =>
-      !_stored &&
-      _draft.links.isNotEmpty &&
-      !suggestions.measures.contains(_draft.measure);
+      !_stored && hasSource && !suggestions.measures.contains(_draft.measure);
 
   /// The same for the unit of a number that all of them still record.
   bool get unitCleared =>
       !_stored &&
+      !_draft.byType &&
       _draft.links.isNotEmpty &&
       !measureCleared &&
       _draft.measure == GoalMeasureKind.metric &&
@@ -240,7 +288,7 @@ class GoalEditorViewModel extends ChangeNotifier {
     })
   >
   get unsharedMeasures {
-    if (_stored) return const [];
+    if (_stored || _draft.byType) return const [];
     final chosen = _chosenTasks;
     final available = goalSuggestions(chosen).measures;
     final each = [
@@ -295,8 +343,11 @@ class GoalEditorViewModel extends ChangeNotifier {
 
   /// What a number without a unit counts on the chosen tasks.
   GoalCounted? get counted => goalCounted([
-    for (final task in _chosenTasks)
-      (setup: task.setup, metricId: _draft.links[TaskId(task.id)]),
+    if (!_draft.byType)
+      for (final task in _chosenTasks)
+        (setup: task.setup, metricId: _draft.links[TaskId(task.id)])
+    else if (sourceType case final type?)
+      (setup: TrackingSetup(type: type), metricId: _draft.fieldId),
   ]);
 
   bool get loading => _loading;
@@ -387,6 +438,7 @@ class GoalEditorViewModel extends ChangeNotifier {
   Future<void> _readTasks() async {
     final tasks = await tracking.loadTasks();
     final types = await tracking.loadTypes();
+    _types = types;
     // Some metrics, such as exercise repetitions, only show in the history.
     final logs = await tracking.loadLogs({
       for (final t in tasks) t.id,
@@ -427,6 +479,9 @@ class GoalEditorViewModel extends ChangeNotifier {
       links: Map.unmodifiable({
         for (final link in goal.tasks) link.taskId: link.metricId,
       }),
+      byType: goal.sourceTypeId != null,
+      typeId: goal.sourceTypeId,
+      fieldId: goal.sourceFieldId,
       breaks: List.unmodifiable(
         goal.breaks.where((b) => b.kind == GoalBreakKind.manual),
       ),
@@ -458,14 +513,64 @@ class GoalEditorViewModel extends ChangeNotifier {
   void setMeasure(GoalMeasureKind measure) {
     _measureChosen = true;
     if (_stored || measure == _draft.measure) return;
-    final next = _draft.copyWith(
+    var next = _draft.copyWith(
       measure: measure,
-      unit: () => null,
       hours: '',
       minutes: '',
       amount: '',
     );
-    _change(next.copyWith(links: _updatedMetrics(next)));
+    if (next.byType) {
+      next = _withField(next);
+    } else {
+      next = next.copyWith(unit: () => null);
+      next = next.copyWith(links: _updatedMetrics(next));
+    }
+    _change(next);
+  }
+
+  /// Chooses between chosen tasks and every task of a type.
+  void setByType(bool byType) {
+    if (_stored || byType == _draft.byType) return;
+    var next = _draft.copyWith(byType: byType);
+    if (byType) {
+      next = _withField(next);
+    } else if (next.measure == GoalMeasureKind.metric) {
+      // The measure or unit may have changed while the tasks were out of view.
+      next = next.copyWith(
+        links: {
+          for (final MapEntry(key: id, value: metricId) in next.links.entries)
+            id: _matchingMetric(id, next.unit, metricId),
+        },
+      );
+    }
+    _change(next);
+  }
+
+  void setSourceType(String id) {
+    if (_stored || id == _draft.typeId) return;
+    final first = _draft.typeId == null;
+    _change(_withField(_draft.copyWith(typeId: id, fieldId: () => null)));
+    // As for a first task that cannot provide the opening measure.
+    if (first && !_measureChosen && !_hasTarget && measureCleared) {
+      if (suggestions.suggestions.firstOrNull case final suggestion?) {
+        _apply(suggestion, _draft.cadence);
+      }
+    }
+  }
+
+  void setSourceField(String id) {
+    if (_stored) return;
+    _change(_draft.copyWith(fieldId: () => id));
+  }
+
+  /// [draft] keeping its field, or taking the only one its type has.
+  GoalDraft _withField(GoalDraft draft) {
+    final type = _types.where((t) => t.id == draft.typeId).firstOrNull;
+    if (type == null || draft.measure != GoalMeasureKind.metric) return draft;
+    final fields = availableIndicatorFields([type]);
+    return fields.length == 1 && draft.fieldId == null
+        ? draft.copyWith(fieldId: () => fields.single.field.id)
+        : draft;
   }
 
   void setUnit(String unit) {
@@ -483,18 +588,27 @@ class GoalEditorViewModel extends ChangeNotifier {
 
   void _apply(GoalSuggestion suggestion, GoalCadence cadence) {
     final same = suggestion.measure == _draft.measure;
+    final next = _draft.copyWith(
+      measure: suggestion.measure,
+      cadence: cadence,
+      hours: same ? null : '',
+      minutes: same ? null : '',
+      amount: same ? null : '',
+    );
     _change(
-      _draft.copyWith(
-        measure: suggestion.measure,
-        unit: () => suggestion.unit,
-        cadence: cadence,
-        hours: same ? null : '',
-        minutes: same ? null : '',
-        amount: same ? null : '',
-        links: {
-          for (final id in _draft.links.keys) id: suggestion.metrics[id.value],
-        },
-      ),
+      next.byType
+          ? next.copyWith(
+              fieldId: suggestion.measure == GoalMeasureKind.metric
+                  ? () => suggestion.metrics[next.typeId]
+                  : null,
+            )
+          : next.copyWith(
+              unit: () => suggestion.unit,
+              links: {
+                for (final id in next.links.keys)
+                  id: suggestion.metrics[id.value],
+              },
+            ),
     );
   }
 
@@ -593,7 +707,8 @@ class GoalEditorViewModel extends ChangeNotifier {
   );
 
   /// Why the draft cannot be saved, as a code per field: `title`,
-  /// `description`, `unit`, `endDate`, `tasks`, `target`, and `breaks.<id>`.
+  /// `description`, `unit`, `endDate`, `tasks`, `source`, `field`, `target`, and
+  /// `breaks.<id>`.
   Map<String, String> get errors => _build().errors;
 
   /// Stores the draft. Returns whether it was stored; otherwise the draft is
@@ -617,7 +732,8 @@ class GoalEditorViewModel extends ChangeNotifier {
           expected: _original?.revision,
           newTasks: [
             for (final entry in _pending.entries)
-              if (_draft.links.containsKey(entry.key)) entry.value,
+              if (!_draft.byType && _draft.links.containsKey(entry.key))
+                entry.value,
           ],
         );
         saved = true;
@@ -664,7 +780,20 @@ class GoalEditorViewModel extends ChangeNotifier {
       errors['target'] = 'closed';
     }
 
-    if (draft.links.isEmpty && original?.sourceTypeId == null) {
+    // A saved goal keeps its source, even one that no longer exists.
+    final byType = draft.byType;
+    final metric = draft.measure == GoalMeasureKind.metric;
+    if (byType) {
+      if (original == null) {
+        if (draft.typeId == null) {
+          errors['source'] = 'required';
+        } else if (sourceType == null) {
+          errors['source'] = 'notFound';
+        } else if (metric && !measureCleared && _sourceField == null) {
+          errors['field'] = 'required';
+        }
+      }
+    } else if (draft.links.isEmpty) {
       errors['tasks'] = 'required';
     } else {
       for (final MapEntry(key: id, value: metricId) in draft.links.entries) {
@@ -675,7 +804,11 @@ class GoalEditorViewModel extends ChangeNotifier {
                   (link) => link.taskId == id && link.metricId == metricId,
                 ) ??
                 false) &&
-            !_accepts(draft, task, metricId)) {
+            !_accepts(
+              draft,
+              task,
+              original == null && !metric ? null : metricId,
+            )) {
           errors['tasks'] = 'incompatible';
         }
       }
@@ -702,21 +835,31 @@ class GoalEditorViewModel extends ChangeNotifier {
             : draft.description,
         measure:
             original?.measure ??
-            GoalMeasure(
-              draft.measure,
-              unit: draft.measure == GoalMeasureKind.metric ? draft.unit : null,
-            ),
+            GoalMeasure(draft.measure, unit: metric ? unit : null),
         cadence: draft.cadence,
         startDate: draft.startDate,
         endDate: endDate,
         state: original?.state ?? GoalState.active,
         archivedOn: original?.archivedOn,
         revision: original?.revision ?? 0,
-        sourceTypeId: original?.sourceTypeId,
-        sourceFieldId: original?.sourceFieldId,
+        sourceTypeId: original != null
+            ? original.sourceTypeId
+            : byType
+            ? draft.typeId
+            : null,
+        sourceFieldId: original != null
+            ? original.sourceFieldId
+            : byType && metric && draft.typeId != null
+            ? draft.fieldId
+            : null,
         tasks: [
-          for (final entry in draft.links.entries)
-            GoalTaskLink(entry.key, metricId: entry.value),
+          if (!byType)
+            for (final entry in draft.links.entries)
+              GoalTaskLink(
+                entry.key,
+                // A new goal may still hold metrics of an earlier measure.
+                metricId: original == null && !metric ? null : entry.value,
+              ),
         ],
         targets: targets,
         breaks: breaks,
@@ -742,6 +885,11 @@ class GoalEditorViewModel extends ChangeNotifier {
             errors[field] = code;
         }
       }
+    }
+    // Over a type, the unit and the field are chosen as one.
+    if (byType && original == null) {
+      errors.remove('unit');
+      errors.remove('sourceField');
     }
     return (goal: errors.isEmpty ? goal : null, errors: errors);
   }
@@ -839,6 +987,15 @@ class GoalEditorViewModel extends ChangeNotifier {
 
   String? _storedMetric(TaskId id) =>
       _original?.tasks.where((t) => t.taskId == id).firstOrNull?.metricId;
+
+  /// [metricId] while the task has it in [unit], otherwise one that it has.
+  String? _matchingMetric(TaskId id, String? unit, String? metricId) {
+    final matching = [
+      for (final m in _metrics[id] ?? const <TrackingMetric>[])
+        if (m.additive && m.unit == unit) m.id,
+    ];
+    return matching.contains(metricId) ? metricId : matching.firstOrNull;
+  }
 
   /// Keep every link while choosing a matching metric where one exists.
   Map<TaskId, String?> _updatedMetrics(GoalDraft draft) {

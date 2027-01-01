@@ -160,6 +160,11 @@ Models:
   enum `inProgress|met|exceeded|notMet|onBreak`), `GoalProgress` (current
   result, history, consistency, expected?, variance?, pacePerDay?,
   pacePerWeek?, notices such as `taskNoLongerRecordsTime`).
+- Goals over a type (REQ-GOL-055 to 058) need no storage change:
+  `goalTaskIds` resolves their tasks from every task's setup, `GoalActivity`
+  also carries the task types, and `GoalProgress` names the type, what is
+  missing, and the tasks that contributed. The type field rules are shared
+  with indicators.
 
 Pure use-case functions (`lib/domain/use_cases/`):
 

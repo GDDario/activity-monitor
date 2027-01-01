@@ -124,25 +124,14 @@ typedef IndicatorField = ({
 List<IndicatorField> availableIndicatorFields(Iterable<TaskType> types) => [
   for (final type in types)
     for (final field in type.fields)
-      if (field.summary == MetricSummary.total && _isRecordedField(type, field))
+      if (field.summary == MetricSummary.total && isRecordedField(type, field))
         _indicatorField(type, field),
 ];
-
-bool _isRecordedField(TaskType type, TrackingField field) =>
-    field.scope == FieldScope.log &&
-    field.id != type.sessionDurationField?.id &&
-    (field.numeric ||
-        field.kind == FieldKind.episodes ||
-        field.kind == FieldKind.checklist);
 
 IndicatorField _indicatorField(TaskType type, TrackingField field) {
   final name = trackingMetricName(type, field);
   return (type: type, field: field, label: name.label, unit: name.unit);
 }
-
-TrackingField? _fieldOf(TaskType type, String fieldId) => type.fields
-    .where((field) => field.id == fieldId && _isRecordedField(type, field))
-    .firstOrNull;
 
 /// Field indicators select by the log's type later, after loading history.
 bool indicatorIncludesTask(Indicator indicator, TrackedTask task) =>
@@ -263,7 +252,7 @@ class _Activity {
       builtinField: field?.type.builtin ?? false,
       fieldRemoved:
           field != null &&
-          _fieldOf(_types[indicator.fieldTypeId]!, field.field.id) == null,
+          recordedField(_types[indicator.fieldTypeId]!, field.field.id) == null,
       unit: measure == IndicatorMeasure.trackedTime ? 'seconds' : field?.unit,
       wholeNumber: field == null
           ? measure != IndicatorMeasure.trackedTime
@@ -309,35 +298,22 @@ class _Activity {
   }
 
   (IndicatorField?, _TaskValues) _fieldValues(TaskType type, String fieldId) {
-    final current = _fieldOf(type, fieldId);
-    IndicatorField? field =
-        current != null && current.summary == MetricSummary.total
-        ? _indicatorField(type, current)
-        : null;
+    var found = totalField(type, fieldId, const []);
     final byTask = <String, _DailyValues>{};
     for (final task in input.tasks) {
-      final logs = <ActivityLog>[];
-      for (final log in _logs[task.id] ?? const <ActivityLog>[]) {
-        if (log.type.id != type.id || log.values[fieldId] == null) continue;
-        final recorded = _fieldOf(log.type, fieldId);
-        if (recorded == null) continue;
-        logs.add(log);
-        if (recorded.summary == MetricSummary.total) {
-          field ??= _indicatorField(log.type, recorded);
-        }
-      }
+      final logs = typeFieldLogs(type.id, fieldId, _logs[task.id] ?? const []);
       if (logs.isEmpty) continue;
-      final metric = trackingMetrics(
-        task.setup,
-        logs,
-      ).where((metric) => metric.id == fieldId).firstOrNull;
+      found ??= totalField(type, fieldId, logs);
       final days = <LocalDate, double>{};
-      for (final point in metric?.points ?? const <MetricPoint>[]) {
+      for (final point in typeFieldPoints(fieldId, task.setup, logs)) {
         _add(days, localDateOf(point.at, input.startOfDay), point.value);
       }
       byTask[task.id] = days;
     }
-    return (field, byTask);
+    return (
+      found == null ? null : _indicatorField(found.type, found.field),
+      byTask,
+    );
   }
 
   IndicatorReading _readRate(

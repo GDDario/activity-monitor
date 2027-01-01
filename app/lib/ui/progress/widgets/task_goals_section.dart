@@ -130,6 +130,8 @@ class _Contribution extends StatelessWidget {
       :hasCurrentPeriod,
       :planned,
       :completed,
+      :sourceType,
+      :sourceProblem,
     ) = contribution;
     final rate = planned == null
         ? null
@@ -140,12 +142,23 @@ class _Contribution extends StatelessWidget {
     return _GoalBox(
       key: ValueKey('task-goal-${goal.id.value}'),
       goal: goal,
-      action: IconButton(
-        tooltip: strings.unlinkFrom(goal.title.value),
-        onPressed: model.busy ? null : () => model.unlink(goal.id),
-        icon: const Icon(Icons.link_off),
-      ),
+      // A goal over a type has no link to remove.
+      action: goal.sourceTypeId != null
+          ? null
+          : IconButton(
+              tooltip: strings.unlinkFrom(goal.title.value),
+              onPressed: model.busy ? null : () => model.unlink(goal.id),
+              icon: const Icon(Icons.link_off),
+            ),
       children: [
+        if (sourceProblem != null)
+          Text(strings.sourceProblem(sourceProblem))
+        else if (sourceType != null)
+          Text(
+            strings.countsEveryTask(
+              TrackingStrings.of(context).type(sourceType),
+            ),
+          ),
         Text(
           rate != null
               ? (actual == null ? rate : strings.thisPeriod(rate))

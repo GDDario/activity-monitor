@@ -151,13 +151,14 @@ updated to point here:
 
 16. **REQ-GOL-016 — Goal:** Users MUST be able to create, edit, pause, resume,
     archive, and restore goals. A goal MUST have a title, optional description,
-    one measure, a task source, a cadence, a start date, and a target.
-    Titles are trimmed, nonblank, and at most 200 characters; descriptions at
-    most 10,000. A goal MUST be deleted only when the user explicitly asks to
-    delete it and confirms; deletion never removes recorded activity. Creating
-    or editing a goal with chosen tasks MUST require at least one linked task.
-    A goal that later loses all its tasks, by unlinking or task deletion, MUST
-    be kept and shown as having no linked tasks (revised 2026-12-05).
+    one measure, a task source, a cadence, a start date, and a target. Titles
+    are trimmed, nonblank, and at most 200 characters; descriptions at most
+    10,000. A goal MUST be deleted only when the user explicitly asks to delete
+    it and confirms; deletion never removes recorded activity. Creating or
+    editing a goal with chosen tasks MUST require at least one linked task; a
+    goal over a task type MUST require none. A goal that later loses all its
+    tasks, by unlinking or task deletion, MUST be kept and shown as having no
+    linked tasks (revised 2026-12-05).
 17. **REQ-GOL-017 — Measures:** A goal MUST measure exactly one of: tracked
     time, sessions, active days, completed occurrences, or the total of one
     numeric metric whose readings can be added, completion rate, level, or
@@ -166,31 +167,32 @@ updated to point here:
     best and a unit; other measures MUST NOT choose a reading. Only metric
     and level goals MUST have a unit.
 18. **REQ-GOL-018 — Linked tasks:** A goal MUST use chosen tasks or every task
-    of one type. A type source MUST have no task links; a metric goal by type
-    MUST choose a source field, and all other goals MUST NOT choose one. A
-    level MUST use at most one chosen task and a metric for each link. For
-    chosen-task goals, users MUST link tasks explicitly, from the goal or from
-    the task. A task MAY feed several goals. A goal MUST NOT
-    accept a task that cannot provide its measure; the picker MUST explain why
-    (a new goal accepts the choice and asks for another measure instead,
-    REQ-GOL-051)
-    (e.g. a time goal needs a type with Duration) (G10, G03). It MUST
-    distinguish a task with only non-additive metrics from one with no numeric
-    metrics.
-19. **REQ-GOL-019 — Numeric metric goals:** A numeric goal MUST choose one
-    metric per linked task. A newly linked metric MUST be additive. Existing
-    links to non-additive metrics MUST remain editable and savable, retain their
-    calculation and history, and show a notice in details and the editor that
-    readings are added. Further such links MUST be refused. All chosen metrics
-    MUST share the same unit text; units MUST NOT be converted (G33).
-    Metrics without unit text MAY be chosen; a blank unit matches only a blank
-    unit (revised 2026-12-05).
-    A new goal MUST offer every additive metric unit the existing tasks record
-    and, even when no task exists, every unit in which a new task of a type
-    that is not hidden could be linked before anything is logged. Units that
-    only exist once logged, such as those of exercise sets and checklists, are
-    offered from then on. While no task can provide the chosen unit, the editor
-    MUST name the task types whose new tasks could (revised 2026-12-27).
+    of one type. A type source MAY be used by every measure except level and
+    MUST have no task links; a metric goal by type MUST choose a source field,
+    and all other goals MUST NOT choose one. A task MUST NOT be linked by hand
+    to a goal over a type. A level MUST use at most one chosen task and a
+    metric for each link. For chosen-task goals, users MUST link tasks
+    explicitly, from the goal or from the task. A task MAY feed several goals.
+    A goal MUST NOT accept a task that cannot provide its measure; the picker
+    MUST explain why (a new goal accepts the choice and asks for another
+    measure instead, REQ-GOL-051) (e.g. a time goal needs a type with Duration)
+    (G10, G03). It MUST distinguish a task with only non-additive metrics from
+    one with no numeric metrics.
+19. **REQ-GOL-019 — Numeric metric goals:** A numeric goal over chosen tasks
+    MUST choose one metric per linked task; one over a type MUST choose one
+    field of the type that can be added up. A newly linked metric MUST be
+    additive. Existing links to non-additive metrics MUST remain editable and
+    savable, retain their calculation and history, and show a notice in details
+    and the editor that readings are added. Further such links MUST be refused.
+    All chosen metrics MUST share the same unit text; units MUST NOT be
+    converted (G33). Metrics without unit text MAY be chosen; a blank unit
+    matches only a blank unit (revised 2026-12-05). A new goal MUST offer every
+    additive metric unit the existing tasks record and, even when no task
+    exists, every unit in which a new task of a type that is not hidden could
+    be linked before anything is logged. Units that only exist once logged,
+    such as those of exercise sets and checklists, are offered from then on.
+    While no task can provide the chosen unit, the editor MUST name the task
+    types whose new tasks could (revised 2026-12-27).
 20. **REQ-GOL-020 — Cadence:** A goal MUST be recurring (weekly, monthly,
     quarterly, yearly) or fixed (a start date and an optional end date). Daily
     goals MUST NOT be offered (G26).
@@ -284,9 +286,10 @@ updated to point here:
     total for the active goals sharing the same measure (and unit). The total
     target is the sum of their current targets. The total actual counts each
     log, occurrence, or active day once, even when it feeds several of those
-    goals. When any of those goals share a linked task, a note MUST say that
-    some goals overlap (G01). Totals MUST exclude at-most, completion rate,
-    and level goals, and MUST include finished tasks.
+    goals, by link or by type. When any of those goals count the same task, a
+    note MUST say that some goals overlap (G01). Totals MUST exclude at-most,
+    completion rate, and level goals, and goals whose source no longer exists
+    (REQ-GOL-056), and MUST include finished tasks.
 
 ### G. Presentation
 
@@ -308,8 +311,10 @@ updated to point here:
     11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): the details are
     shown in a pane beside the list when it fits (REQ-DSK-008 and 014).)_
 43. **REQ-GOL-043 — Task contributions:** Task details MUST list the goals the
-    task feeds, with its contribution to each goal's current period, and MUST
-    allow linking and unlinking goals (G03).
+    task feeds, by link or through its type, with its contribution to each
+    goal's current period, and MUST allow linking and unlinking goals over
+    chosen tasks (G03). A goal that counts the task through its type MUST say
+    so and MUST NOT offer unlinking.
 44. **REQ-GOL-044 — Today card:** Today MUST show one compact "This week" card
     summarizing weekly goals ("3 of 7 met · 2 in progress") that opens
     Progress. It MUST be hidden when there are no active weekly goals. Goals
@@ -404,6 +409,37 @@ updated to point here:
     announced. A fixed goal MUST keep its end date beside the repetition. In
     Portuguese, goal breaks MUST be called "Folgas".
 
+### L. Goals over a task type
+
+55. **REQ-GOL-055 — Counted tasks:** A goal over a task type MUST count every
+    task whose current type is that type, including finished tasks and tasks
+    created later, within the span of REQ-GOL-027. A numeric goal MUST add only
+    the values of its field recorded under that type, also those of a task
+    that has another type now (REQ-IND-008). A goal and an indicator of the
+    same type, measure and week MUST show the same value.
+56. **REQ-GOL-056 — Missing source:** The type MUST exist; a hidden type still
+    does. Without it the goal MUST have no reading, MUST say that the task
+    type no longer exists, MUST keep its definition, and MUST stay out of
+    totals and consistency. The same MUST apply, saying that the field no
+    longer exists, to a numeric goal whose field neither the type nor a
+    recorded log can add up. A field removed from its type MUST keep counting
+    its recorded values, and the goal MUST say it is no longer recorded.
+    Neither MUST make other goals unavailable.
+57. **REQ-GOL-057 — Choosing the source:** A new goal MUST offer, above the
+    tasks, a choice between chosen tasks and every task of a type. The second
+    MUST replace the task list with a choice among the types that are not
+    hidden, and MUST say that tasks created later count too. Measures and
+    suggestions MUST then come from the type: time only with Duration, never
+    level, and a number chosen by field, named with its unit. Switching
+    between the two MUST keep what was chosen in each until saving, and only
+    the one in view MUST be saved. The summary MUST name the type instead of
+    the number of tasks; the suggested title MUST NOT change. Editing a goal
+    MUST show its source and field without changing them.
+58. **REQ-GOL-058 — Showing the source:** Goal cards and details MUST name the
+    type where linked tasks are told, and details MUST list the tasks that
+    contributed within the goal's span. Saving a task, changing its type, or
+    changing a type MUST refresh the goals shown.
+
 ## Business rules
 
 - **Identity:** Goals, revisions, breaks, and links use stable identifiers.
@@ -449,6 +485,9 @@ updated to point here:
 | Break covering a whole week | That week shows "break" and is excluded from consistency. |
 | Break covering two days of a week | Week keeps its full target. |
 | Goal paused then resumed | Paused span behaves as a break. |
+| Book created after a goal over every Book task | It counts without being linked. |
+| Task changes type | A goal over its old type stops counting it, except a numeric goal for the values recorded under that type. |
+| Type of a goal no longer exists | No reading; the goal says so, keeps its definition, and is left out of totals. |
 | Fixed goal with no end date | Progress toward target only; no expected or required pace. |
 | Fixed goal past its end date | Final result shown; no pace. |
 | Target met mid-period | Shown as met/exceeded; remaining 0; no pace; task unaffected. |
@@ -600,6 +639,20 @@ updated to point here:
 42. **AC-GOL-042:** Given 320 px with enlarged text and wide windows, in both
     languages and themes, with keyboard and screen reader, then the editor MUST
     be usable without overflow.
+43. **AC-GOL-043:** Given a weekly goal over every Book task, when a book is
+    created and logged afterwards, then it counts without being linked, and a
+    task of another type does not.
+44. **AC-GOL-044:** Given a goal and an indicator of the same type, measure and
+    week, for every measure, then both show the same value.
+45. **AC-GOL-045:** Given activity counted by a goal over a type and by another
+    goal, then the total counts it once and shows the overlap note.
+46. **AC-GOL-046:** Given a goal over a type that no longer exists, then it has
+    no reading, says so, keeps its definition, and the other goals are shown.
+47. **AC-GOL-047:** Given a new goal, when every task of a type is chosen, then
+    the type, measure and field can be saved without any task, and switching
+    back restores the chosen tasks.
+48. **AC-GOL-048:** Given a task counted through its type, then its details
+    list the goal, say so, and offer no unlinking or linking by hand.
 
 ## Out of scope
 
