@@ -158,9 +158,11 @@ OpenCode already had.
 
 - [x] Write a test in which `python3` only reports that it is missing, and see the
       helper fail without Python on Windows.
-- [ ] Look for free ports with Dart, and see the script tests pass.
-- [ ] Start the Windows application with the helper beside another run, and confirm
+- [x] Look for free ports with Dart, and see the script tests pass.
+- [x] Start the Windows application with the helper beside another run, and confirm
       that both keep running on the printed ports.
+- [x] Explain in the skill that Windows needs a short destination, after a long
+      worktree name made the build exceed the path limit.
 - [x] Link `.claude/commands` to the OpenCode commands, and confirm that Claude
       loads `/worktree`.
 - [x] Explain in the skill how to restore skill links that Git checked out as text.
