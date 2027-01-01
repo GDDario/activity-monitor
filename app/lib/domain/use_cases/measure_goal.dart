@@ -31,15 +31,23 @@ class GoalActivity {
 ///
 /// Only linked tasks count, and only on dates inside the goal's span and outside
 /// its breaks and pauses (REQ-GOL-027).
-double measureGoal(
+double? measureGoal(
   Goal goal,
   GoalActivity activity,
   LocalDateRange period, {
   StartOfDay startOfDay = deviceStartOfDay,
-}) => sumContributions(
-  goal.measure.kind,
-  goalContributions(goal, activity, period, startOfDay: startOfDay).values,
-);
+}) {
+  if (goal.measure.kind == GoalMeasureKind.completionRate ||
+      goal.measure.kind == GoalMeasureKind.level ||
+      goal.measure.kind == GoalMeasureKind.finishedTasks) {
+    return null;
+  }
+  if (goal.sourceTypeId != null) return null;
+  return sumContributions(
+    goal.measure.kind,
+    goalContributions(goal, activity, period, startOfDay: startOfDay).values,
+  );
+}
 
 /// The total of the values of [goalContributions].
 double sumContributions(GoalMeasureKind kind, Iterable<double> values) {
@@ -68,6 +76,10 @@ Map<Object, double> goalContributions(
       counts(localDateOf(instant, startOfDay));
 
   switch (goal.measure.kind) {
+    case GoalMeasureKind.completionRate ||
+        GoalMeasureKind.level ||
+        GoalMeasureKind.finishedTasks:
+      return {};
     case GoalMeasureKind.time:
       return {
         for (final log in logs)

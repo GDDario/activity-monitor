@@ -103,6 +103,181 @@ GoalBreak _pause(LocalDate from, [LocalDate? until]) =>
     GoalBreak(id: 'pause', kind: GoalBreakKind.pause, from: from, until: until);
 
 void main() {
+  test('limits and missing readings do not produce misleading progress', () {
+    Goal make(GoalMeasure measure, {String? sourceTypeId}) => Goal(
+      id: GoalId('new'),
+      title: 'New',
+      measure: measure,
+      cadence: GoalCadence.week,
+      startDate: _sunday,
+      sourceTypeId: sourceTypeId,
+      tasks: sourceTypeId == null && measure.kind != GoalMeasureKind.level
+          ? [GoalTaskLink(TaskId('english'))]
+          : [],
+      targets: [GoalTarget(_sunday, 1)],
+    );
+    final limit = make(
+      const GoalMeasure(
+        GoalMeasureKind.sessions,
+        direction: GoalDirection.atMost,
+      ),
+    );
+    for (final (count, result) in [
+      (0, GoalResult.met),
+      (1, GoalResult.met),
+      (2, GoalResult.notMet),
+    ]) {
+      final activity = GoalActivity(
+        logs: [for (var i = 0; i < count; i++) _log(_wednesday)],
+      );
+      final open = goalProgress(limit, activity, _wednesday);
+      expect(open.current!.result, GoalResult.inProgress);
+      expect(open.pacePerDay, isNull);
+      expect(open.expected, isNull);
+      expect(open.current!.remaining, count > 0 ? 0 : 1);
+      final closed = goalProgress(limit, activity, _week(1));
+      expect(closed.history.single.result, result);
+      expect(closed.consistency!.eligible, 1);
+    }
+    final rate = make(const GoalMeasure(GoalMeasureKind.completionRate));
+    final level = make(
+      const GoalMeasure(
+        GoalMeasureKind.level,
+        unit: 'kg',
+        reading: GoalReading.latest,
+      ),
+    );
+    final byType = make(
+      const GoalMeasure(
+        GoalMeasureKind.sessions,
+        direction: GoalDirection.atMost,
+      ),
+      sourceTypeId: 'study',
+    );
+    for (final goal in [rate, level, byType]) {
+      final open = goalProgress(goal, const GoalActivity(), _wednesday);
+      expect(open.current!.actual, isNull);
+      expect(open.current!.result, GoalResult.inProgress);
+      expect(open.current!.remaining, isNull);
+      expect(open.current!.percent, isNull);
+      expect(open.variance, isNull);
+      expect(open.expected, isNull);
+      expect(open.pacePerDay, isNull);
+      final closed = goalProgress(goal, const GoalActivity(), _week(2));
+      expect(closed.history.map((p) => p.result), everyElement(isNull));
+      expect(closed.consistency, isNull);
+    }
+    expect(
+      goalTotals(
+        [limit, rate, level, byType],
+        const GoalActivity(),
+        _wednesday,
+      ),
+      isEmpty,
+    );
+    expect(
+      goalTotals(
+        [
+          make(
+            const GoalMeasure(GoalMeasureKind.sessions),
+            sourceTypeId: 'study',
+          ),
+        ],
+        const GoalActivity(),
+        _wednesday,
+      ),
+      isEmpty,
+    );
+    final finished = make(const GoalMeasure(GoalMeasureKind.finishedTasks));
+    expect(
+      goalTotals([finished], const GoalActivity(), _wednesday).single.measure,
+      GoalMeasureKind.finishedTasks,
+    );
+  });
+  test('fixed limits and levels do not show expected progress or pace', () {
+    for (final measure in [
+      const GoalMeasure(
+        GoalMeasureKind.sessions,
+        direction: GoalDirection.atMost,
+      ),
+      const GoalMeasure(GoalMeasureKind.completionRate),
+      const GoalMeasure(
+        GoalMeasureKind.level,
+        unit: 'kg',
+        reading: GoalReading.best,
+      ),
+    ]) {
+      final goal = Goal(
+        id: GoalId('fixed'),
+        title: 'Fixed',
+        measure: measure,
+        cadence: GoalCadence.fixed,
+        startDate: _sunday,
+        endDate: _week(2),
+        tasks: measure.kind == GoalMeasureKind.level
+            ? [GoalTaskLink(TaskId('english'), metricId: 'weight')]
+            : [GoalTaskLink(TaskId('english'))],
+        targets: [GoalTarget(_sunday, 5)],
+      );
+      final progress = goalProgress(goal, const GoalActivity(), _wednesday);
+      expect(progress.expected, isNull);
+      expect(progress.pacePerDay, isNull);
+      expect(progress.pacePerWeek, isNull);
+      expect(progress.variance, isNull);
+    }
+    final level = GoalPeriodResult(
+      start: _sunday,
+      end: _saturday,
+      target: 10,
+      actual: 8,
+      result: GoalResult.inProgress,
+      isLevel: true,
+    );
+    expect(level.percent, isNull);
+  });
+  test(
+    'limits close without exceeding and missing readings have no result',
+    () {
+      Goal goal(GoalMeasure measure) => Goal(
+        id: GoalId('new'),
+        title: 'New',
+        measure: measure,
+        cadence: GoalCadence.week,
+        startDate: _sunday,
+        tasks: [GoalTaskLink(TaskId('english'))],
+        targets: [GoalTarget(_sunday, 1)],
+      );
+      final limit = goal(
+        const GoalMeasure(
+          GoalMeasureKind.sessions,
+          direction: GoalDirection.atMost,
+        ),
+      );
+      final open = goalProgress(
+        limit,
+        const GoalActivity(),
+        _wednesday,
+      ).current!;
+      expect(open.result, GoalResult.inProgress);
+      expect(
+        goalProgress(
+          limit,
+          const GoalActivity(),
+          _week(1),
+        ).history.single.result,
+        GoalResult.met,
+      );
+      final rate = goal(const GoalMeasure(GoalMeasureKind.completionRate));
+      final progress = goalProgress(rate, const GoalActivity(), _week(1));
+      expect(progress.history.single.actual, isNull);
+      expect(progress.history.single.result, isNull);
+      expect(progress.consistency, isNull);
+      expect(
+        goalTotals([limit, rate], const GoalActivity(), _wednesday),
+        isEmpty,
+      );
+    },
+  );
   test('saved readings still add up and show a notice', () {
     final type = TaskType(
       id: 'weight',

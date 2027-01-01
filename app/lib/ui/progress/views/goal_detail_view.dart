@@ -354,8 +354,9 @@ class _Current extends StatelessWidget {
           : theme.textTheme.bodySmall,
     );
     final standing = <Widget>[
-      if (current.remaining case final remaining?)
-        Text(strings.remaining(amount(remaining))),
+      if (goal.measure.direction != GoalDirection.atMost)
+        if (current.remaining case final remaining?)
+          Text(strings.remaining(amount(remaining))),
       if (progress.pacePerDay case final pace?)
         Text(strings.pacePerDay(amount(pace))),
       if (progress.pacePerWeek case final pace?)
@@ -385,7 +386,11 @@ class _Current extends StatelessWidget {
             if (percent != null)
               Text(strings.percent(percent), style: theme.textTheme.labelLarge),
             GoalPill(
-              result == null ? strings.noTargetSet : strings.result(result),
+              result == null
+                  ? (current.actual == null
+                        ? strings.noReading
+                        : strings.noTargetSet)
+                  : strings.result(result),
               color: pane ? goalResultColor(palette, result) : null,
             ),
           ],

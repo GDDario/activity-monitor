@@ -4,6 +4,7 @@ import 'package:app/data/services/database/database_migration.dart';
 import 'package:app/data/services/database/migrations/migration_0001_baseline.dart';
 import 'package:app/data/services/database/migrations/migration_0002_indicator_panels.dart';
 import 'package:app/data/services/database/migrations/migration_0003_focus_revision.dart';
+import 'package:app/data/services/database/migrations/migration_0004_goal_kinds.dart';
 
 export 'package:app/data/services/database/database_migration.dart';
 
@@ -14,6 +15,7 @@ void migrateDatabase(Database db, {List<DatabaseMigration>? migrations}) {
         Migration0001Baseline(),
         Migration0002IndicatorPanels(),
         Migration0003FocusRevision(),
+        Migration0004GoalKinds(),
       ];
   for (var i = 0; i < steps.length; i++) {
     if (steps[i].version != i + 1) {

@@ -98,6 +98,9 @@ the navigation of REQ-DSK-001 and of the compact drawer.
    | Goals reached | Active goals whose current period is met or exceeded, out of the active goals with a current period |
    | One goal | Progress of a chosen goal in its own current period |
 
+   Goals reached MUST exclude open at-most and completion rate goals from
+   both counts, while its list MUST continue to show them.
+
 8. **REQ-IND-008 — Sources:** Completed tasks, completion rate, tracked time,
    sessions and active days MUST accept everything, one task type, or one task. A
    progress field MUST accept all tasks of its type or one of them. Task type

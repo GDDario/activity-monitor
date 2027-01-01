@@ -80,6 +80,8 @@ class IndicatorStrings {
   );
   String get noGoals =>
       tr('No active goals yet.', 'Ainda não há metas ativas.');
+  String get noCountedGoals =>
+      tr('No goals to count yet.', 'Ainda não há metas para contar.');
   String get nothingPlanned =>
       tr('Nothing planned in this period.', 'Nada planejado neste período.');
   String get nothingRecorded =>
@@ -544,9 +546,10 @@ class IndicatorStrings {
   String goalAmount(GoalStanding standing) {
     final current = standing.progress.current;
     if (current == null) return progress.noCurrentPeriod;
+    if (current.actual == null) return tr('No reading', 'Sem leitura');
     final measure = standing.goal.measure;
     if (measure.kind == GoalMeasureKind.time) {
-      final actual = duration(current.actual);
+      final actual = duration(current.actual!);
       final target = current.target;
       return target == null
           ? actual

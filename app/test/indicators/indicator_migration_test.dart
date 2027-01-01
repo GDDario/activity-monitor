@@ -119,12 +119,12 @@ final _constraintViolation = throwsA(
 );
 
 void main() {
-  test('a fresh install has version 3 and empty indicator tables', () {
+  test('a fresh install has version 4 and empty indicator tables', () {
     final db = sqlite3.openInMemory();
     addTearDown(db.close);
     migrateDatabase(db);
 
-    expect(_version(db), 3);
+    expect(_version(db), 4);
     expect(
       _rows(db, ['indicator_panels', 'indicators']).values,
       everyElement(isEmpty),
@@ -143,7 +143,7 @@ void main() {
 
     final upgraded = sqlite3.open(path);
     addTearDown(upgraded.close);
-    expect(_version(upgraded), 3);
+    expect(_version(upgraded), 4);
     expect(
       _rows(
         upgraded,
@@ -159,12 +159,26 @@ void main() {
           (rows) => [
             for (final row in rows) {...row, 'revision': 0},
           ],
+        )
+        ..update(
+          'goals',
+          (rows) => [
+            for (final row in rows)
+              {
+                ...row,
+                'direction': 'atLeast',
+                'reading': null,
+                'source_type_id': null,
+                'source_field_id': null,
+              },
+          ],
         ),
     );
     expect(upgraded.select('SELECT * FROM migrations ORDER BY id'), [
       {'id': 1, 'migration': '0001_baseline', 'batch': 1},
       {'id': 2, 'migration': '0002_indicator_panels', 'batch': 2},
       {'id': 3, 'migration': '0003_focus_revision', 'batch': 2},
+      {'id': 4, 'migration': '0004_goal_kinds', 'batch': 2},
     ]);
     _insertPanel(upgraded);
     expect(upgraded.select('PRAGMA foreign_key_check'), isEmpty);

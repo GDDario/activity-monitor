@@ -521,14 +521,18 @@ class GoalEditorViewModel extends ChangeNotifier {
       errors['target'] = 'closed';
     }
 
-    if (draft.links.isEmpty) {
+    if (draft.links.isEmpty && original?.sourceTypeId == null) {
       errors['tasks'] = 'required';
     } else {
       for (final MapEntry(key: id, value: metricId) in draft.links.entries) {
         final task = _tasks.where((t) => t.id == id.value).firstOrNull;
         if (task == null) {
           errors['tasks'] = 'notFound';
-        } else if (!_accepts(draft, task, metricId)) {
+        } else if (!(original?.tasks.any(
+                  (link) => link.taskId == id && link.metricId == metricId,
+                ) ??
+                false) &&
+            !_accepts(draft, task, metricId)) {
           errors['tasks'] = 'incompatible';
         }
       }
@@ -551,15 +555,20 @@ class GoalEditorViewModel extends ChangeNotifier {
         description: draft.description.trim().isEmpty
             ? null
             : draft.description,
-        measure: GoalMeasure(
-          draft.measure,
-          unit: draft.measure == GoalMeasureKind.metric ? draft.unit : null,
-        ),
+        measure:
+            original?.measure ??
+            GoalMeasure(
+              draft.measure,
+              unit: draft.measure == GoalMeasureKind.metric ? draft.unit : null,
+            ),
         cadence: draft.cadence,
         startDate: draft.startDate,
         endDate: endDate,
         state: original?.state ?? GoalState.active,
+        archivedOn: original?.archivedOn,
         revision: original?.revision ?? 0,
+        sourceTypeId: original?.sourceTypeId,
+        sourceFieldId: original?.sourceFieldId,
         tasks: [
           for (final entry in draft.links.entries)
             GoalTaskLink(entry.key, metricId: entry.value),
@@ -612,8 +621,10 @@ class GoalEditorViewModel extends ChangeNotifier {
       return (null, 'invalid');
     }
     final counts =
-        _draft.measure != GoalMeasureKind.time &&
-        _draft.measure != GoalMeasureKind.metric;
+        _draft.measure == GoalMeasureKind.sessions ||
+        _draft.measure == GoalMeasureKind.activeDays ||
+        _draft.measure == GoalMeasureKind.occurrences ||
+        _draft.measure == GoalMeasureKind.finishedTasks;
     if (counts && value != value.roundToDouble()) return (null, 'notWhole');
     return (value, null);
   }

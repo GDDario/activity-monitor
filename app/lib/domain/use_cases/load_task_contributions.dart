@@ -7,9 +7,12 @@ import 'package:app/domain/use_cases/load_goal_progress.dart';
 import 'package:app/domain/value_objects/task_id.dart';
 
 /// A goal fed by a task, and what the task adds to the goal's current period,
-/// in seconds for time goals. The contribution is `null` before the first
-/// period begins.
-typedef TaskContribution = ({Goal goal, double? contribution});
+/// in seconds for time goals. A missing contribution can mean no reading.
+typedef TaskContribution = ({
+  Goal goal,
+  double? contribution,
+  bool hasCurrentPeriod,
+});
 
 /// The active and paused goals linked to one task (REQ-GOL-043).
 class LoadTaskContributions {
@@ -58,7 +61,11 @@ class LoadTaskContributions {
     );
     return [
       for (final (i, goal) in linked.indexed)
-        (goal: goal, contribution: result.progress[i].current?.actual),
+        (
+          goal: goal,
+          contribution: result.progress[i].current?.actual,
+          hasCurrentPeriod: result.progress[i].current != null,
+        ),
     ];
   }
 }

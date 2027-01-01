@@ -124,7 +124,7 @@ class _Contribution extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = ProgressStrings.of(context);
-    final (:goal, contribution: actual) = contribution;
+    final (:goal, contribution: actual, :hasCurrentPeriod) = contribution;
     return _GoalBox(
       key: ValueKey('task-goal-${goal.id.value}'),
       goal: goal,
@@ -136,7 +136,9 @@ class _Contribution extends StatelessWidget {
       children: [
         Text(
           actual == null
-              ? strings.starts(goal.startDate)
+              ? (hasCurrentPeriod
+                    ? strings.noReading
+                    : strings.starts(goal.startDate))
               : strings.thisPeriod(
                   strings.amount(
                     goal.measure.kind,

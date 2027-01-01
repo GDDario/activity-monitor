@@ -122,7 +122,7 @@ class GoalRow extends StatelessWidget {
                   ),
                 if (progress != null && current == null)
                   Text(strings.starts(goal.startDate), style: muted),
-                if (current != null && percent == null)
+                if (current != null && current.target == null)
                   Text(strings.noTarget, style: muted),
                 if (percent != null)
                   GoalBar(
