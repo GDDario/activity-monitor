@@ -69,6 +69,20 @@ class TrackingStrings {
     return pt ? s.replaceAll('.', ',') : s;
   }
 
+  /// The name of a tracked number, with the words it composes translated.
+  String metricName(String label, {required bool builtin}) {
+    for (final (suffix, key) in const [
+      (' · repetitions', 'reps'),
+      (' · weight', 'weight'),
+    ]) {
+      if (label.endsWith(suffix)) {
+        final name = label.substring(0, label.length - suffix.length);
+        return '$name · ${text(key)}';
+      }
+    }
+    return builtin ? text(label) : label;
+  }
+
   /// A length of time in hours and minutes, or in seconds under a minute.
   String duration(num seconds) {
     final total = seconds.floor();

@@ -795,13 +795,7 @@ class _TaskTrackingViewState extends State<TaskTrackingView> {
   }) {
     final mode = summaries[m.id] ?? m.summary;
     final value = model.summaryFor(m, mode);
-    final label = m.label.endsWith(' · repetitions')
-        ? '${m.label.substring(0, m.label.length - ' · repetitions'.length)} · ${l.text('reps')}'
-        : m.label.endsWith(' · weight')
-        ? '${m.label.substring(0, m.label.length - ' · weight'.length)} · ${l.text('weight')}'
-        : m.builtin
-        ? l.text(m.label)
-        : m.label;
+    final label = l.metricName(m.label, builtin: m.builtin);
     final unit = m.builtin ? l.text(m.unit) : m.unit;
     String amount(double v) =>
         isDurationUnit(m.unit) ? l.duration(v) : '${l.number(v)} $unit';

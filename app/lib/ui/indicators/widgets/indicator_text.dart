@@ -1,3 +1,4 @@
+import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/models/indicator.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/goal_progress.dart';
@@ -18,6 +19,7 @@ class IndicatorText {
   final bool showFieldUnit;
 
   GoalStanding? get goal => reading.goal;
+  bool get isLevel => goal?.goal.measure.kind == GoalMeasureKind.level;
   IndicatorMeasure get measure => reading.indicator.measure;
   IndicatorPeriod get period => reading.span.period;
   bool get outstanding =>
@@ -75,8 +77,9 @@ class IndicatorText {
   String? get value {
     if (status != null) return null;
     if (goal case final goal?) {
-      // A limit has no percentage to lead with.
+      // A limit or level has no percentage to lead with.
       if (reading.view == IndicatorView.number ||
+          isLevel ||
           (goal.progress.current?.isLimit ?? false)) {
         return strings.goalActual(goal);
       }

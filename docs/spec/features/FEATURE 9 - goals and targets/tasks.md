@@ -515,6 +515,23 @@ measure explanations, a summary and options disclosed on request.
 - [x] Add both languages and fit the new states.
 - [x] Run formatting, analysis and tests; verify acceptance criteria.
 
+## Task 37: Goals that reach a level
+
+**Acceptance criteria:** REQ-GOL-062–065 and AC-GOL-054–059.
+**Dependencies:** Tasks 31, 32, 34 and 36
+
+- [x] Update the requirements and acceptance criteria.
+- [x] Test and implement latest and best readings of recorded values, including
+  exercise weights and a book's current page, within the span and breaks.
+- [x] Test and implement level results, open and closed, on a break, without a
+  reading, and in consistency and Goals reached.
+- [x] Test and implement creating a level in the editor: one task only, the
+  number, latest or best, direction, and a decimal target; editing keeps them.
+- [x] Test and implement the level wording in the summary, title, cards, rows,
+  details, histories, task details and One goal, without percentage or bar.
+- [x] Add both languages and fit the new states.
+- [x] Run formatting, analysis and tests; verify acceptance criteria.
+
 **Review checkpoint:** Before handing these tasks to an agent, confirm the
 assumptions below and check that Task 1's schema fixture will be generated
 before Task 3 removes the old migrations.

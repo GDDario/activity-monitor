@@ -647,6 +647,9 @@ class IndicatorStrings {
     if (standing.goal.measure.kind == GoalMeasureKind.completionRate) {
       return progress.percent(actual);
     }
+    if (standing.goal.measure.kind == GoalMeasureKind.level) {
+      return progress.levelValue(standing.goal.measure.unit, actual);
+    }
     if (standing.goal.measure.kind == GoalMeasureKind.time &&
         standing.progress.current!.isLimit) {
       return progress.span(actual);
@@ -659,7 +662,7 @@ class IndicatorStrings {
   String goalAmount(GoalStanding standing) {
     final current = standing.progress.current;
     if (current == null) return progress.noCurrentPeriod;
-    if (current.planned != null || current.isLimit) {
+    if (current.planned != null || current.isLimit || current.isLevel) {
       return [
         progress.periodAmount(standing.goal.measure, current),
         ?progress.limitStanding(standing.goal.measure, current),

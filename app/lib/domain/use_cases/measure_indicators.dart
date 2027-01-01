@@ -729,7 +729,9 @@ class _Activity {
         whole: current?.target,
         unit: measure.kind == GoalMeasureKind.time ? 'seconds' : measure.unit,
         wholeNumber: switch (measure.kind) {
-          GoalMeasureKind.time || GoalMeasureKind.metric => false,
+          GoalMeasureKind.time ||
+          GoalMeasureKind.metric ||
+          GoalMeasureKind.level => false,
           _ => true,
         },
         goal: goal,
@@ -751,7 +753,9 @@ class _Activity {
           end == null ||
           end.compareTo(input.today) > 0 ||
           !input.isPast && end == input.today;
+      // An open level can already be met, unlike a limit.
       return !open ||
+          goal.measure.kind == GoalMeasureKind.level ||
           (goal.measure.direction != GoalDirection.atMost &&
               goal.measure.kind != GoalMeasureKind.completionRate);
     }).toList();
