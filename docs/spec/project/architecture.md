@@ -458,16 +458,19 @@ The project SHOULD prefer clear architectural boundaries over unnecessary folder
 Progress is a main navigation destination (`/progress`, `ui/progress/`). Its views, view models, and widgets also appear on Today ("This week" card) and in task details (goals section).
 
 * Goals are stored by `GoalRepository` over `GoalDatabase`, in the baseline schema tables `goals`, `goal_tasks`, `goal_targets`, and `goal_breaks`. Focus time is stored as segments in tracking logs by `TrackingRepository`.
-* Domain models and rules live in `domain/models/goal.dart` and `domain/value_objects/goal_period.dart`. Use cases include `MeasureGoal` (`measure_goal.dart`), `goalProgress` and `goalTotals` (`goal_progress.dart`), `LoadGoalProgress` and `LoadTaskContributions`, `goal_task_compatibility.dart`, `allocate_log_time.dart`, and `RecordFocusTime`. Completion rate goals and indicators share `count_occurrences.dart`; goal loading reads slots and schedules for rate goals together.
+* Domain models and rules live in `domain/models/goal.dart` and `domain/value_objects/goal_period.dart`. Use cases include `MeasureGoal` (`measure_goal.dart`), `goalProgress` and `goalTotals` (`goal_progress.dart`), `LoadGoalProgress` and `LoadTaskContributions`, `goal_task_compatibility.dart`, `goal_suggestions.dart`, `allocate_log_time.dart`, and `RecordFocusTime`. Completion rate goals and indicators share `count_occurrences.dart`; goal loading reads slots and schedules for rate goals together.
 * Progress calculations run in a worker isolate by default; tests inject an inline calculator.
 
 ### 10.2 Indicators (as built)
 
 Indicators is a main navigation destination (`/indicators`, `ui/indicators/`). Display mode is a page above the shell that uses the same `IndicatorsViewModel`.
 
-* `IndicatorRepository` over `IndicatorDatabase` stores only the definitions of panels, in the tables `indicator_panels` and `indicators` of migration `0002_indicator_panels`. Values are never stored. A source has no foreign key, so an indicator whose task, type or goal no longer exists remains and says so.
+* `IndicatorRepository` over `IndicatorDatabase` stores only the definitions of panels, in the tables `indicator_panels` and `indicators` introduced by migration `0002_indicator_panels` and updated by `0005_open_overdue`. Values are never stored. A source has no foreign key, so an indicator whose task, type or goal no longer exists remains and says so.
 * `domain/models/indicator.dart` owns the valid combinations of measure, source and presentation; `indicator_span.dart` owns periods and their comparisons, including whole closed past periods; `panel_template.dart` holds the templates.
 * `LoadIndicators` reads tasks, logs, occurrence slots, schedules and goals once for all indicators of a panel, and `calculateIndicators` runs in a worker isolate. An optional as-of date selects a past calculation; editing previews use now. They reuse the rules of goals (`allocate_log_time.dart`, `sumContributions`, `LoadGoalProgress`) and of schedules (`expandTaskSchedule`), so both screens give the same numbers. Reading never creates occurrences.
+* Open and overdue indicators use the current day even in past panels. They read
+  historical slots and schedule rules, then find the latest recurring occurrence
+  directly rather than expanding the entire history.
 * Services that open the database share `runDatabaseRequest` for locking, transactions and failure codes (goals and indicators).
 
 ---

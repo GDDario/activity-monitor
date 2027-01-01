@@ -98,6 +98,8 @@ the navigation of REQ-DSK-001 and of the compact drawer.
    | Measure | Value |
    | --- | --- |
    | Completed tasks | Completed, non-deleted occurrences by effective date (REQ-GOL-031) |
+   | Open tasks | Occurrences still to be done from today (REQ-IND-029) |
+   | Overdue tasks | Occurrences still waiting from an earlier day (REQ-IND-029) |
    | Completion rate | Completed ÷ planned occurrences of the elapsed part |
    | Tracked time | Duration by day, as REQ-GOL-028 |
    | Sessions | Logs by start, as REQ-GOL-029 |
@@ -115,8 +117,9 @@ the navigation of REQ-DSK-001 and of the compact drawer.
    both counts, while its list MUST continue to show them.
 
 8. **REQ-IND-008 — Sources:** Completed tasks, completion rate, tracked time,
-   sessions and active days MUST accept everything, one task type, or one task. A
-   progress field MUST accept all tasks of its type or one of them. Task type
+   sessions, active days, open tasks and overdue tasks MUST accept everything,
+   one task type, or one task. A progress field MUST accept all tasks of its
+   type or one of them. Task type
    means the task's current type, except for a progress field, where only values
    recorded under that type count.
 9. **REQ-IND-009 — Presentations:** An indicator MUST be shown as one of:
@@ -125,9 +128,9 @@ the navigation of REQ-DSK-001 and of the compact drawer.
    | --- | --- | --- |
    | Number | The value and its comparison; for One goal, the amount reached and its target instead of a percentage | every measure |
    | Over the period | The value and one bar per part: days for a week or a month, weeks for a quarter, months for a year | completed tasks, completion rate, tracked time, sessions, progress field |
-   | Ranking | The largest contributions: by task type when the source is everything, otherwise by task | completed tasks, tracked time, sessions, progress field; not for one task |
+   | Ranking | The largest contributions: by task type when the source is everything, otherwise by task | completed tasks, tracked time, sessions, progress field, open tasks, overdue tasks; not for one task |
    | Progress | The value against its natural whole | completion rate, goals reached, one goal |
-   | List | Each active goal with its progress | goals reached |
+   | List | Each active goal with its progress, or the oldest five overdue or next five open occurrences, with dates and a remaining count | goals reached, open tasks, overdue tasks |
 
    One goal MUST start as Progress, and the user MAY choose Number (requested by
    the user on 2026-12-31).
@@ -137,11 +140,12 @@ the navigation of REQ-DSK-001 and of the compact drawer.
 10. **REQ-IND-010 — Comparison:** Number and Over the period MUST show the value at
     the same point of the previous period, in words and without judging it. The
     same point is the same number of elapsed days, at most the whole previous
-    period; for a day it is the whole previous day. Goal measures have no
-    comparison. `[ASSUMPTION I04: same point rather than the whole previous
-    period, and no colors or arrows for better or worse.]` A finished past period
-    MUST compare with the whole previous period, even when it is longer. An
-    unfinished indicator period MUST retain the same-point comparison.
+    period; for a day it is the whole previous day. Goal, open and overdue
+    measures MUST NOT have a comparison. `[ASSUMPTION I04: same point rather than
+    the whole previous period, and no colors or arrows for better or worse.]`
+    A finished past period MUST compare with the whole previous period, even when
+    it is longer. An unfinished indicator period MUST retain the same-point
+    comparison.
 11. **REQ-IND-011 — Planned:** Planned occurrences MUST include those the schedule
     of a task called for, even if their day was never opened in the application,
     and exclude deleted ones. A postponed occurrence counts on its new day.
@@ -231,7 +235,30 @@ the navigation of REQ-DSK-001 and of the compact drawer.
     to the restored tile menu when that panel is shown. Draft removal MUST remain
     part of the changes saved or discarded together.
 
-29. **REQ-IND-032 — Rate over the period:** Over the period of a completion rate
+### F. Open and overdue tasks
+
+29. **REQ-IND-029 — Open and overdue:** Open tasks MUST count the planned,
+    uncompleted and non-deleted occurrences from today through the end of the
+    indicator's current period. Overdue tasks MUST count the uncompleted and
+    non-deleted occurrences whose day has passed, of tasks that are not finished.
+    Both MUST use the day an occurrence was postponed to and include days never
+    opened in the application (REQ-IND-011).
+
+    An occurrence MUST stop being overdue for good once the next occurrence of
+    its task, in schedule order, comes due on its own day, even if that one is
+    then completed or deleted. A one-time occurrence therefore stays overdue
+    however old it is, and at most one occurrence of a task is overdue.
+
+    Both MUST describe now, also when a past period is viewed, MUST say Now and
+    MUST NOT have a comparison. Open tasks with a period of their own MUST also
+    name it; overdue tasks MUST NOT offer a period. With nothing to count they
+    MUST say “Nothing left in this period.” and “Nothing is late.” A ranking
+    groups as REQ-IND-009 says. A list MUST show the five oldest overdue or the
+    next five open occurrences, each with its day, and how many more there are.
+
+### G. Rate over the period
+
+30. **REQ-IND-030 — Rate over the period:** Over the period of a completion rate
     MUST give each part the rate of its own planned occurrences, on a fixed scale
     from 0% to 100%. A part containing the calculation date MUST count only
     through that date. A part with nothing planned, or after the calculation
@@ -468,20 +495,56 @@ When Undo is activated
 Then only the newest removal MUST be undone without changing the selected panel
 And focus MUST return to the restored menu if its panel is shown
 
-AC-IND-050
+AC-IND-038
+Given a one-time task of last week, or of two years ago, not completed
+When overdue tasks are shown
+Then it counts until it is completed or deleted, or its task is finished
+And postponing it to tomorrow makes it open instead
+
+AC-IND-039
+Given a weekly task missed on Monday
+When overdue tasks are shown
+Then it counts through Sunday, and not once the next Monday comes due
+
+AC-IND-040
+Given a daily task missed for three days
+When overdue tasks are shown
+Then those days add nothing
+
+AC-IND-041
+Given occurrences never opened in the application
+When open or overdue tasks are shown
+Then they count as planned
+
+AC-IND-042
+Given an open panel, viewing now or a past period
+When a task is completed or midnight passes
+Then open and overdue values describe now, with no comparison
+
+AC-IND-043
+Given open or overdue tasks as a number, a ranking or a list
+When they are shown
+Then the values, days and remaining count are given, and nothing to count is said calmly
+
+AC-IND-044
+Given a database of the previous version with panels
+When it is upgraded, also after an upgrade that failed
+Then every panel is intact
+
+AC-IND-045
 Given 2 of 4 occurrences completed on Monday and 3 of 3 on Tuesday, the current day
 When the weekly completion rate is shown over the period
 Then the bars show 50% and 100%
 And the value shows 71%, 5 of 7
 
-AC-IND-051
+AC-IND-046
 Given a day with nothing planned, a day with nothing completed and days still to come
 When the completion rate over the period is read
 Then the first has no bar and says nothing was planned
 And the second has the mark of a recorded zero and says 0% with its counts
 And the days still to come have no bar and say so
 
-AC-IND-052
+AC-IND-047
 Given a completion rate over the period that follows its panel
 When the panel is viewed by day
 Then the indicator shows its number

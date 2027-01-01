@@ -41,6 +41,63 @@ Future<WideApp> _open(
 }
 
 void main() {
+  for (final (measure, en, pt) in [
+    (
+      IndicatorMeasure.openTasks,
+      'Planned tasks left in this period.',
+      'Tarefas planejadas que faltam neste período.',
+    ),
+    (
+      IndicatorMeasure.overdueTasks,
+      'Past tasks still waiting to be done.',
+      'Tarefas anteriores que ainda faltam fazer.',
+    ),
+  ]) {
+    for (final portuguese in [false, true]) {
+      testWidgets(
+        '${measure.name} editor explains and previews in both languages ($portuguese)',
+        (tester) async {
+          final app = WideApp()
+            ..panels.items.add(
+              IndicatorPanel(
+                id: 'p',
+                name: 'Panel',
+                period: IndicatorPeriod.week,
+                indicators: [
+                  Indicator(
+                    id: 'i',
+                    measure: measure,
+                    source: const IndicatorSource.everything(),
+                    view: IndicatorView.number,
+                  ),
+                ],
+              ),
+            );
+          await app.pump(tester, pt: portuguese);
+          await app.go(tester, '/indicators');
+          await _tap(
+            tester,
+            find.byTooltip(
+              portuguese ? 'Opções do indicador' : 'Indicator options',
+            ),
+          );
+          await _tap(
+            tester,
+            find.text(portuguese ? 'Editar indicador' : 'Edit indicator'),
+          );
+          expect(_inDialog(find.text(portuguese ? pt : en)), findsOneWidget);
+          expect(
+            _inDialog(find.text(portuguese ? 'Prévia' : 'Preview')),
+            findsOneWidget,
+          );
+          expect(
+            _inDialog(find.text(portuguese ? 'Agora' : 'Now')),
+            findsOneWidget,
+          );
+        },
+      );
+    }
+  }
   for (final save in [false, true]) {
     testWidgets(
       'customizing a past panel shows current readings and returns to past (save: $save)',

@@ -2,6 +2,29 @@ import 'package:app/domain/models/indicator.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('open and overdue allow number, ranking and wide list', () {
+    for (final name in ['openTasks', 'overdueTasks']) {
+      final measure = IndicatorMeasure.values.byName(name);
+      expect(viewsFor(measure, const IndicatorSource.everything()), {
+        IndicatorView.number,
+        IndicatorView.ranking,
+        IndicatorView.list,
+      });
+      expect(viewsFor(measure, const IndicatorSource.task('t')), {
+        IndicatorView.number,
+        IndicatorView.list,
+      });
+      expect(
+        () => Indicator(
+          id: 'i',
+          measure: measure,
+          source: const IndicatorSource.everything(),
+          view: IndicatorView.list,
+        ),
+        throwsA(isA<IndicatorValidationException>()),
+      );
+    }
+  });
   Indicator make({
     String id = 'i',
     IndicatorMeasure measure = IndicatorMeasure.completedTasks,
@@ -162,6 +185,8 @@ void main() {
     ),
     IndicatorMeasure.sessions: ({number, overTime, ranking}, activitySources),
     IndicatorMeasure.activeDays: ({number}, activitySources),
+    IndicatorMeasure.openTasks: ({number, ranking, list}, activitySources),
+    IndicatorMeasure.overdueTasks: ({number, ranking, list}, activitySources),
     IndicatorMeasure.field: (
       {number, overTime, ranking},
       {IndicatorSourceKind.type, IndicatorSourceKind.task},

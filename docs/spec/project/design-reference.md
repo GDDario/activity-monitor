@@ -117,7 +117,7 @@ The Progress destination and goal screens apply the system above. Screenshots in
 - **Totals row:** a muted rounded surface above the list, one row per cadence, measure and unit, with a label, the actual and target in the headline style, and an overlap note when goals share activity.
 - **Progress bar with text equivalent:** the bar is an 8px rounded linear indicator, capped at full width, hidden from assistive technology and replaced by one semantic label such as "title: 60 of 150 min, 40%". Meaning is never carried by the bar or color alone.
 - **Status pills:** pill-shaped badges using the neutral, selected and medium badge colors, with words (In progress, Met, Exceeded, Needs attention, Break, Paused, Archived). No red or alarm colors.
-- **Goal editor:** opens as a modal dialog that cannot be dismissed by tapping outside. It holds title, measure, cadence, dates, target, tasks, and breaks, shows incompatible tasks with the reason, and closes itself after saving. A failed save keeps the draft and offers retry or reload.
+- **Goal editor:** opens as a modal dialog that cannot be dismissed by tapping outside. Creation starts with tasks and compatible suggestions, followed by measure, repetition, target, title and a summary. Description, start date and breaks are in More options. On wide windows tasks and suggestions sit to the left of the other fields. Editing keeps the measure fixed. A failed save keeps the draft and offers retry or reload.
 - **Goal details:** a scrolling page with the current period (amount, percentage, result, pace, expected progress for yearly and fixed goals), period history with the consistency summary, linked tasks (at least 48px tall rows that open the task), and calm actions: edit, pause or resume, archive or restore, delete after confirmation.
 - **Today "This week" card:** a tappable card on Today, shown only while a weekly goal is active, giving a one-line summary of goals met and in progress and opening Progress.
 - **Calm wording:** a missed period is "Needs attention", an exceeded goal is "Exceeded", empty states invite ("Set your first goal", "Create a goal whenever you are ready for the next one"), and failures are plain ("Goals are unavailable right now.") with Try again. No streak pressure or urgency.
@@ -160,6 +160,9 @@ Panels follow "management at a glance": few numbers, large, and readable from a 
 - **Past periods:** the dates sit between Previous and Next; Back to now appears while viewing the past. Dates announce changes, controls keep keyboard focus and wrap at narrow widths. Customization and previews use current values.
 - **Display mode:** the panel alone, with larger figures, the selected period and dates and the time of the last update. Nothing can be edited there.
 - **Calm wording:** "Nothing planned in this period.", "No active goals yet." and a plain sentence for a source that no longer exists, instead of zeros or errors.
+- **Open and overdue:** tiles say "Now" in past panels as well as current ones.
+  Empty values use "Nothing left in this period." or "Nothing is late." Lists
+  show dates and the number beyond the first five, without alarm colors.
 - **Large text on small screens:** below 360px wide, dialog titles grow at most 1.7 times so that long words stay whole; the rest of the text follows the system size.
 
 ## 11. Task type selector

@@ -54,6 +54,43 @@ void main() {
     });
   });
 
+  test('offers outstanding measures and previews a wide list', () async {
+    await editor.load();
+    for (final measure in [
+      IndicatorMeasure.openTasks,
+      IndicatorMeasure.overdueTasks,
+    ]) {
+      editor.setMeasure(
+        editor.measures.singleWhere((choice) => choice.measure == measure),
+      );
+      expect(
+        editor.views,
+        containsAll([
+          IndicatorView.number,
+          IndicatorView.ranking,
+          IndicatorView.list,
+        ]),
+      );
+      editor.setView(IndicatorView.list);
+      await editor.refreshPreview();
+      expect(editor.result()!.wide, isTrue);
+      expect(editor.preview?.value, 0);
+    }
+  });
+
+  test('overdue tasks take no period', () async {
+    await editor.load();
+    IndicatorMeasureChoice choice(IndicatorMeasure measure) =>
+        editor.measures.singleWhere((c) => c.measure == measure);
+    editor.setPeriod(IndicatorPeriod.month);
+    editor.setMeasure(choice(IndicatorMeasure.openTasks));
+    expect(editor.periodChoice, isTrue);
+    expect(editor.period, IndicatorPeriod.month);
+    editor.setMeasure(choice(IndicatorMeasure.overdueTasks));
+    expect(editor.periodChoice, isFalse);
+    expect(editor.period, isNull);
+  });
+
   test('offers each additive field and its own type and tasks', () async {
     await editor.load();
     final pages = editor.measures.singleWhere(

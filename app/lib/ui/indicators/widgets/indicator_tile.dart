@@ -183,7 +183,8 @@ class IndicatorTile extends StatelessWidget {
       ],
       IndicatorView.ranking => [
         ExcludeSemantics(child: figure),
-        ExcludeSemantics(child: Text(format.strings.nothingRecorded)),
+        if (!format.outstanding)
+          ExcludeSemantics(child: Text(format.strings.nothingRecorded)),
       ],
       IndicatorView.progress => [
         ExcludeSemantics(
@@ -197,7 +198,7 @@ class IndicatorTile extends StatelessWidget {
       ],
       IndicatorView.list => [
         ExcludeSemantics(child: figure),
-        _GoalsList(reading),
+        if (format.outstanding) _TasksList(reading) else _GoalsList(reading),
       ],
     };
   }
@@ -256,8 +257,18 @@ class _TileText {
   GoalStanding? get goal => reading.goal;
   IndicatorMeasure get measure => reading.indicator.measure;
   IndicatorPeriod get period => reading.span.period;
+  bool get outstanding =>
+      measure == IndicatorMeasure.openTasks ||
+      measure == IndicatorMeasure.overdueTasks;
+
+  /// Open tasks run to the end of a period, so an own period is still named.
+  String get outstandingPeriod =>
+      measure == IndicatorMeasure.openTasks && reading.indicator.period != null
+      ? '${strings.now} · ${strings.currentPeriod(period)}'
+      : strings.now;
 
   String? get pill {
+    if (outstanding) return outstandingPeriod;
     if (measure == IndicatorMeasure.goalsReached) return strings.eachOwnPeriod;
     if (reading.indicator.period != null &&
         (reading.view != IndicatorView.overTime ||
@@ -270,6 +281,7 @@ class _TileText {
   }
 
   String get announcedPeriod {
+    if (outstanding) return outstandingPeriod;
     if (measure == IndicatorMeasure.goalsReached) return strings.eachOwnPeriod;
     if (goal case final goal?) {
       if (goal.progress.current case final current?) {
@@ -317,6 +329,11 @@ class _TileText {
 
   String? get detail {
     if (status != null) return null;
+    if (outstanding && reading.value == 0) {
+      return measure == IndicatorMeasure.openTasks
+          ? strings.nothingOpen
+          : strings.nothingLate;
+    }
     if (goal case final goal?) return strings.goalAmount(goal);
     if (measure == IndicatorMeasure.completionRate &&
         reading.whole != null &&
@@ -332,7 +349,8 @@ class _TileText {
         reading.view != IndicatorView.number &&
             reading.view != IndicatorView.overTime ||
         measure == IndicatorMeasure.goalsReached ||
-        measure == IndicatorMeasure.goal) {
+        measure == IndicatorMeasure.goal ||
+        outstanding) {
       return null;
     }
     final previous = reading.previous;
@@ -376,10 +394,40 @@ class _TileText {
     ?status,
     ?detail,
     ?comparison,
-    if (reading.view == IndicatorView.ranking && reading.entries.isEmpty)
+    if (reading.view == IndicatorView.ranking &&
+        reading.entries.isEmpty &&
+        !outstanding)
       strings.nothingRecorded,
     if (reading.fieldRemoved) strings.fieldRemoved,
   ].join('. ');
+}
+
+class _TasksList extends StatelessWidget {
+  const _TasksList(this.reading);
+  final IndicatorReading reading;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = IndicatorStrings.of(context);
+    final remaining = (reading.value ?? 0).toInt() - reading.entries.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 6,
+      children: [
+        for (final entry in reading.entries)
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 12,
+            children: [
+              Text(entry.title ?? ''),
+              if (entry.date case final date?)
+                Text(strings.material.formatShortDate(strings.date(date))),
+            ],
+          ),
+        if (remaining > 0) Text(strings.andMore(remaining)),
+      ],
+    );
+  }
 }
 
 class _TileTitle extends StatelessWidget {

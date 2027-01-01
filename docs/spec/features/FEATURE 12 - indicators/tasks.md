@@ -227,11 +227,29 @@ accessible feedback, including across panel switches.
 - [x] Implement revision-checked restoration and accessible localized feedback.
 - [x] Run formatting, analysis and tests; validate the acceptance criteria.
 
+## Task 13: Open and overdue tasks
+
+**What to build:** Current open and overdue indicators, persistence, editor and
+localized tiles.
+**Acceptance criteria:** AC-IND-038 to 044 and AC-IND-019.
+**Dependencies:** Tasks 3 to 12
+
+- [x] Test source and presentation validation for both measures.
+- [x] Test old one-time occurrences, daily and weekly recurrence, replaced rules,
+      postponement, deletion, completion and finished tasks.
+- [x] Test never-opened schedules, current values in past panels and refreshes.
+- [x] Test lists, rankings, empty states, editor previews and both languages.
+- [x] Test upgrade, rollback, retry, storage and the refusal of tag sources.
+- [x] Implement the current calculations without expanding past schedules.
+- [x] Implement the migration, the editor and accessible tiles.
+- [x] Add all states to the fit matrix and update architecture and design.
+- [x] Run format, analysis and the test suite; verify the acceptance criteria.
+
 ## Task 14: Completion rate over the period
 
 **What to build:** Show the completion rate as one bar per part of the period.
-**Acceptance criteria:** AC-IND-050 to 052.
-**Dependencies:** Tasks 3 to 5 and 11
+**Acceptance criteria:** AC-IND-045 to 047.
+**Dependencies:** Tasks 3 to 5, 11 and 13
 
 - [x] Test that Over the period is offered for a completion rate, not for a day,
       and that it is saved and reopened without a migration.
@@ -294,7 +312,6 @@ not stop the implementation.
 
 Left out because each needs a rule from the user:
 
-- overdue tasks (does a missed daily habit stay overdue?);
 - daily streaks;
 - a filter by tag or by companion (suggested first: it uses what is already recorded);
 - values per person, which needs logs to say who did the work;

@@ -6,9 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:app/app/dependencies/goal_dependencies.dart';
 import 'package:app/app/dependencies/task_dependencies.dart';
 import 'package:app/domain/models/goal.dart';
+import 'package:app/domain/use_cases/goal_suggestions.dart';
 import 'package:app/domain/use_cases/goal_task_compatibility.dart';
 import 'package:app/domain/value_objects/goal_id.dart';
 import 'package:app/domain/value_objects/local_date.dart';
+import 'package:app/domain/value_objects/task_id.dart';
 import 'package:app/ui/core/layout/window_layout.dart';
 import 'package:app/ui/core/theme/activity_dimensions.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
@@ -73,7 +75,9 @@ class _GoalEditorSheetState extends State<GoalEditorSheet> {
   }
 
   Future<void> _save() async {
-    if (await model.save()) {
+    if (await model.save(
+      suggestedTitle: _suggestedTitle(ProgressStrings.of(context), model),
+    )) {
       if (mounted) Navigator.pop(context);
       return;
     }
@@ -141,6 +145,45 @@ class _GoalEditorSheetState extends State<GoalEditorSheet> {
   }
 }
 
+/// The target as typed, or empty while it cannot be saved.
+String _enteredTarget(GoalEditorViewModel model) {
+  final draft = model.draft;
+  if (model.measureCleared ||
+      model.unitCleared ||
+      model.errors.containsKey('target')) {
+    return '';
+  }
+  return draft.measure == GoalMeasureKind.time
+      ? [
+          if (draft.hours.isNotEmpty) '${draft.hours} h',
+          if (draft.minutes.isNotEmpty) '${draft.minutes} min',
+        ].join(' ')
+      : draft.amount.trim();
+}
+
+/// The sentence summing up a new goal, once there is enough to say.
+String _summary(ProgressStrings strings, GoalEditorViewModel model) =>
+    strings.goalSummary(
+      model.draft.measure,
+      model.draft.unit,
+      _enteredTarget(model),
+      model.draft.cadence,
+      model.draft.links.length,
+      counted: model.counted,
+    );
+
+/// The title a new goal gets if the user leaves it blank.
+String _suggestedTitle(ProgressStrings strings, GoalEditorViewModel model) =>
+    model.draft.links.isEmpty
+    ? ''
+    : strings.goalQuantity(
+        model.draft.measure,
+        model.draft.unit,
+        _enteredTarget(model),
+        model.draft.cadence,
+        counted: model.counted,
+      );
+
 class _Form extends StatelessWidget {
   const _Form({
     super.key,
@@ -151,225 +194,217 @@ class _Form extends StatelessWidget {
   final GoalEditorViewModel model;
   final GlobalKey problem;
 
-  /// Whether what the goal is and how it is measured sit side by side.
+  /// Whether the tasks and the rest of the goal sit side by side.
   final bool columns;
+
+  /// The errors to show: a blank title is none while one will be filled in.
+  Map<String, String> _errors(ProgressStrings strings) {
+    if (!model.showErrors) return const {};
+    final filled =
+        model.creating &&
+        model.draft.title.trim().isEmpty &&
+        _suggestedTitle(strings, model).isNotEmpty;
+    return {
+      for (final MapEntry(:key, :value) in model.errors.entries)
+        if (!filled || key != 'title') key: value,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
     final strings = ProgressStrings.of(context);
-    final theme = Theme.of(context);
-    final draft = model.draft;
-    final errors = model.showErrors ? model.errors : const <String, String>{};
-    var marked = false;
-    Key? mark() {
-      if (marked) return null;
-      marked = true;
-      return problem;
-    }
+    final errors = _errors(strings);
+    final firstProblem = model.failure != null
+        ? 'failure'
+        : [
+            'tasks',
+            'measure',
+            'unit',
+            'endDate',
+            'target',
+            'title',
+            'description',
+            'startDate',
+            for (final span in model.draft.breaks) 'breaks.${span.id}',
+          ].where(errors.containsKey).firstOrNull;
 
-    String? message(String field) => switch (errors[field]) {
-      final code? => strings.fieldError(field, code),
-      null => null,
-    };
     List<Widget> problemOf(String field) => [
-      if (message(field) case final text?) _Error(text, key: mark()),
+      // An unusable measure or unit has a message of its own.
+      if (errors[field] case final code?
+          when !(field == 'unit' && model.unitCleared))
+        _Error(
+          strings.fieldError(field, code),
+          key: firstProblem == field ? problem : null,
+        ),
     ];
     final failure = model.failure;
-    final notice = <Widget>[
+    final tasks = <Widget>[
       if (failure != null)
         _Notice(
           strings.saveFailure(failure),
-          key: mark(),
+          key: firstProblem == 'failure' ? problem : null,
           action: failure == 'storageUnavailable' || failure == 'validation'
               ? null
               : strings.reload,
           onAction: model.reload,
         ),
+      _TasksSection(model: model, problemOf: problemOf),
+      if (model.creating && model.suggestions.suggestions.isNotEmpty)
+        _SuggestionsSection(model: model),
     ];
-    final identity = <Widget>[
+    final details = <Widget>[
+      _MeasureSection(
+        model: model,
+        problemOf: problemOf,
+        unusableKey: firstProblem == 'measure' || firstProblem == 'unit'
+            ? problem
+            : null,
+        showErrors: model.showErrors,
+      ),
+      _RepetitionSection(model: model, problemOf: problemOf),
+      if (!model.measureCleared)
+        _TargetSection(model: model, problemOf: problemOf),
+      _TitleSection(model: model, problemOf: problemOf),
+      _MoreOptions(
+        model: model,
+        hasError: errors.keys.any(
+          (e) =>
+              e == 'description' || e == 'startDate' || e.startsWith('breaks.'),
+        ),
+        problemOf: problemOf,
+      ),
+    ];
+    if (columns) {
+      return EditorColumns(left: _column(tasks), right: _column(details));
+    }
+    return _column([...tasks, ...details]);
+  }
+}
+
+Widget _column(List<Widget> children) => Column(
+  crossAxisAlignment: CrossAxisAlignment.stretch,
+  spacing: ActivitySpace.md,
+  children: children,
+);
+
+class _TitleSection extends StatelessWidget {
+  const _TitleSection({required this.model, required this.problemOf});
+  final GoalEditorViewModel model;
+  final List<Widget> Function(String) problemOf;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = ProgressStrings.of(context);
+    final summary = model.creating ? _summary(strings, model) : '';
+    final suggested = model.creating ? _suggestedTitle(strings, model) : '';
+    return _column([
+      if (summary.isNotEmpty)
+        Semantics(
+          liveRegion: true,
+          child: Text(summary, style: Theme.of(context).textTheme.titleMedium),
+        ),
       TextFormField(
-        initialValue: draft.title,
+        initialValue: model.draft.title,
         onChanged: model.setTitle,
         textCapitalization: TextCapitalization.sentences,
-        decoration: InputDecoration(labelText: strings.titleLabel),
+        decoration: InputDecoration(
+          labelText: strings.titleLabel,
+          helperText: suggested.isEmpty ? null : strings.blankTitle(suggested),
+          helperMaxLines: 4,
+        ),
       ),
       ...problemOf('title'),
-      TextFormField(
-        initialValue: draft.description,
-        onChanged: model.setDescription,
-        minLines: 2,
-        maxLines: 6,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: InputDecoration(
-          labelText: strings.descriptionLabel,
-          helperText: strings.optional,
+    ]);
+  }
+}
+
+/// What is seldom changed, closed until asked for or needed.
+class _MoreOptions extends StatefulWidget {
+  const _MoreOptions({
+    required this.model,
+    required this.hasError,
+    required this.problemOf,
+  });
+  final GoalEditorViewModel model;
+
+  /// It stays open while it holds an error.
+  final bool hasError;
+  final List<Widget> Function(String) problemOf;
+
+  @override
+  State<_MoreOptions> createState() => _MoreOptionsState();
+}
+
+class _MoreOptionsState extends State<_MoreOptions> {
+  late bool _open =
+      !widget.model.creating &&
+      (widget.model.draft.description.isNotEmpty ||
+          (widget.model.original?.breaks.isNotEmpty ?? false));
+
+  @override
+  void didUpdateWidget(_MoreOptions old) {
+    super.didUpdateWidget(old);
+    // Correcting the error must not close what is being typed in.
+    if (widget.hasError) _open = true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = ProgressStrings.of(context);
+    final model = widget.model;
+    final open = _open || widget.hasError;
+    return _column([
+      MergeSemantics(
+        child: Semantics(
+          expanded: open,
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(strings.moreOptions),
+            trailing: Icon(open ? Icons.expand_less : Icons.expand_more),
+            onTap: () => setState(() => _open = !open),
+          ),
         ),
       ),
-      ...problemOf('description'),
-    ];
-    final measure = <Widget>[
-      _Heading(strings.measureLabel),
-      GoalSelect<GoalMeasureKind>(
-        key: const ValueKey('measure'),
-        label: strings.measureLabel,
-        value: draft.measure,
-        options: {
-          for (final m in [
-            GoalMeasureKind.time,
-            GoalMeasureKind.sessions,
-            GoalMeasureKind.activeDays,
-            GoalMeasureKind.occurrences,
-            GoalMeasureKind.metric,
-            GoalMeasureKind.completionRate,
-            if (!model.creating &&
-                ![
-                  GoalMeasureKind.time,
-                  GoalMeasureKind.sessions,
-                  GoalMeasureKind.activeDays,
-                  GoalMeasureKind.occurrences,
-                  GoalMeasureKind.metric,
-                  GoalMeasureKind.completionRate,
-                ].contains(draft.measure))
-              draft.measure,
-          ])
-            m: strings.measure(m),
-        },
-        onChanged: model.creating ? model.setMeasure : null,
-      ),
-      if (!model.creating) Text(strings.measureFixed),
-      if (draft.measure == GoalMeasureKind.metric) ...[
-        GoalSelect<String>(
-          key: const ValueKey('unit'),
-          label: strings.unitLabel,
-          value: draft.unit,
-          options: strings.unitNames(model.units),
-          onChanged: model.creating ? model.setUnit : null,
+      if (open) ...[
+        TextFormField(
+          initialValue: model.draft.description,
+          onChanged: model.setDescription,
+          minLines: 2,
+          maxLines: 6,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(
+            labelText: strings.descriptionLabel,
+            helperText: strings.optional,
+          ),
         ),
-        ...problemOf('unit'),
+        ...widget.problemOf('description'),
+        _DateButton(
+          label: strings.startDate(model.draft.startDate),
+          date: model.draft.startDate,
+          onPicked: model.setStartDate,
+        ),
+        ...widget.problemOf('startDate'),
+        _BreaksSection(model: model, problemOf: widget.problemOf),
       ],
-      _Heading(strings.cadenceLabel),
-      GoalSelect<GoalCadence>(
-        key: const ValueKey('cadence'),
-        label: strings.cadenceLabel,
-        value: draft.cadence,
-        options: {for (final c in GoalCadence.values) c: strings.cadence(c)},
-        onChanged: model.setCadence,
-      ),
-      _DateButton(
-        label: strings.startDate(draft.startDate),
-        date: draft.startDate,
-        onPicked: model.setStartDate,
-      ),
-      if (draft.cadence == GoalCadence.fixed) ...[
-        if (draft.endDate case final end?)
-          Row(
-            children: [
-              Flexible(
-                child: _DateButton(
-                  label: strings.endDate(end),
-                  date: end,
-                  onPicked: model.setEndDate,
-                ),
-              ),
-              IconButton(
-                tooltip: strings.removeEndDate,
-                icon: const Icon(Icons.close),
-                onPressed: () => model.setEndDate(null),
-              ),
-            ],
-          )
-        else
-          _DateButton(
-            label: strings.addEndDate,
-            date: draft.startDate.addDays(1),
-            icon: Icons.add,
-            onPicked: model.setEndDate,
-          ),
-        ...problemOf('endDate'),
-      ],
-      _Heading(strings.targetHeading),
-      if (draft.measure == GoalMeasureKind.time)
-        ..._sideBySide(context, [
-          _NumberField(
-            label: strings.hours,
-            value: draft.hours,
-            onChanged: model.setHours,
-          ),
-          _NumberField(
-            label: strings.minutes,
-            value: draft.minutes,
-            onChanged: model.setMinutes,
-          ),
-        ])
-      else
-        _NumberField(
-          key: ValueKey(draft.measure),
-          label: strings.targetAmount,
-          value: draft.amount,
-          decimal:
-              draft.measure == GoalMeasureKind.metric ||
-              draft.measure == GoalMeasureKind.completionRate,
-          suffix: draft.measure == GoalMeasureKind.completionRate
-              ? '%'
-              : draft.unit == null || draft.unit!.isEmpty
-              ? draft.unit
-              : strings.unitName(draft.unit),
-          onChanged: model.setAmount,
-        ),
-      ...problemOf('target'),
-      if (model.original case final goal?) ...[
-        Text(strings.revisionNote),
-        Text(strings.targetHistory, style: theme.textTheme.titleSmall),
-        for (final target in goal.targets)
-          Text(
-            strings.revision(
-              target.effectiveFrom,
-              strings.amount(
-                goal.measure.kind,
-                goal.measure.unit,
-                target.target,
-                null,
-              ),
-            ),
-          ),
-      ],
-    ];
-    final typesToCreate = model.typesToCreate;
-    final tasks = <Widget>[
-      _Heading(strings.tasks),
-      if (model.creating)
-        Builder(
-          builder: (context) => OutlinedButton.icon(
-            onPressed: () => openTaskEditor(
-              context,
-              TaskEditorRequest(date: draft.startDate),
-              stage: model.stageTask,
-            ),
-            icon: const Icon(Icons.add_task),
-            label: Text(strings.createTask),
-          ),
-        ),
-      ...problemOf('tasks'),
-      if (model.creating && draft.measure == GoalMeasureKind.time)
-        Text(strings.timeNeedsDuration),
-      if (typesToCreate.isNotEmpty)
-        Text(
-          strings.createTaskOfType(
-            typesToCreate.map(TrackingStrings.of(context).type),
-          ),
-        )
-      else if (!model.hasTasks && !model.creating)
-        Text(strings.noTasksToLink),
-      for (final option in model.options)
-        _TaskChoice(model: model, option: option),
-    ];
-    final breaks = <Widget>[
+    ]);
+  }
+}
+
+class _BreaksSection extends StatelessWidget {
+  const _BreaksSection({required this.model, required this.problemOf});
+  final GoalEditorViewModel model;
+  final List<Widget> Function(String) problemOf;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = ProgressStrings.of(context);
+    return _column([
       _Heading(strings.breaks),
       Text(strings.breaksHelp),
       for (final pause in model.original?.breaks ?? const <GoalBreak>[])
         if (pause.kind == GoalBreakKind.pause)
           Text(strings.pause(pause.from, pause.until)),
-      for (final span in draft.breaks) ...[
+      for (final span in model.draft.breaks) ...[
         Wrap(
           key: ValueKey('break-${span.id}'),
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -402,19 +437,300 @@ class _Form extends StatelessWidget {
           label: Text(strings.addBreak),
         ),
       ),
+    ]);
+  }
+}
+
+class _MeasureSection extends StatelessWidget {
+  const _MeasureSection({
+    required this.model,
+    required this.problemOf,
+    required this.unusableKey,
+    required this.showErrors,
+  });
+  final GoalEditorViewModel model;
+  final List<Widget> Function(String) problemOf;
+
+  /// Marks the message about an unusable measure as the first problem.
+  final Key? unusableKey;
+  final bool showErrors;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = ProgressStrings.of(context);
+    final draft = model.draft;
+    final cleared = model.measureCleared;
+    final offered = [
+      for (final kind in creatableGoalMeasures)
+        if (!model.creating || model.suggestions.measures.contains(kind)) kind,
+      // A stored goal may measure what cannot be created here.
+      if (!model.creating && !creatableGoalMeasures.contains(draft.measure))
+        draft.measure,
     ];
-    Widget column(List<Widget> children) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: ActivitySpace.md,
-      children: children,
+    return _column([
+      _Heading(strings.measureLabel),
+      GoalSelect<GoalMeasureKind>(
+        key: const ValueKey('measure'),
+        label: strings.measureLabel,
+        value: cleared ? null : draft.measure,
+        options: {for (final kind in offered) kind: strings.measure(kind)},
+        helps: {for (final kind in offered) kind: strings.measureHelp(kind)},
+        onChanged: model.creating ? model.setMeasure : null,
+      ),
+      if (cleared || model.unitCleared)
+        showErrors
+            ? _Error(strings.measureCleared, key: unusableKey)
+            : Semantics(liveRegion: true, child: Text(strings.measureCleared))
+      else
+        Text(strings.measureHelp(draft.measure)),
+      if (!model.creating) Text(strings.measureFixed),
+      if (!cleared && draft.measure == GoalMeasureKind.metric) ...[
+        GoalSelect<String>(
+          key: const ValueKey('unit'),
+          label: strings.unitLabel,
+          value: draft.unit,
+          options: strings.unitNames(model.units),
+          onChanged: model.creating ? model.setUnit : null,
+        ),
+        ...problemOf('unit'),
+      ],
+    ]);
+  }
+}
+
+class _RepetitionSection extends StatelessWidget {
+  const _RepetitionSection({required this.model, required this.problemOf});
+  final GoalEditorViewModel model;
+  final List<Widget> Function(String) problemOf;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = ProgressStrings.of(context);
+    final draft = model.draft;
+    return _column([
+      _Heading(strings.cadenceLabel),
+      ..._sideBySide(context, [
+        GoalSelect<GoalCadence>(
+          key: const ValueKey('cadence'),
+          label: strings.cadenceLabel,
+          value: draft.cadence,
+          options: {for (final c in GoalCadence.values) c: strings.cadence(c)},
+          onChanged: model.setCadence,
+        ),
+        if (draft.cadence == GoalCadence.fixed)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (draft.endDate case final end?)
+                Row(
+                  children: [
+                    Flexible(
+                      child: _DateButton(
+                        label: strings.endDate(end),
+                        date: end,
+                        onPicked: model.setEndDate,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: strings.removeEndDate,
+                      icon: const Icon(Icons.close),
+                      onPressed: () => model.setEndDate(null),
+                    ),
+                  ],
+                )
+              else
+                _DateButton(
+                  label: strings.addEndDate,
+                  date: draft.startDate.addDays(1),
+                  icon: Icons.add,
+                  onPicked: model.setEndDate,
+                ),
+              ...problemOf('endDate'),
+            ],
+          ),
+      ]),
+    ]);
+  }
+}
+
+class _TargetSection extends StatelessWidget {
+  const _TargetSection({required this.model, required this.problemOf});
+  final GoalEditorViewModel model;
+  final List<Widget> Function(String) problemOf;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = ProgressStrings.of(context);
+    final draft = model.draft;
+    return _column([
+      _Heading(strings.targetHeading),
+      if (draft.measure == GoalMeasureKind.time)
+        ..._sideBySide(context, [
+          _NumberField(
+            label: strings.hours,
+            value: draft.hours,
+            onChanged: model.setHours,
+          ),
+          _NumberField(
+            label: strings.minutes,
+            value: draft.minutes,
+            onChanged: model.setMinutes,
+          ),
+        ])
+      else
+        _NumberField(
+          key: ValueKey(draft.measure),
+          label: strings.targetAmount,
+          value: draft.amount,
+          decimal:
+              draft.measure == GoalMeasureKind.metric ||
+              draft.measure == GoalMeasureKind.completionRate,
+          suffix: draft.measure == GoalMeasureKind.completionRate
+              ? '%'
+              : draft.unit == null || draft.unit!.isEmpty
+              ? draft.unit
+              : strings.unitName(draft.unit),
+          onChanged: model.setAmount,
+        ),
+      ...problemOf('target'),
+      if (model.original case final goal?) ...[
+        Text(strings.revisionNote),
+        Text(
+          strings.targetHistory,
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        for (final target in goal.targets)
+          Text(
+            strings.revision(
+              target.effectiveFrom,
+              strings.amount(
+                goal.measure.kind,
+                goal.measure.unit,
+                target.target,
+                null,
+              ),
+            ),
+          ),
+      ],
+    ]);
+  }
+}
+
+class _TasksSection extends StatelessWidget {
+  const _TasksSection({required this.model, required this.problemOf});
+  final GoalEditorViewModel model;
+  final List<Widget> Function(String) problemOf;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = ProgressStrings.of(context);
+    final typesToCreate = model.typesToCreate;
+    return _column([
+      _Heading(strings.tasks),
+      if (model.creating)
+        Builder(
+          builder: (context) => OutlinedButton.icon(
+            onPressed: () => openTaskEditor(
+              context,
+              TaskEditorRequest(date: model.draft.startDate),
+              stage: model.stageTask,
+            ),
+            icon: const Icon(Icons.add_task),
+            label: Text(strings.createTask),
+          ),
+        ),
+      ...problemOf('tasks'),
+      if (typesToCreate.isNotEmpty)
+        Text(
+          strings.createTaskOfType(
+            typesToCreate.map(TrackingStrings.of(context).type),
+          ),
+        )
+      else if (!model.hasTasks && !model.creating)
+        Text(strings.noTasksToLink),
+      for (final option in model.options)
+        _TaskChoice(model: model, option: option),
+      if (model.unsharedMeasures.isNotEmpty) _UnsharedMeasures(model: model),
+    ]);
+  }
+}
+
+/// Why the chosen tasks cannot share some measures, and which they can.
+class _UnsharedMeasures extends StatelessWidget {
+  const _UnsharedMeasures({required this.model});
+  final GoalEditorViewModel model;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = ProgressStrings.of(context);
+    final shared = model.suggestions.measures.map(strings.measure).join(', ');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: ActivitySpace.sm,
+      children: [
+        Text(strings.sharedMeasures(shared)),
+        for (final (:measure, :tasks) in model.unsharedMeasures) ...[
+          Text(strings.unshared(measure)),
+          for (final task in tasks)
+            Text(
+              strings.obstacle(task.title, task.refusal, task.units),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+        ],
+      ],
     );
-    if (columns) {
-      return EditorColumns(
-        left: column([...notice, ...identity, ...tasks]),
-        right: column([...measure, ...breaks]),
-      );
-    }
-    return column([...notice, ...identity, ...measure, ...tasks, ...breaks]);
+  }
+}
+
+class _SuggestionsSection extends StatelessWidget {
+  const _SuggestionsSection({required this.model});
+  final GoalEditorViewModel model;
+
+  @override
+  Widget build(BuildContext context) => _column([
+    _Heading(ProgressStrings.of(context).suggestions),
+    for (final suggestion in model.suggestions.suggestions)
+      _SuggestionChoice(model: model, suggestion: suggestion),
+  ]);
+}
+
+class _SuggestionChoice extends StatelessWidget {
+  const _SuggestionChoice({required this.model, required this.suggestion});
+  final GoalEditorViewModel model;
+  final GoalSuggestion suggestion;
+
+  String _label(BuildContext context, ProgressStrings strings) {
+    final label = suggestion.label;
+    if (label == null) return strings.measure(suggestion.measure);
+    if (!suggestion.builtin) return label;
+    const repetitions = ' · repetitions';
+    return label.endsWith(repetitions)
+        ? '${label.substring(0, label.length - repetitions.length)} · '
+              '${strings.repetitions}'
+        : TrackingStrings.of(context).text(label);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = ProgressStrings.of(context);
+    final draft = model.draft;
+    final selected =
+        draft.measure == suggestion.measure &&
+        draft.unit == suggestion.unit &&
+        draft.cadence == suggestion.cadence &&
+        suggestion.metrics.entries.every(
+          (entry) => draft.links[TaskId(entry.key)] == entry.value,
+        );
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      selected: selected,
+      leading: Icon(
+        selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+      ),
+      title: Text(_label(context, strings)),
+      subtitle: Text(strings.measureHelp(suggestion.measure)),
+      onTap: () => model.chooseSuggestion(suggestion),
+    );
   }
 }
 
@@ -452,7 +768,7 @@ class _TaskChoice extends StatelessWidget {
         option.otherUnits,
         model.draft.unit,
       ),
-      null => option.needsUnit ? strings.chooseUnitFirst : null,
+      null => null,
     };
   }
 
@@ -462,7 +778,8 @@ class _TaskChoice extends StatelessWidget {
     final tracking = TrackingStrings.of(context);
     final note = [
       if (model.isPending(option.id)) strings.newWithGoal,
-      ?_note(strings),
+      // A new goal explains its tasks together, once they are chosen.
+      if (!model.creating) ?_note(strings),
     ].join('\n');
     final metrics = {
       for (final m in option.metrics)
@@ -484,16 +801,17 @@ class _TaskChoice extends StatelessWidget {
           title: Text(option.title),
           subtitle: note.isEmpty ? null : Text(note),
         ),
-        if (option.selected && metrics.length > 1)
-          GoalSelect<String>(
-            key: ValueKey('metric-${option.id.value}'),
-            label: strings.metricLabel,
-            value: option.metricId,
-            options: metrics,
-            onChanged: (id) => model.chooseMetric(option.id, id),
-          )
-        else if (option.selected && metrics.length == 1)
-          Text('${strings.metricLabel}: ${metrics.values.single}'),
+        if (option.selected && !model.measureCleared && !model.unitCleared)
+          if (metrics.length > 1)
+            GoalSelect<String>(
+              key: ValueKey('metric-${option.id.value}'),
+              label: strings.metricLabel,
+              value: option.metricId,
+              options: metrics,
+              onChanged: (id) => model.chooseMetric(option.id, id),
+            )
+          else if (metrics.length == 1)
+            Text('${strings.metricLabel}: ${metrics.values.single}'),
       ],
     );
   }

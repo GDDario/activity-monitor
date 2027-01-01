@@ -6,6 +6,9 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:app/data/services/database/app_database.dart';
 import 'package:app/data/services/database/migrations.dart';
 import 'package:app/data/services/database/migrations/migration_0001_baseline.dart';
+import 'package:app/data/services/database/migrations/migration_0002_indicator_panels.dart';
+import 'package:app/data/services/database/migrations/migration_0003_focus_revision.dart';
+import 'package:app/data/services/database/migrations/migration_0004_goal_kinds.dart';
 
 import '../helpers/schema_listing.dart';
 import '../helpers/task_migration_fixture.dart';
@@ -119,12 +122,132 @@ final _constraintViolation = throwsA(
 );
 
 void main() {
-  test('a fresh install has version 4 and empty indicator tables', () {
+  test('upgrade preserves indicator rows and retries after rollback', () {
+    final db = sqlite3.openInMemory();
+    addTearDown(db.close);
+    migrateDatabase(
+      db,
+      migrations: const [
+        Migration0001Baseline(),
+        Migration0002IndicatorPanels(),
+        Migration0003FocusRevision(),
+        Migration0004GoalKinds(),
+      ],
+    );
+    _insertPanel(db);
+    final combinations = <(String, String)>[
+      for (final measure in [
+        'completedTasks',
+        'trackedTime',
+        'sessions',
+        'field',
+      ])
+        for (final view in ['number', 'overTime', 'ranking']) (measure, view),
+      for (final view in ['number', 'progress']) ('completionRate', view),
+      ('activeDays', 'number'),
+      for (final view in ['number', 'progress', 'list']) ('goalsReached', view),
+      for (final view in ['number', 'progress']) ('goal', view),
+    ];
+    for (final (i, (measure, view)) in combinations.indexed) {
+      _insertIndicator(db, {
+        'id': 'i$i',
+        'position': i,
+        'measure': measure,
+        'view': view,
+        'wide': ['overTime', 'ranking', 'list'].contains(view) ? 1 : 0,
+        if (measure == 'field') ...{
+          'source_kind': 'type',
+          'source_id': 'type',
+          'field_type_id': 'type',
+          'field_id': 'field',
+        },
+        if (measure == 'goal') ...{'source_kind': 'goal', 'source_id': 'goal'},
+      });
+    }
+    final before = _rows(db, ['indicator_panels', 'indicators']);
+    final oldSchema = schemaListing(db);
+    final intercepted = InterceptedMigrationDatabase(db, (sql) {
+      if (sql == 'PRAGMA user_version = 5') throw StateError('Interrupted');
+    });
+    expect(() => migrateDatabase(intercepted), throwsStateError);
+    expect(_version(db), 4);
+    expect(_rows(db, before.keys), before);
+    expect(schemaListing(db), oldSchema);
+    migrateDatabase(db);
+    expect(_version(db), 5);
+    expect(_rows(db, before.keys), before);
+    expect(
+      () => _insertIndicator(db, {'id': 'taken', 'position': 0}),
+      _constraintViolation,
+    );
+    _insertIndicator(db, {
+      'id': 'open',
+      'position': combinations.length,
+      'measure': 'openTasks',
+    });
+    _insertIndicator(db, {
+      'id': 'late',
+      'position': combinations.length + 1,
+      'measure': 'overdueTasks',
+      'source_kind': 'tag',
+      'source_id': 'tag',
+    });
+    final tagMeasures = [
+      'completedTasks',
+      'completionRate',
+      'trackedTime',
+      'sessions',
+      'activeDays',
+      'openTasks',
+    ];
+    for (final (index, measure) in tagMeasures.indexed) {
+      _insertIndicator(db, {
+        'id': 'tag-$measure',
+        'position': combinations.length + 2 + index,
+        'measure': measure,
+        'source_kind': 'tag',
+        'source_id': 'tag',
+      });
+    }
+    expect(
+      () => _insertIndicator(db, {
+        'id': 'invalid',
+        'position': combinations.length + 2 + tagMeasures.length,
+        'measure': 'goalsReached',
+        'source_kind': 'tag',
+        'source_id': 'tag',
+      }),
+      _constraintViolation,
+    );
+    expect(
+      () => _insertIndicator(db, {
+        'id': 'tag-field',
+        'position': combinations.length + 2 + tagMeasures.length,
+        'measure': 'field',
+        'source_kind': 'tag',
+        'source_id': 'tag',
+        'field_type_id': 'type',
+        'field_id': 'field',
+      }),
+      _constraintViolation,
+    );
+    expect(
+      () => _insertIndicator(db, {
+        'id': 'tag-goal',
+        'position': combinations.length + 2 + tagMeasures.length,
+        'measure': 'goal',
+        'source_kind': 'tag',
+        'source_id': 'tag',
+      }),
+      _constraintViolation,
+    );
+  });
+  test('a fresh install has version 5 and empty indicator tables', () {
     final db = sqlite3.openInMemory();
     addTearDown(db.close);
     migrateDatabase(db);
 
-    expect(_version(db), 4);
+    expect(_version(db), 5);
     expect(
       _rows(db, ['indicator_panels', 'indicators']).values,
       everyElement(isEmpty),
@@ -143,7 +266,7 @@ void main() {
 
     final upgraded = sqlite3.open(path);
     addTearDown(upgraded.close);
-    expect(_version(upgraded), 4);
+    expect(_version(upgraded), 5);
     expect(
       _rows(
         upgraded,
@@ -179,6 +302,7 @@ void main() {
       {'id': 2, 'migration': '0002_indicator_panels', 'batch': 2},
       {'id': 3, 'migration': '0003_focus_revision', 'batch': 2},
       {'id': 4, 'migration': '0004_goal_kinds', 'batch': 2},
+      {'id': 5, 'migration': '0005_open_overdue', 'batch': 2},
     ]);
     _insertPanel(upgraded);
     expect(upgraded.select('PRAGMA foreign_key_check'), isEmpty);

@@ -97,6 +97,22 @@ class IndicatorStrings {
       tr('Nothing planned in this period.', 'Nada planejado neste período.');
   String get nothingRecorded =>
       tr('Nothing recorded in this period.', 'Nada registrado neste período.');
+  String get nothingLate => tr('Nothing is late.', 'Nada está atrasado.');
+  String get nothingOpen =>
+      tr('Nothing left in this period.', 'Nada mais neste período.');
+  String get now => tr('Now', 'Agora');
+  String andMore(int count) => tr('and $count more', 'e mais $count');
+  String? measureExplanation(IndicatorMeasure measure) => switch (measure) {
+    IndicatorMeasure.openTasks => tr(
+      'Planned tasks left in this period.',
+      'Tarefas planejadas que faltam neste período.',
+    ),
+    IndicatorMeasure.overdueTasks => tr(
+      'Past tasks still waiting to be done.',
+      'Tarefas anteriores que ainda faltam fazer.',
+    ),
+    _ => null,
+  };
   String missing(IndicatorReading reading) {
     final reason =
         reading.missingSource ??
@@ -363,6 +379,8 @@ class IndicatorStrings {
     IndicatorMeasure.trackedTime => tr('Tracked time', 'Tempo registrado'),
     IndicatorMeasure.sessions => tr('Sessions', 'Sessões'),
     IndicatorMeasure.activeDays => tr('Active days', 'Dias ativos'),
+    IndicatorMeasure.openTasks => tr('Open tasks', 'Tarefas em aberto'),
+    IndicatorMeasure.overdueTasks => tr('Overdue tasks', 'Tarefas atrasadas'),
     IndicatorMeasure.field => tr('Progress field', 'Campo de progresso'),
     IndicatorMeasure.goalsReached => tr('Goals reached', 'Metas alcançadas'),
     IndicatorMeasure.goal => tr('One goal', 'Uma meta'),

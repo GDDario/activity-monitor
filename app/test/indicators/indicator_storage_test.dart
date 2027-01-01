@@ -192,6 +192,37 @@ void main() {
   });
 
   test(
+    'open and overdue indicators retain sources and views after reopening',
+    () async {
+      final indicators = [
+        for (final measure in [
+          IndicatorMeasure.openTasks,
+          IndicatorMeasure.overdueTasks,
+        ])
+          for (final source in [
+            const IndicatorSource.everything(),
+            const IndicatorSource.type('type'),
+            const IndicatorSource.task('task'),
+          ])
+            for (final view in viewsFor(measure, source))
+              Indicator(
+                id: '${measure.name}-${source.kind.name}-${view.name}',
+                measure: measure,
+                source: source,
+                view: view,
+                wide: requiresWideIndicator(view),
+              ),
+      ];
+      await open().savePanel(_panel('outstanding', indicators: indicators));
+      final stored = (await open().loadPanels()).single.indicators;
+      expect(
+        stored.map((i) => (i.measure, i.source, i.view, i.wide)),
+        indicators.map((i) => (i.measure, i.source, i.view, i.wide)),
+      );
+    },
+  );
+
+  test(
     'a panel and its ordered indicator settings survive reopening',
     () async {
       final field = Indicator(
@@ -443,6 +474,17 @@ void main() {
       await expectLater(repository.loadPanels(), _fails('storageUnavailable'));
     },
   );
+
+  test('a tag source is not yet accepted by the domain', () async {
+    final repository = open();
+    await repository.savePanel(_panel('p', indicators: [_count('i')]));
+    sql(
+      (db) => db.execute(
+        "UPDATE indicators SET source_kind = 'tag', source_id = 'tag'",
+      ),
+    );
+    await expectLater(repository.loadPanels(), _fails('storageUnavailable'));
+  });
 
   test('a locked database reports an unavailable write without exposing the panel name', () async {
     final db = sqlite3.open(path);
