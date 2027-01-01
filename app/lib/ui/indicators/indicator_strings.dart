@@ -120,12 +120,17 @@ class IndicatorStrings {
         switch (reading.indicator.source.kind) {
           IndicatorSourceKind.task => IndicatorMissingSource.task,
           IndicatorSourceKind.goal => IndicatorMissingSource.goal,
+          IndicatorSourceKind.tag => IndicatorMissingSource.tag,
           _ => IndicatorMissingSource.type,
         };
     return switch (reason) {
       IndicatorMissingSource.task => tr(
         'This task no longer exists.',
         'Esta tarefa não existe mais.',
+      ),
+      IndicatorMissingSource.tag => tr(
+        'This tag no longer exists.',
+        'Este marcador não existe mais.',
       ),
       IndicatorMissingSource.goal => tr(
         'This goal no longer exists.',
@@ -269,6 +274,12 @@ class IndicatorStrings {
         '(${_trackingLabel(field.type.name, field.type.builtin)})';
   }
 
+  String get tags => tr('Tags', 'Marcadores');
+  String get tagExplanation => tr(
+    'Counts the tasks that have this tag today, also in past periods.',
+    'Conta as tarefas que têm este marcador hoje, também em períodos passados.',
+  );
+
   String sourceChoice(
     IndicatorSource source,
     IndicatorMeasure measure,
@@ -281,6 +292,9 @@ class IndicatorStrings {
     }
     final resolved = choices?.sourceName(source);
     if (resolved?.name case final name?) {
+      if (source.kind == IndicatorSourceKind.tag) {
+        return tr('Tag: $name', 'Marcador: $name');
+      }
       if (measure == IndicatorMeasure.field &&
           source.kind == IndicatorSourceKind.type) {
         return source.id == builtinBookTypeId
@@ -293,6 +307,7 @@ class IndicatorStrings {
       IndicatorSourceKind.type => tr('Missing task type', 'Tipo indisponível'),
       IndicatorSourceKind.task => tr('Missing task', 'Tarefa indisponível'),
       IndicatorSourceKind.goal => tr('Missing goal', 'Meta indisponível'),
+      IndicatorSourceKind.tag => tr('Missing tag', 'Marcador indisponível'),
       IndicatorSourceKind.everything => tr('Everything', 'Tudo'),
     };
   }
@@ -428,6 +443,8 @@ class IndicatorStrings {
               : null)
         : builtinSource
         ? tracking.text(sourceName)
+        : kind == IndicatorSourceKind.tag
+        ? tr('tag $sourceName', 'marcador $sourceName')
         : sourceName;
     if (kind == IndicatorSourceKind.goal && source != null) return source;
     final base = switch (indicator.measure) {

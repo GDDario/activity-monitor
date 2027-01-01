@@ -135,6 +135,7 @@ Indicator _decodeIndicator(Map<Object?, Object?> row) {
       IndicatorSourceKind.type => IndicatorSource.type(sourceId),
       IndicatorSourceKind.task => IndicatorSource.task(sourceId),
       IndicatorSourceKind.goal => IndicatorSource.goal(sourceId),
+      IndicatorSourceKind.tag => IndicatorSource.tag(sourceId),
     },
     fieldTypeId: row['field_type_id'] as String?,
     fieldId: row['field_id'] as String?,

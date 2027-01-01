@@ -170,6 +170,8 @@ Panels follow "management at a glance": few numbers, large, and readable from a 
   least 48px high. The details fill compact windows and are a 560px dialog on
   wide ones: name, period, value and then rows separated by hairlines, built as
   they scroll. States are words, never color.
+- **Tags:** the editor lists tags last among the sources, under a heading, and
+  every entry, automatic name and message says that it is a tag.
 - **Open and overdue:** tiles say "Now" in past panels as well as current ones.
   Empty values use "Nothing left in this period." or "Nothing is late." Lists
   show dates and the number beyond the first five, without alarm colors.

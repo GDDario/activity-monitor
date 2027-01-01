@@ -5,6 +5,12 @@ import 'package:app/domain/value_objects/time_segment.dart';
 /// A task and its current tracking setup.
 typedef TrackedTask = ({String id, String title, TrackingSetup setup});
 
+/// The name of every tag, in name order, and the tags each task has now.
+typedef TaskTags = ({
+  Map<String, String> names,
+  Map<String, Set<String>> byTask,
+});
+
 enum FieldKind {
   text,
   number,
