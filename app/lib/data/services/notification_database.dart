@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'package:app/data/services/database/wait_for_locks.dart';
 
 abstract class NotificationStore {
   Future<bool> readEnabled();
@@ -31,7 +32,7 @@ Map<String, Object?> _worker(Map<String, Object?> r) {
   Database? db;
   try {
     db = sqlite3.open(r['path'] as String, mode: OpenMode.readWrite);
-    db.execute('PRAGMA busy_timeout=5000');
+    waitForLocks(db, const Duration(seconds: 5));
     if (r['op'] == 'read') {
       return {
         'enabled':

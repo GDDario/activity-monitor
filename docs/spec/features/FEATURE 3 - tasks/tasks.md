@@ -909,3 +909,9 @@ decisions first. P05 includes the user's explicit clarification answer.
 ## Shared focus indicator phase (#29)
 
 - [x] Test and show the current phase, including both breaks, in the sidebar card.
+
+## Full wait for a database lock
+
+- [x] Test a save while another connection holds the write lock.
+- [x] Wait the full time for a lock in every database service, as goals do, also
+  while the Dart profiler interrupts SQLite on Linux.

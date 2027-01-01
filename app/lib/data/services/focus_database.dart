@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'package:app/data/services/database/wait_for_locks.dart';
 
 import 'package:app/data/services/database/focus_session_row.dart';
 
@@ -15,7 +16,7 @@ Map<String, Object?> _worker(Map<String, Object?> r) {
   Database? db;
   try {
     db = sqlite3.open(r['path'] as String, mode: OpenMode.readWrite);
-    db.execute('PRAGMA busy_timeout=5000');
+    waitForLocks(db, const Duration(seconds: 5));
     db.execute('PRAGMA foreign_keys=ON');
     if (r['operation'] == 'load') {
       final rows = db.select('SELECT * FROM focus_session');
