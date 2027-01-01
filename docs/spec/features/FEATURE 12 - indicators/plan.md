@@ -47,7 +47,7 @@ exactly for measure `field`; source goal exactly for measure `goal`. Sources hav
 | `IndicatorView` | number, overTime, ranking, progress, list; `viewsFor(measure, source)` is the only place with the table of REQ-IND-009 |
 | `IndicatorPeriod` | day, week, month, quarter, year |
 | `IndicatorSpan` | From a period and calculation date: `range`, `elapsed`, `previous` and `parts`. A closed past period compares with the whole previous period; otherwise comparison uses the same number of elapsed days, capped at the previous period, or the whole previous day. Built on `GoalPeriod`. Week parts of a quarter are Sunday to Saturday, cut at the quarter's ends |
-| `PanelTemplate` | key and the indicators of REQ-IND-004; names come from the UI's strings when a panel is created |
+| `PanelTemplate` | key, group and the indicators of REQ-IND-004; names come from the UI's strings when a panel is created |
 
 New identifiers are UUID v7 from the injected generator.
 

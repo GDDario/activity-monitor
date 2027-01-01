@@ -64,16 +64,23 @@ the navigation of REQ-DSK-001 and of the compact drawer.
    an empty panel. No panel MUST be created without the user asking.
    `[ASSUMPTION I02: the user chooses the first panel; none appears by itself.]`
 4. **REQ-IND-004 — Templates:** The application MUST offer these templates, each
-   showing its name, purpose and indicators before it is used:
+   showing its group, name, purpose, period and indicators before it is used.
+   The templates MUST be presented by group, in the order Direction, Management,
+   Day to day and By subject, each group under a heading announced as a heading,
+   with the same groups on the first visit and in New panel. The group MUST be
+   only part of the presentation: a panel MUST NOT keep it. New panel MUST start
+   with Overview chosen.
    `[ASSUMPTION I03: this set and its contents.]`
 
-   | Template | Period | Indicators |
-   | --- | --- | --- |
-   | Overview | Week | Completed tasks; completion rate; tracked time; active days; tracked time over the period; completed tasks by type; goals reached as a list |
-   | Reading | Month | Pages read; reading time; reading sessions; reading days; pages over the period; pages by book |
-   | Focus and study | Week | Tracked time; sessions; active days; time over the period; time by type; study time |
-   | Goals | Month | Goals reached; goals one by one; completed tasks; tracked time |
-   | Operations | Day | Completion rate; completed tasks; tracked time; completion rate this month; completed tasks this week over the period; completed tasks this month by type |
+   | Group | Template | Period | Indicators |
+   | --- | --- | --- | --- |
+   | Direction | Strategy | Quarter | Goals one by one; goals reached; completion rate over the period; tracked time by type; completed tasks over the year |
+   | Management | Weekly review | Week | Completion rate over the period; completed tasks; tracked time over the period; completed tasks by type; overdue tasks by type; goals one by one |
+   | Day to day | Operations | Day | Open tasks; overdue tasks as a list; completion rate; completed tasks; tracked time; completion rate this week |
+   | By subject | Overview | Week | Completed tasks; completion rate; tracked time; active days; tracked time over the period; completed tasks by type; goals reached as a list |
+   | By subject | Reading | Month | Pages read; reading time; reading sessions; reading days; pages over the period; pages by book |
+   | By subject | Focus and study | Week | Tracked time; sessions; active days; time over the period; time by type; study time |
+   | By subject | Goals | Month | Goals reached; goals one by one; completed tasks; tracked time |
 
 5. **REQ-IND-005 — Independent copies:** A panel made from a template or by
    duplicating MUST be independent of its origin.
@@ -625,6 +632,32 @@ AC-IND-054
 Given a tile being customized or dragged, in display mode, or with a missing source
 When it is activated
 Then no details open
+
+AC-IND-060
+Given no panels
+When Indicators is opened
+Then the templates are offered under Direction, Management, Day to day and By subject, in that order
+And each shows its purpose, period and indicators, and each group's name is announced as a heading
+
+AC-IND-061
+Given New panel
+When it is opened
+Then it offers the same templates under the same headings as the first visit, with Overview chosen
+
+AC-IND-062
+Given the Strategy, Weekly review or Operations template
+When the user uses it
+Then the saved panel has the period and the indicators of REQ-IND-004, and no group
+
+AC-IND-063
+Given a panel created from the previous Operations template
+When the application is updated
+Then its name, period and indicators are unchanged
+
+AC-IND-064
+Given any template, in both languages and in the windows of REQ-IND-027
+When it is offered and a panel is made from it
+Then the panel is valid, nothing overflows and everything is reachable
 ```
 
 ## Out of scope

@@ -5,6 +5,9 @@ import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/indicators/indicator_strings.dart';
 import 'package:app/ui/indicators/tile_layout.dart';
 import 'package:app/ui/indicators/widgets/indicator_grid.dart';
+import 'package:app/ui/indicators/widgets/template_section.dart';
+
+const _gap = 16.0;
 
 class PanelTemplates extends StatelessWidget {
   const PanelTemplates({super.key, this.onUse, this.onStartEmpty});
@@ -17,9 +20,6 @@ class PanelTemplates extends StatelessWidget {
     final strings = IndicatorStrings.of(context);
     final theme = Theme.of(context).textTheme;
     final palette = ActivityPalette.of(context);
-    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-    final use = onUse;
-    const gap = 16.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 16,
@@ -35,58 +35,101 @@ class PanelTemplates extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 610),
           child: Text(strings.firstBody),
         ),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final width = constraints.maxWidth;
-            final columns = ((width + gap) / (270 * scale + gap)).floor().clamp(
-              1,
-              3,
-            );
-            final cards = [
-              for (final template in panelTemplates)
-                _TemplateCard(
-                  title: strings.templateName(template),
-                  purpose: strings.templatePurpose(template),
-                  period: strings.byPeriod(template.period),
-                  indicators: [
-                    for (final indicator in template.buildIndicators(
-                      () => 'preview',
-                    ))
-                      strings.templateIndicator(indicator, template.period),
-                  ],
-                  actionLabel: strings.usePanel,
-                  onPressed: use == null ? null : () => use(template),
-                ),
-              _TemplateCard(
-                title: strings.emptyPanel,
-                purpose: strings.emptyPurpose,
-                actionLabel: strings.startEmpty,
-                onPressed: onStartEmpty,
-              ),
-            ];
-            final rows = indicatorRows(
-              List.filled(cards.length, false),
-              columns,
-            );
-            return Column(
-              spacing: gap,
-              children: [
-                for (final row in rows)
-                  IndicatorGridRow(
-                    width: width,
-                    gap: gap,
-                    tiles: [
-                      for (final tile in row)
-                        (fraction: tile.fraction, child: cards[tile.index]),
-                    ],
+        LayoutBuilder(builder: _groups),
+      ],
+    );
+  }
+
+  Widget _groups(BuildContext context, BoxConstraints constraints) {
+    final strings = IndicatorStrings.of(context);
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final width = constraints.maxWidth;
+    final columns = ((width + _gap) / (270 * scale + _gap)).floor().clamp(1, 3);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: _gap,
+      children: [
+        // Each level has one template, so the levels can share a row.
+        _CardGrid(
+          width: width,
+          columns: columns,
+          children: [
+            for (final group in TemplateGroup.values)
+              if (group != TemplateGroup.subject)
+                for (final template in templatesIn(group))
+                  TemplateSection(
+                    group: group,
+                    child: _card(strings, template),
                   ),
-              ],
-            );
-          },
+          ],
+        ),
+        TemplateSection(
+          group: TemplateGroup.subject,
+          child: _CardGrid(
+            width: width,
+            // Four cards in three columns would leave one alone.
+            columns: columns == 3 ? 2 : columns,
+            children: [
+              for (final template in templatesIn(TemplateGroup.subject))
+                _card(strings, template),
+            ],
+          ),
+        ),
+        _TemplateCard(
+          title: strings.emptyPanel,
+          purpose: strings.emptyPurpose,
+          actionLabel: strings.startEmpty,
+          onPressed: onStartEmpty,
         ),
       ],
     );
   }
+
+  Widget _card(IndicatorStrings strings, PanelTemplate template) {
+    final use = onUse;
+    return _TemplateCard(
+      title: strings.templateName(template),
+      purpose: strings.templatePurpose(template),
+      period: strings.byPeriod(template.period),
+      indicators: [
+        for (final indicator in template.buildIndicators(() => 'preview'))
+          strings.templateIndicator(indicator, template.period),
+      ],
+      actionLabel: strings.usePanel,
+      onPressed: use == null ? null : () => use(template),
+    );
+  }
+}
+
+class _CardGrid extends StatelessWidget {
+  const _CardGrid({
+    required this.width,
+    required this.columns,
+    required this.children,
+  });
+
+  final double width;
+  final int columns;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    spacing: _gap,
+    children: [
+      for (final row in indicatorRows(
+        List.filled(children.length, false),
+        columns,
+      ))
+        IndicatorGridRow(
+          width: width,
+          gap: _gap,
+          tiles: [
+            for (final tile in row)
+              (fraction: tile.fraction, child: children[tile.index]),
+          ],
+        ),
+    ],
+  );
 }
 
 class _TemplateCard extends StatelessWidget {
