@@ -462,6 +462,25 @@ occurrence counting as indicators.
 - [x] Run formatting and static analysis.
 - [x] Run tests and verify fit and acceptance criteria.
 
+## Task 34: Start a goal from its tasks
+
+**What to build:** Task-first goal creation with compatible suggestions,
+measure explanations, a summary and options disclosed on request.
+**Acceptance criteria:** REQ-GOL-051–054 and AC-GOL-038–042.
+**Dependencies:** Tasks 23, 31 and 33
+
+- [x] Update the requirements and acceptance criteria.
+- [x] Test shared measures, units and suggestions for built-in and custom tasks,
+  including that no pair of tasks gets a refused suggestion.
+- [x] Test that chosen tasks and measures are kept, cleared and restored, and
+  that shared and missing measures are explained.
+- [x] Test summaries, suggested and typed titles, form order and More options.
+- [x] Test nested creation, drafts, failures, errors, keyboard, semantics and fit
+  in both languages and themes.
+- [x] Implement compatible suggestions and task-first editing.
+- [x] Localize explanations and summaries and call goal breaks "Folgas".
+- [x] Run formatting, analysis and tests; verify acceptance criteria.
+
 **Review checkpoint:** Before handing these tasks to an agent, confirm the
 assumptions below and check that Task 1's schema fixture will be generated
 before Task 3 removes the old migrations.

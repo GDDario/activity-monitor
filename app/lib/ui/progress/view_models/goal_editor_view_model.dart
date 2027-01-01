@@ -6,6 +6,7 @@ import 'package:app/data/repositories/tracking_repository.dart';
 import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/allocate_log_time.dart';
+import 'package:app/domain/use_cases/goal_suggestions.dart';
 import 'package:app/domain/use_cases/goal_task_compatibility.dart';
 import 'package:app/domain/use_cases/tracking_metrics.dart';
 import 'package:app/domain/value_objects/goal_id.dart';
@@ -98,6 +99,7 @@ class GoalTaskOption {
     required this.otherUnits,
     required this.metricId,
     required this.addsReadings,
+    required this.creating,
   });
   final TaskId id;
   final String title;
@@ -120,8 +122,9 @@ class GoalTaskOption {
   final List<String> otherUnits;
   final String? metricId;
   final bool addsReadings;
+  final bool creating;
 
-  bool get enabled => retained || !needsUnit && refusal == null;
+  bool get enabled => creating || retained || !needsUnit && refusal == null;
 
   /// The chosen metric is one the task no longer records.
   bool get metricRetired =>
@@ -157,6 +160,9 @@ class GoalEditorViewModel extends ChangeNotifier {
   Goal? _original;
   late GoalDraft _draft;
 
+  /// Whether the user chose what a new goal measures.
+  bool _measureChosen = false;
+
   /// The target entries as loaded, to tell whether the target was changed.
   (String, String, String) _loadedTarget = ('', '', '');
   List<TrackedTask> _tasks = const [];
@@ -175,11 +181,7 @@ class GoalEditorViewModel extends ChangeNotifier {
       ..._metrics,
       draft.taskId: goalRecordedMetrics(draft.tracking, const []),
     };
-    if (_option(_tracked(draft)).enabled) {
-      toggleTask(draft.taskId, true);
-    } else {
-      _change(_draft);
-    }
+    toggleTask(draft.taskId, true);
   }
 
   Map<TaskId, List<TrackingMetric>> _metrics = const {};
@@ -201,6 +203,102 @@ class GoalEditorViewModel extends ChangeNotifier {
   /// The stored goal being edited; `null` while creating.
   Goal? get original => _original;
   bool get creating => !_stored;
+  List<GoalSuggestionTask> get _chosenTasks => [
+    for (final task in _tasks)
+      if (_draft.links.containsKey(TaskId(task.id)))
+        (
+          id: task.id,
+          setup: task.setup,
+          metrics: _metrics[TaskId(task.id)] ?? const [],
+        ),
+  ];
+  GoalSuggestions get suggestions => goalSuggestions(_chosenTasks);
+
+  /// Whether the chosen tasks cannot all provide the measure. It stays in the
+  /// draft, unusable, until another is chosen or those tasks are removed.
+  bool get measureCleared =>
+      !_stored &&
+      _draft.links.isNotEmpty &&
+      !suggestions.measures.contains(_draft.measure);
+
+  /// The same for the unit of a number that all of them still record.
+  bool get unitCleared =>
+      !_stored &&
+      _draft.links.isNotEmpty &&
+      !measureCleared &&
+      _draft.measure == GoalMeasureKind.metric &&
+      _draft.unit != null &&
+      !suggestions.units.contains(_draft.unit);
+
+  /// The measures that some chosen task can provide but not all of them, and
+  /// the unusable measure of the draft, with the tasks standing in the way.
+  /// A task's units are only listed for a number.
+  List<
+    ({
+      GoalMeasureKind measure,
+      List<({String title, GoalTaskRefusal refusal, List<String> units})> tasks,
+    })
+  >
+  get unsharedMeasures {
+    if (_stored) return const [];
+    final chosen = _chosenTasks;
+    final available = goalSuggestions(chosen).measures;
+    final each = [
+      for (final task in chosen) goalSuggestions([task]).measures,
+    ];
+    return [
+      for (final kind in creatableGoalMeasures)
+        if (chosen.isNotEmpty &&
+            !available.contains(kind) &&
+            (kind == _draft.measure || each.any((m) => m.contains(kind))))
+          (measure: kind, tasks: _obstacles(kind, chosen)),
+    ];
+  }
+
+  /// A task without any number to add is to blame before differing units are.
+  List<({String title, GoalTaskRefusal refusal, List<String> units})>
+  _obstacles(GoalMeasureKind kind, List<GoalSuggestionTask> chosen) {
+    final all = _allObstacles(kind, chosen);
+    final without = [
+      for (final task in all)
+        if (task.refusal != GoalTaskRefusal.unitMismatch) task,
+    ];
+    return without.isEmpty ? all : without;
+  }
+
+  List<({String title, GoalTaskRefusal refusal, List<String> units})>
+  _allObstacles(GoalMeasureKind kind, List<GoalSuggestionTask> chosen) => [
+    for (final task in chosen)
+      if (_obstacle(kind, task) case final refusal?)
+        (
+          title: _tasks.firstWhere((t) => t.id == task.id).title,
+          refusal: refusal,
+          units: refusal == GoalTaskRefusal.unitMismatch
+              ? ({
+                  for (final m in task.metrics)
+                    if (m.additive) m.unit,
+                }.toList()..sort())
+              : const <String>[],
+        ),
+  ];
+
+  /// Tasks with numbers in different units have none of them to blame.
+  GoalTaskRefusal? _obstacle(GoalMeasureKind kind, GoalSuggestionTask task) {
+    if (kind != GoalMeasureKind.metric) {
+      return goalTaskRefusal(kind, null, task.setup, task.metrics);
+    }
+    if (task.metrics.isEmpty) return GoalTaskRefusal.noMetric;
+    return task.metrics.any((m) => m.additive)
+        ? GoalTaskRefusal.unitMismatch
+        : GoalTaskRefusal.onlyReadings;
+  }
+
+  /// What a number without a unit counts on the chosen tasks.
+  GoalCounted? get counted => goalCounted([
+    for (final task in _chosenTasks)
+      (setup: task.setup, metricId: _draft.links[TaskId(task.id)]),
+  ]);
+
   bool get loading => _loading;
   bool get saving => _saving;
   bool get dirty => _dirty;
@@ -221,18 +319,21 @@ class GoalEditorViewModel extends ChangeNotifier {
 
   /// The units a numeric goal can be measured in: those of the tasks, and those
   /// a new task could provide (REQ-GOL-019).
-  List<String> get units => {
-    ?_draft.unit,
-    for (final metrics in _metrics.values)
-      for (final metric in metrics)
-        if (metric.additive) metric.unit,
-    for (final units in _typeUnits.values) ...units,
-  }.toList()..sort();
+  List<String> get units => _stored || _draft.links.isEmpty
+      ? ({
+          ?_draft.unit,
+          for (final metrics in _metrics.values)
+            for (final metric in metrics)
+              if (metric.additive) metric.unit,
+          for (final units in _typeUnits.values) ...units,
+        }.toList()..sort())
+      : (suggestions.units.toList()..sort());
 
   /// The types whose new tasks could provide the chosen unit, while no task
   /// can.
   List<TaskType> get typesToCreate =>
-      _draft.measure != GoalMeasureKind.metric || options.any((o) => o.enabled)
+      _draft.measure != GoalMeasureKind.metric ||
+          options.any((o) => !o.needsUnit && o.refusal == null)
       ? const []
       : [
           for (final MapEntry(key: type, value: units) in _typeUnits.entries)
@@ -355,6 +456,7 @@ class GoalEditorViewModel extends ChangeNotifier {
   /// Only a new goal can choose what it measures: stored targets and results
   /// are in its measure.
   void setMeasure(GoalMeasureKind measure) {
+    _measureChosen = true;
     if (_stored || measure == _draft.measure) return;
     final next = _draft.copyWith(
       measure: measure,
@@ -363,13 +465,37 @@ class GoalEditorViewModel extends ChangeNotifier {
       minutes: '',
       amount: '',
     );
-    _change(next.copyWith(links: _compatible(next)));
+    _change(next.copyWith(links: _updatedMetrics(next)));
   }
 
   void setUnit(String unit) {
     if (_stored || unit == _draft.unit) return;
     final next = _draft.copyWith(unit: () => unit);
-    _change(next.copyWith(links: _compatible(next)));
+    _change(next.copyWith(links: _updatedMetrics(next)));
+  }
+
+  /// The target stays the user's, unless it was typed for another measure.
+  void chooseSuggestion(GoalSuggestion suggestion) {
+    if (_stored) return;
+    _measureChosen = true;
+    _apply(suggestion, suggestion.cadence);
+  }
+
+  void _apply(GoalSuggestion suggestion, GoalCadence cadence) {
+    final same = suggestion.measure == _draft.measure;
+    _change(
+      _draft.copyWith(
+        measure: suggestion.measure,
+        unit: () => suggestion.unit,
+        cadence: cadence,
+        hours: same ? null : '',
+        minutes: same ? null : '',
+        amount: same ? null : '',
+        links: {
+          for (final id in _draft.links.keys) id: suggestion.metrics[id.value],
+        },
+      ),
+    );
   }
 
   void setCadence(GoalCadence cadence) =>
@@ -391,10 +517,23 @@ class GoalEditorViewModel extends ChangeNotifier {
     } else if (!links.containsKey(id)) {
       links[id] = _draft.measure != GoalMeasureKind.metric
           ? null
-          : _storedMetric(id) ?? option.metrics.first.id;
+          : _storedMetric(id) ?? option.metrics.firstOrNull?.id;
     }
+    final first = selected && _draft.links.isEmpty;
     _change(_draft.copyWith(links: links));
+    // The measure a new goal opens with is not the user's choice, so a first
+    // task that cannot provide it brings its own.
+    if (first && !_measureChosen && !_hasTarget && measureCleared) {
+      if (suggestions.suggestions.firstOrNull case final suggestion?) {
+        _apply(suggestion, _draft.cadence);
+      }
+    }
   }
+
+  bool get _hasTarget =>
+      _draft.hours.isNotEmpty ||
+      _draft.minutes.isNotEmpty ||
+      _draft.amount.isNotEmpty;
 
   void chooseMetric(TaskId id, String metricId) {
     final option = options.where((o) => o.id == id).firstOrNull;
@@ -458,8 +597,10 @@ class GoalEditorViewModel extends ChangeNotifier {
   Map<String, String> get errors => _build().errors;
 
   /// Stores the draft. Returns whether it was stored; otherwise the draft is
-  /// kept and [errors] or [failure] say why.
-  Future<bool> save() async {
+  /// kept and [errors] or [failure] say why. A new goal with a blank title is
+  /// stored with [suggestedTitle], which the draft does not keep: it follows
+  /// later changes.
+  Future<bool> save({String? suggestedTitle}) async {
     if (_saving || !canEdit) return false;
     _saving = true;
     _failure = null;
@@ -468,7 +609,7 @@ class GoalEditorViewModel extends ChangeNotifier {
     try {
       // Task types may have changed since the picker was filled.
       await _readTasks();
-      final goal = _build().goal;
+      final goal = _build(suggestedTitle: suggestedTitle).goal;
       _showErrors = goal == null;
       if (goal != null) {
         await goals.saveGoal(
@@ -497,10 +638,12 @@ class GoalEditorViewModel extends ChangeNotifier {
   }
 
   /// The goal the draft describes, or why there is none.
-  ({Goal? goal, Map<String, String> errors}) _build() {
+  ({Goal? goal, Map<String, String> errors}) _build({String? suggestedTitle}) {
     final draft = _draft;
     final original = _original;
     final errors = <String, String>{};
+    if (measureCleared) errors['measure'] = 'required';
+    if (unitCleared) errors['unit'] = 'required';
 
     final changed =
         original == null ||
@@ -551,7 +694,9 @@ class GoalEditorViewModel extends ChangeNotifier {
     try {
       goal = Goal(
         id: _id,
-        title: draft.title,
+        title: draft.title.trim().isEmpty && original == null
+            ? suggestedTitle ?? draft.title
+            : draft.title,
         description: draft.description.trim().isEmpty
             ? null
             : draft.description,
@@ -670,6 +815,7 @@ class GoalEditorViewModel extends ChangeNotifier {
           : const [],
       metricId: _draft.links[id],
       addsReadings: retainedReading != null,
+      creating: creating,
     );
   }
 
@@ -694,20 +840,17 @@ class GoalEditorViewModel extends ChangeNotifier {
   String? _storedMetric(TaskId id) =>
       _original?.tasks.where((t) => t.taskId == id).firstOrNull?.metricId;
 
-  /// The links of [draft] that can provide its measure, each with a metric in
-  /// its unit.
-  Map<TaskId, String?> _compatible(GoalDraft draft) {
+  /// Keep every link while choosing a matching metric where one exists.
+  Map<TaskId, String?> _updatedMetrics(GoalDraft draft) {
     final links = <TaskId, String?>{};
-    for (final task in _tasks) {
-      final id = TaskId(task.id);
-      if (!draft.links.containsKey(id)) continue;
+    for (final id in draft.links.keys) {
       final metric = draft.measure != GoalMeasureKind.metric
           ? null
           : _metrics[id]
                 ?.where((m) => m.additive && m.unit == draft.unit)
                 .firstOrNull
                 ?.id;
-      if (_accepts(draft, task, metric)) links[id] = metric;
+      links[id] = metric;
     }
     return links;
   }
