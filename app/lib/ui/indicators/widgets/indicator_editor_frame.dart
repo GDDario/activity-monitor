@@ -208,7 +208,8 @@ Widget indicatorNameField({
       onChanged: onChanged,
       decoration: InputDecoration(
         hintText: hint,
-        hintMaxLines: 3,
+        // The automatic name is read whole, however long the source is.
+        hintMaxLines: 8,
         errorText: invalid ? strings.nameError : null,
         errorMaxLines: 3,
       ),
