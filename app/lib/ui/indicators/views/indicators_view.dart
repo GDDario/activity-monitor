@@ -540,23 +540,87 @@ class _PeriodControl extends StatelessWidget {
   }
 }
 
-class _PanelDates extends StatelessWidget {
+class _PanelDates extends StatefulWidget {
   const _PanelDates(this.model);
 
   final IndicatorsViewModel model;
 
   @override
+  State<_PanelDates> createState() => _PanelDatesState();
+}
+
+class _PanelDatesState extends State<_PanelDates> {
+  final _previous = FocusNode();
+  final _next = FocusNode();
+  final _now = FocusNode();
+
+  @override
+  void dispose() {
+    _previous.dispose();
+    _next.dispose();
+    _now.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final model = widget.model;
     final strings = IndicatorStrings.of(context);
     final span = model.viewedSpan;
     final updated = model.calculatedAt;
+    final period = model.viewedPeriod;
     final style = Theme.of(context).textTheme.bodySmall
         ?.copyWith(color: ActivityPalette.of(context).subtleText);
     return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 12,
       runSpacing: 2,
       children: [
-        if (span != null) Text(strings.dateRange(span.range), style: style),
+        // The dates stay between their arrows when the rest wraps.
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (period != null)
+              IconButton(
+                focusNode: _previous,
+                tooltip: strings.previousPeriod(period),
+                onPressed: () {
+                  _previous.requestFocus();
+                  model.previousPeriod();
+                },
+                icon: const Icon(Icons.chevron_left),
+              ),
+            if (span != null)
+              Flexible(
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(strings.dateRange(span.range), style: style),
+                ),
+              ),
+            if (period != null)
+              IconButton(
+                focusNode: _next,
+                tooltip: strings.nextPeriod(period),
+                onPressed: model.asOf == null
+                    ? null
+                    : () {
+                        _next.requestFocus();
+                        model.nextPeriod();
+                        if (model.asOf == null) _previous.requestFocus();
+                      },
+                icon: const Icon(Icons.chevron_right),
+              ),
+          ],
+        ),
+        if (model.asOf != null)
+          TextButton(
+            focusNode: _now,
+            onPressed: () {
+              model.backToNow();
+              _previous.requestFocus();
+            },
+            child: Text(strings.backToNow),
+          ),
         if (updated != null)
           Text(
             strings.updatedAt(

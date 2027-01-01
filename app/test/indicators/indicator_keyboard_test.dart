@@ -111,10 +111,11 @@ void main() {
       'New panel',
       'Overview',
       'Second',
+      'Previous week',
       'Customize',
       'Panel options',
       for (var i = 0; i < 7; i++) 'Indicator options',
-      ...stops.sublist(from + 19),
+      ...stops.sublist(from + 20),
     ]);
   });
 

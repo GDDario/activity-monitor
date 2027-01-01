@@ -22,7 +22,9 @@ const _cases = [
   (size: Size(320, 640), pt: true, dark: false, scale: 2.0),
   (size: Size(320, 640), pt: true, dark: true, scale: 2.0),
   (size: Size(390, 844), pt: false, dark: true, scale: 1.0),
+  (size: Size(390, 844), pt: false, dark: false, scale: 1.0),
   (size: Size(390, 844), pt: true, dark: false, scale: 2.0),
+  (size: Size(390, 844), pt: true, dark: true, scale: 2.0),
   (size: Size(840, 600), pt: false, dark: false, scale: 2.0),
   (size: Size(840, 600), pt: false, dark: true, scale: 2.0),
   (size: Size(840, 600), pt: true, dark: false, scale: 2.0),
@@ -119,7 +121,11 @@ Future<List<IndicatorReading>> _readings(IndicatorCalculation input) async {
 
 /// Large figures and each status; `null` leaves the example's reading.
 IndicatorReading? _reading(IndicatorCalculation input, Indicator indicator) {
-  final span = IndicatorSpan(indicator.period ?? input.viewed, input.today);
+  final span = IndicatorSpan(
+    indicator.period ?? input.viewed,
+    input.today,
+    isPast: input.isPast,
+  );
   IndicatorReading reading({
     double? value,
     double? whole,
@@ -399,6 +405,32 @@ final _screens = <String, Future<void> Function(WidgetTester, FitConfig)>{
     );
     _expectReadable(tester);
     await reach(tester, [close]);
+  },
+  'Past indicators': (tester, c) async {
+    await _open(tester, c, _everyKind);
+    await tapVisible(
+      tester,
+      find.byTooltip(inLanguage(c, 'Previous week', 'Semana anterior')),
+    );
+    _expectReadable(tester);
+    await reach(tester, [
+      find.byTooltip(inLanguage(c, 'Next week', 'Próxima semana')),
+      find.text(inLanguage(c, 'Back to now', 'Voltar para agora')),
+    ]);
+    // On narrow screens the button scrolls with the panel.
+    final display = find.byKey(const ValueKey('display-indicators'));
+    await tester.scrollUntilVisible(
+      display,
+      -200,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const PageStorageKey('indicators-panel')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tapVisible(tester, display);
+    _expectReadable(tester);
   },
 };
 

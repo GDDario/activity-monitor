@@ -90,6 +90,27 @@ void main() {
   });
 
   group('one goal', () {
+    test('day over reaches both single and overview calculations', () async {
+      goals.goals.add(testGoal('goal'));
+      final inline = LoadGoalProgress(
+        goals,
+        logs,
+        tasks,
+        clock: () => _now,
+        startOfDay: utcStartOfDay,
+        calculate: calculateInline,
+      );
+      final single = await inline.execute(
+        GoalId('goal'),
+        asOf: _weekEnd,
+        dayOver: true,
+      );
+      final overview = await inline.executeAll(asOf: _weekEnd, dayOver: true);
+      expect(single.progress.current!.result, GoalResult.notMet);
+      expect(overview.goals.single.progress.current!.result, GoalResult.notMet);
+      expect(single.progress.pacePerDay, isNull);
+      expect(overview.goals.single.progress.pacePerDay, isNull);
+    });
     test('measures the logs of its linked tasks over its span', () async {
       goals.goals.add(testGoal('goal', tasks: ['study', 'reading']));
       logs.logs.addAll([

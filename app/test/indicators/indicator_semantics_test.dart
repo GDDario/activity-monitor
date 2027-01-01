@@ -4,11 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import '../desktop/wide_app.dart';
 import '../helpers/indicator_panel_fixture.dart';
 
-Future<WideApp> _open(WidgetTester tester) async {
+Future<WideApp> _open(WidgetTester tester, {Size? size}) async {
   final app = WideApp()
     ..indicatorCalculator = examplePanelReadings
     ..panels.items.add(exampleOverview());
-  await app.pump(tester);
+  size == null ? await app.pump(tester) : await app.pump(tester, size: size);
   await app.go(tester, '/indicators');
   return app;
 }
@@ -48,7 +48,8 @@ void main() {
 
   testWidgets('a failed panel action is announced', (tester) async {
     final semantics = tester.ensureSemantics();
-    final app = await _open(tester);
+    // Wide enough for the options to be in the first row, without scrolling.
+    final app = await _open(tester, size: const Size(1440, 900));
     app.panels.failure = 'storageUnavailable';
     await _tap(tester, find.byTooltip('Panel options'));
     await _tap(tester, find.text('Duplicate'));

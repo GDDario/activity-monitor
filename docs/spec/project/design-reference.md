@@ -148,11 +148,12 @@ Panels follow "management at a glance": few numbers, large, and readable from a 
   with name and default period above it and Add indicator last. Tile controls wrap
   at narrow widths and retain 48px targets; movement keeps focus and announces the
   position. New panel remains a dialog.
-- **Comparison:** the value at the same point of the previous period, in words ("16 at this point last week"). No arrows, no red or green, no judgment.
+- **Comparison:** the value at the same point of the previous period, in words ("16 at this point last week"). A closed past period compares with the whole preceding period ("16 in the week before"). No arrows, no red or green, no judgment.
 - **Charts:** one series in the application's green, so no legend. Bars are at most 36px wide with 4px rounded tops on a hairline. Only the largest and the current part carry a number; every part has a tooltip. A recorded zero is a thin neutral mark, and days still to come are empty.
 - **Ranking and progress:** labeled 8px bars with the value in text. Progress is a ring, or a bar when the tile is narrower than 240px.
 - **Text equivalent:** each tile is announced with its name, value, period and comparison, and a chart as one image with all its values.
-- **Display mode:** the panel alone, with larger figures, the date and the time of the last update. Nothing can be edited there.
+- **Past periods:** the dates sit between Previous and Next; Back to now appears while viewing the past. Dates announce changes, controls keep keyboard focus and wrap at narrow widths. Customization and previews use current values.
+- **Display mode:** the panel alone, with larger figures, the selected period and dates and the time of the last update. Nothing can be edited there.
 - **Calm wording:** "Nothing planned in this period.", "No active goals yet." and a plain sentence for a source that no longer exists, instead of zeros or errors.
 - **Large text on small screens:** below 360px wide, dialog titles grow at most 1.7 times so that long words stay whole; the rest of the text follows the system size.
 

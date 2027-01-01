@@ -24,6 +24,7 @@ IndicatorReading _reading({
   IndicatorPeriod period = IndicatorPeriod.week,
   IndicatorPeriod? ownPeriod,
   LocalDate? today,
+  bool isPast = false,
   double? value,
   double? previous,
   double? whole,
@@ -46,7 +47,7 @@ IndicatorReading _reading({
       IndicatorView.list,
     }.contains(view),
   ),
-  span: IndicatorSpan(ownPeriod ?? period, today ?? _saturday),
+  span: IndicatorSpan(ownPeriod ?? period, today ?? _saturday, isPast: isPast),
   value: value,
   previous: previous,
   whole: whole,
@@ -92,6 +93,68 @@ Future<void> _pump(
 }
 
 void main() {
+  testWidgets('a past empty goal list uses period wording', (tester) async {
+    await _pump(
+      tester,
+      _reading(
+        measure: IndicatorMeasure.goalsReached,
+        isPast: true,
+        status: IndicatorStatus.noGoals,
+      ),
+    );
+    expect(find.text('No active goals in this period.'), findsOneWidget);
+  });
+  for (final (period, date, en, pt) in [
+    (
+      IndicatorPeriod.day,
+      LocalDate(2024, 2, 29),
+      '16 the day before',
+      '16 no dia anterior',
+    ),
+    (
+      IndicatorPeriod.week,
+      LocalDate(2026, 12, 26),
+      '16 in the week before',
+      '16 na semana anterior',
+    ),
+    (
+      IndicatorPeriod.month,
+      LocalDate(2024, 2, 29),
+      '16 in the month before',
+      '16 no mês anterior',
+    ),
+    (
+      IndicatorPeriod.quarter,
+      LocalDate(2024, 3, 31),
+      '16 in the quarter before',
+      '16 no trimestre anterior',
+    ),
+    (
+      IndicatorPeriod.year,
+      LocalDate(2024, 12, 31),
+      '16 in the year before',
+      '16 no ano anterior',
+    ),
+  ]) {
+    for (final portuguese in [false, true]) {
+      testWidgets('closed past $period comparison is localized ($portuguese)', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          _reading(
+            period: period,
+            today: date,
+            value: 18,
+            previous: 16,
+            isPast: true,
+          ),
+          pt: portuguese,
+        );
+        expect(find.text(portuguese ? pt : en), findsOneWidget);
+      });
+    }
+  }
   testWidgets('short values center over the first and last bars', (
     tester,
   ) async {

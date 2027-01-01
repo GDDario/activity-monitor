@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:app/data/repositories/tracking_repository.dart';
 import 'package:app/domain/models/indicator.dart';
 import 'package:app/domain/models/task_tracking.dart';
+import 'package:app/domain/use_cases/measure_indicators.dart';
+import 'package:app/domain/value_objects/indicator_span.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/ui/indicators/widgets/indicator_tile.dart';
 
@@ -39,6 +41,87 @@ Future<WideApp> _open(
 }
 
 void main() {
+  for (final save in [false, true]) {
+    testWidgets(
+      'customizing a past panel shows current readings and returns to past (save: $save)',
+      (tester) async {
+        final app = WideApp()
+          ..clockTime = DateTime(2027, 1, 4, 12)
+          ..indicatorCalculator = (input) async {
+            return [
+              for (final indicator in input.indicators)
+                IndicatorReading(
+                  indicator: indicator,
+                  span: IndicatorSpan(
+                    indicator.period ?? input.viewed,
+                    input.today,
+                    isPast: input.isPast,
+                  ),
+                  value: input.isPast ? 3 : 9,
+                ),
+            ];
+          }
+          ..panels.items.add(
+            IndicatorPanel(
+              id: 'one',
+              name: 'One',
+              period: IndicatorPeriod.week,
+              indicators: [
+                Indicator(
+                  id: 'count',
+                  measure: IndicatorMeasure.completedTasks,
+                  source: const IndicatorSource.everything(),
+                  view: IndicatorView.number,
+                ),
+              ],
+            ),
+          );
+        await app.pump(tester);
+        await app.go(tester, '/indicators');
+        await _tap(tester, find.byTooltip('Previous week'));
+        expect(find.text('3'), findsOneWidget);
+        await _tap(tester, find.text('Customize'));
+        expect(find.text('9'), findsOneWidget);
+        await _tap(tester, find.text(save ? 'Save panel' : 'Cancel'));
+        expect(find.text('Back to now'), findsOneWidget);
+        expect(find.text('3'), findsOneWidget);
+      },
+    );
+  }
+  testWidgets('only one customization opens while current values load', (
+    tester,
+  ) async {
+    final pending = Completer<List<IndicatorReading>>();
+    IndicatorCalculation? captured;
+    var block = false;
+    var calls = 0;
+    final app = WideApp()
+      ..clockTime = DateTime(2027, 1, 4, 12)
+      ..indicatorCalculator = (input) {
+        if (block && !input.isPast) {
+          calls++;
+          captured = input;
+          return pending.future;
+        }
+        return examplePanelReadings(input);
+      }
+      ..panels.items.add(exampleOverview());
+    await app.pump(tester);
+    await app.go(tester, '/indicators');
+    await _tap(tester, find.byTooltip('Previous week'));
+    block = true;
+    await tester.tap(find.text('Customize'));
+    await tester.pump();
+    await tester.tap(find.text('Customize'));
+    await tester.pump();
+    expect(calls, 1);
+    block = false;
+    pending.complete(await examplePanelReadings(captured!));
+    await tester.pumpAndSettle();
+    expect(find.text('Customize panel'), findsOneWidget);
+    await _tap(tester, find.text('Cancel'));
+    expect(find.text('Back to now'), findsOneWidget);
+  });
   testWidgets('Ctrl+N creates a named panel independently from the template', (
     tester,
   ) async {

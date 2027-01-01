@@ -46,7 +46,7 @@ exactly for measure `field`; source goal exactly for measure `goal`. Sources hav
 | `IndicatorMeasure` | completedTasks, completionRate, trackedTime, sessions, activeDays, field, goalsReached, goal |
 | `IndicatorView` | number, overTime, ranking, progress, list; `viewsFor(measure, source)` is the only place with the table of REQ-IND-009 |
 | `IndicatorPeriod` | day, week, month, quarter, year |
-| `IndicatorSpan` | From a period and today: `range`, `elapsed`, `previous` (the same number of days from the start of the previous period, at most all of it; the whole previous day for a day) and `parts`. Built on `GoalPeriod`. Week parts of a quarter are Sunday to Saturday, cut at the quarter's ends |
+| `IndicatorSpan` | From a period and calculation date: `range`, `elapsed`, `previous` and `parts`. A closed past period compares with the whole previous period; otherwise comparison uses the same number of elapsed days, capped at the previous period, or the whole previous day. Built on `GoalPeriod`. Week parts of a quarter are Sunday to Saturday, cut at the quarter's ends |
 | `PanelTemplate` | key and the indicators of REQ-IND-004; names come from the UI's strings when a panel is created |
 
 New identifiers are UUID v7 from the injected generator.
@@ -60,7 +60,7 @@ New identifiers are UUID v7 from the injected generator.
 | `movePanel(id, offset, expected)`, `deletePanel(id, expected)` | positions stay consecutive | same |
 | `IndicatorRepository.changes` | stream of changed panel ids | |
 | `TaskRepository.loadOccurrenceSlots(range)` | every occurrence scheduled or effective in the range: task, scheduled and effective dates, completed, deleted | existing `TaskResult` failures |
-| `LoadIndicators.execute(indicators, viewed)` | → one `IndicatorReading` per indicator, in order, and the instant of calculation | `IndicatorFailure('storageUnavailable')` |
+| `LoadIndicators.execute(indicators, viewed, {asOf})` | → one `IndicatorReading` per indicator, in order, and the instant of calculation | `IndicatorFailure('storageUnavailable')` |
 
 `IndicatorDatabase` follows `GoalDatabase`: a `compute` worker, foreign keys on, the
 same lock wait, and only result codes in failures.
@@ -88,7 +88,9 @@ measures need, over the union of their current and previous spans:
   occurrences `expandTaskOccurrences` gives for `loadScheduleSnapshot(range)`
   without the slots that exist. Nothing is written.
 - **Goals:** `LoadGoalProgress.executeAll(includeArchived: true)`, only when a goal
-  measure is present, and `execute(id)` for an archived goal that is shown.
+  measure is present, and `execute(id)` for an archived goal that is shown. Past
+  calculations pass the as-of date and indicate that its day has ended, so the
+  goal rules determine closed results and pace.
 
 Ranking groups by current type for everything, else by task; five entries, then the
 sum of the rest; ties by name.
@@ -102,6 +104,8 @@ sum of the rest; ties by name.
   `ProgressViewModel` does: changes of panels, goals, tracking and tasks, a new day,
   and resuming. Late results of a replaced selection are ignored.
   Changes that arrive together cause one reload.
+  The selected panel's optional as-of date navigates closed past periods and is
+  cleared on panel or period changes. Draft values are loaded for now.
 - **`PanelEditorViewModel`:** the draft of a panel, adding, replacing, moving and
   removing indicators, dirty state, save, conflict, reload and draft readings.
   Customize refreshes those readings when the panel's calculation changes or

@@ -42,6 +42,22 @@ void main() {
     expect(span.previous, r('2024-01-01', '2024-01-29'));
     expect(span.parts.length, 29);
   });
+  test('closed past February compares the entire longer January', () {
+    final span = IndicatorSpan(
+      IndicatorPeriod.month,
+      d('2024-02-29'),
+      isPast: true,
+    );
+    expect(span.previous, r('2024-01-01', '2024-01-31'));
+  });
+  test('an unfinished past indicator compares the same elapsed days', () {
+    final span = IndicatorSpan(
+      IndicatorPeriod.month,
+      d('2024-02-24'),
+      isPast: true,
+    );
+    expect(span.previous, r('2024-01-01', '2024-01-24'));
+  });
   test('quarter weeks are cut at both boundaries', () {
     final span = IndicatorSpan(IndicatorPeriod.quarter, d('2024-05-15'));
     expect(span.range, r('2024-04-01', '2024-06-30'));

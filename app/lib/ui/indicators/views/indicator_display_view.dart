@@ -223,10 +223,21 @@ class _DisplayHeader extends StatelessWidget {
       spacing: 12,
       runSpacing: 4,
       children: [
-        Text(
-          strings.displayDate(model.currentTime),
-          style: theme.bodyMedium?.copyWith(color: palette.subtleText),
-        ),
+        if (model.viewedSpan case final span? when !span.isPast)
+          Text(
+            strings.period(span.period),
+            style: theme.bodyMedium?.copyWith(color: palette.subtleText),
+          ),
+        if (model.viewedSpan case final span? when !span.isPast)
+          Text(
+            strings.dateRange(span.range),
+            style: theme.bodyMedium?.copyWith(color: palette.subtleText),
+          ),
+        Text(switch (model.viewedSpan) {
+          final span? when span.isPast =>
+            '${strings.period(span.period)} · ${strings.dateRange(span.range)}',
+          _ => strings.displayDate(model.calculatedAt ?? model.currentTime),
+        }, style: theme.bodyMedium?.copyWith(color: palette.subtleText)),
         if (model.calculatedAt case final updated? when compact)
           _updated(context, updated, caption),
       ],

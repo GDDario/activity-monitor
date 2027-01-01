@@ -150,6 +150,7 @@ GoalProgress goalProgress(
   GoalActivity activity,
   LocalDate today, {
   StartOfDay startOfDay = deviceStartOfDay,
+  bool dayOver = false,
 }) {
   // An archived goal's history ends on the day it was archived (REQ-GOL-025).
   final archivedOn = goal.state == GoalState.archived ? goal.archivedOn : null;
@@ -175,19 +176,22 @@ GoalProgress goalProgress(
     );
   }
 
+  final span = dayOver && today.compareTo(goal.startDate) < 0
+      ? null
+      : _currentSpan(goal, today);
   final history = <GoalPeriodResult>[];
   if (goal.cadence != GoalCadence.fixed) {
     var period = GoalPeriod.containing(goal.cadence, goal.startDate);
-    while (period.range.end.compareTo(today) < 0) {
+    while (span != null && period.range.start.compareTo(span.start) < 0) {
       final closed = _Span(period.range.start, period.range.end);
       history.add(evaluate(closed, closed: true));
       period = period.next;
     }
   }
 
-  final span = _currentSpan(goal, today);
   final end = span?.end;
-  final ended = end != null && end.compareTo(today) < 0;
+  final ended =
+      end != null && (end.compareTo(today) < 0 || dayOver && end == today);
   final current = span == null
       ? null
       : evaluate(span, closed: ended || archived);
@@ -208,7 +212,11 @@ GoalProgress goalProgress(
       if (total > 0) expected = current.target! * elapsed / total;
     }
     final remaining = current!.remaining;
-    if (!archived && remaining != null && remaining > 0 && remainingDays > 0) {
+    if (!ended &&
+        !archived &&
+        remaining != null &&
+        remaining > 0 &&
+        remainingDays > 0) {
       final whole = _wholeUnits(goal, activity);
       pacePerDay = paceOver(
         remaining: remaining,

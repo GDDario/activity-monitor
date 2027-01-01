@@ -92,6 +92,167 @@ void main() {
     model.selectPanel('a');
     expect(model.viewedPeriod, IndicatorPeriod.year);
   });
+  test('navigates past weeks across years and returns to now', () async {
+    now = DateTime(2027, 1, 4, 12);
+    panels.items.add(panel('a'));
+    await model.load();
+    model.previousPeriod();
+    await pumpEventQueue();
+    expect(model.viewedSpan!.range.start, LocalDate(2026, 12, 27));
+    expect(model.viewedSpan!.range.end, LocalDate(2027, 1, 2));
+    model.nextPeriod();
+    await pumpEventQueue();
+    expect(model.asOf, isNull);
+    expect(model.viewedSpan!.range.start, LocalDate(2027, 1, 3));
+  });
+
+  for (final (period, clock, expected) in [
+    (IndicatorPeriod.day, DateTime(2027, 1, 1, 12), LocalDate(2026, 12, 31)),
+    (IndicatorPeriod.week, DateTime(2027, 1, 4, 12), LocalDate(2027, 1, 2)),
+    (IndicatorPeriod.month, DateTime(2027, 1, 15, 12), LocalDate(2026, 12, 31)),
+    (
+      IndicatorPeriod.quarter,
+      DateTime(2027, 1, 15, 12),
+      LocalDate(2026, 12, 31),
+    ),
+    (IndicatorPeriod.year, DateTime(2027, 1, 15, 12), LocalDate(2026, 12, 31)),
+    (IndicatorPeriod.month, DateTime(2024, 3, 31, 12), LocalDate(2024, 2, 29)),
+  ]) {
+    test(
+      '$period navigates from $clock to $expected and back to now',
+      () async {
+        now = clock;
+        panels.items.add(panel('a'));
+        await model.load();
+        model.selectPeriod(period);
+        await pumpEventQueue();
+        model.previousPeriod();
+        await pumpEventQueue();
+        expect(model.asOf, expected);
+        expect(model.viewedSpan!.range.end, expected);
+        model.nextPeriod();
+        await pumpEventQueue();
+        expect(model.asOf, isNull);
+      },
+    );
+  }
+
+  test('customizing a past panel starts with readings for now', () async {
+    panels.items.add(panel('a'));
+    await model.load();
+    model.previousPeriod();
+    await pumpEventQueue();
+    final editor = await model.editPanelCurrent(model.selectedPanel!);
+    expect(editor.readings.values.single.span.isPast, isFalse);
+    expect(model.asOf, isNotNull);
+    editor.dispose();
+  });
+
+  test(
+    'indicator preview uses now while a past period remains selected',
+    () async {
+      panels.items.add(panel('a'));
+      await model.load();
+      model.previousPeriod();
+      await pumpEventQueue();
+      final past = model.asOf;
+      final editor = model.editIndicator(
+        panelPeriod: IndicatorPeriod.week,
+        viewed: IndicatorPeriod.week,
+        original: panels.items.first.indicators.first,
+      );
+      await editor.load();
+      expect(editor.preview?.span.isPast, isFalse);
+      expect(model.asOf, past);
+      editor.dispose();
+    },
+  );
+
+  test('editing old activity refreshes the viewed past value', () async {
+    panels.items.add(panel('a'));
+    logs.setups['study'] = TrackingSetup(type: studyType());
+    await model.load();
+    model.previousPeriod();
+    await pumpEventQueue();
+    expect(model.readings!.single.value, 0);
+    logs.logs.add(studyLog('old', model.asOf!));
+    logs.changed.add('study');
+    await pumpEventQueue();
+    expect(model.readings!.single.value, 3600);
+  });
+
+  test('changing the period kind or panel clears the past selection', () async {
+    panels.items.addAll([panel('a'), panel('b')]);
+    await model.load();
+    model.previousPeriod();
+    await pumpEventQueue();
+    model.selectPeriod(IndicatorPeriod.month);
+    expect(model.asOf, isNull);
+    await pumpEventQueue();
+    model.previousPeriod();
+    await pumpEventQueue();
+    model.selectPanel('b');
+    expect(model.asOf, isNull);
+    await pumpEventQueue();
+    model.selectPanel('a');
+    expect(model.asOf, isNull);
+  });
+
+  test('reopening the application starts at now', () async {
+    panels.items.add(panel('a'));
+    await model.load();
+    model.previousPeriod();
+    await pumpEventQueue();
+    final reopened = IndicatorsViewModel(
+      panels,
+      model.loader,
+      newId: () => 'new',
+    );
+    await reopened.load();
+    expect(reopened.asOf, isNull);
+    expect(reopened.viewedSpan!.range, isNot(model.viewedSpan!.range));
+    reopened.dispose();
+  });
+  test(
+    'a past period survives activity changes and resume after midnight',
+    () async {
+      final dates = <LocalDate>[];
+      calculate = (input) async {
+        dates.add(input.today);
+        return calculateIndicators(input);
+      };
+      panels.items.add(panel('a'));
+      await model.load();
+      model.previousPeriod();
+      await pumpEventQueue();
+      final past = model.asOf;
+      logs.changed.add('study');
+      await pumpEventQueue();
+      now = now.add(const Duration(days: 1));
+      model.setResumed(false);
+      model.setResumed(true);
+      await pumpEventQueue();
+      expect(model.asOf, past);
+      expect(dates.last, past);
+    },
+  );
+  testWidgets('midnight refreshes a past period without moving it', (
+    tester,
+  ) async {
+    panels.items.add(panel('a'));
+    await model.load();
+    model.previousPeriod();
+    await tester.pump();
+    await tester.pump();
+    final past = model.asOf;
+    now = DateTime(2027, 1, 21);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(model.asOf, past);
+    expect(model.readings!.single.span.elapsed.end, past);
+    // Stops the timer of the next midnight.
+    model.setResumed(false);
+  });
   test('deleting the selection selects its neighbor', () async {
     panels.items.addAll([
       IndicatorPanel(id: 'a', name: 'A', period: IndicatorPeriod.week),
@@ -129,7 +290,7 @@ void main() {
     expect(panels.loads, 1);
   });
 
-  for (final replacement in ['panel', 'period', 'revision']) {
+  for (final replacement in ['panel', 'period', 'revision', 'date']) {
     test('a late result cannot overwrite a replacement $replacement', () async {
       panels.items.addAll([panel('a'), panel('b')]);
       final late = Completer<List<IndicatorReading>>();
@@ -149,6 +310,8 @@ void main() {
         case 'revision':
           panels.items[0] = panel('a', revision: 1);
           panels.changed.add('a');
+        case 'date':
+          model.previousPeriod();
       }
       await pumpEventQueue();
       final replacementReadings = model.readings;
@@ -158,6 +321,29 @@ void main() {
       expect(model.readings, same(replacementReadings));
     });
   }
+
+  test(
+    'dates continue to match readings while a different period loads',
+    () async {
+      panels.items.add(panel('a'));
+      await model.load();
+      final oldSpan = model.readings!.single.span.range;
+      final pending = Completer<List<IndicatorReading>>();
+      final started = Completer<IndicatorCalculation>();
+      calculate = (input) {
+        started.complete(input);
+        return pending.future;
+      };
+      model.previousPeriod();
+      final input = await started.future;
+      expect(model.viewedSpan!.range, oldSpan);
+      expect(model.readings!.single.span.range, oldSpan);
+      pending.complete(calculateIndicators(input));
+      await pumpEventQueue();
+      expect(model.viewedSpan!.range, model.readings!.single.span.range);
+      expect(model.viewedSpan!.range, isNot(oldSpan));
+    },
+  );
 
   test('a failed refresh keeps the last calculation and timestamp', () async {
     panels.items.add(panel('a'));

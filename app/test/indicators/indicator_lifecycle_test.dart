@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:app/app/dependencies/indicator_dependencies.dart';
+import 'package:app/domain/value_objects/local_date.dart';
 
 import '../desktop/wide_app.dart';
 import '../helpers/indicator_panel_fixture.dart';
@@ -34,6 +35,38 @@ Future<void> _pastMidnight(WidgetTester tester, WideApp app) async {
 }
 
 void main() {
+  for (final past in [false, true]) {
+    testWidgets(
+      'midnight and resume preserve the right ${past ? 'past' : 'current'} period',
+      (tester) async {
+        final app = await _open(tester);
+        final model = app.container
+            .read(indicatorsViewModelProvider)
+            .requireValue;
+        if (past) {
+          model.previousPeriod();
+          await tester.pumpAndSettle();
+        }
+        final old = model.viewedSpan!.range;
+        await _pastMidnight(tester, app);
+        if (past) {
+          expect(model.viewedSpan!.range, old);
+        } else {
+          expect(model.viewedSpan!.range.start, LocalDate(2026, 12, 27));
+        }
+        final afterMidnight = model.viewedSpan!.range;
+        _enter(tester, [AppLifecycleState.inactive]);
+        app.clockTime = DateTime(2027, 1, 3, 8);
+        _enter(tester, [AppLifecycleState.resumed]);
+        await tester.pumpAndSettle();
+        if (past) {
+          expect(model.viewedSpan!.range, afterMidnight);
+        } else {
+          expect(model.viewedSpan!.range.start, LocalDate(2027, 1, 3));
+        }
+      },
+    );
+  }
   testWidgets('a visible window without focus changes day at midnight', (
     tester,
   ) async {

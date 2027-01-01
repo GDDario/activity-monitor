@@ -45,7 +45,24 @@ Future<void> openCustomizeIndicatorPanel(
   IndicatorsViewModel panels,
   IndicatorPanel panel,
 ) async {
-  final model = panels.editPanel(panel);
+  if (!panels.beginCustomization()) return;
+  try {
+    await _customizeIndicatorPanel(context, panels, panel);
+  } finally {
+    panels.endCustomization();
+  }
+}
+
+Future<void> _customizeIndicatorPanel(
+  BuildContext context,
+  IndicatorsViewModel panels,
+  IndicatorPanel panel,
+) async {
+  final model = await panels.editPanelCurrent(panel);
+  if (!context.mounted) {
+    model.dispose();
+    return;
+  }
   var calculatedAt = panels.calculatedAt;
   var unavailable = panels.unavailable;
   void updateReadings() {

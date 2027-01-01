@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:app/app/dependencies/app_dependencies.dart';
+import 'package:app/app/dependencies/indicator_dependencies.dart';
 import 'package:app/domain/models/indicator.dart';
 import 'package:app/domain/use_cases/measure_indicators.dart';
 import 'package:app/ui/profile/widgets/profile_avatar.dart';
@@ -24,6 +26,102 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  testWidgets(
+    'date live region stays unchanged on refresh and changes on navigation',
+    (tester) async {
+      final app = WideApp()
+        ..clockTime = DateTime(2027, 1, 4, 12)
+        ..panels.items.add(_panel('Overview'));
+      await app.pump(tester, size: const Size(1440, 900));
+      await app.go(tester, '/indicators');
+      final handle = tester.ensureSemantics();
+      await tester.pump();
+      final dates = find.textContaining(' – ');
+      final before = tester.getSemantics(dates);
+      final id = before.id;
+      final label = before.getSemanticsData().label;
+      final model = app.container
+          .read(indicatorsViewModelProvider)
+          .requireValue;
+      await model.load();
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(dates).id, id);
+      expect(tester.getSemantics(dates).getSemanticsData().label, label);
+      await _tap(tester, find.byTooltip('Previous week'));
+      expect(tester.getSemantics(dates).getSemanticsData().label, isNot(label));
+      expect(tester.getSemantics(dates), isSemantics(isLiveRegion: true));
+      handle.dispose();
+    },
+  );
+  testWidgets('keyboard navigation restores focus and announces dates', (
+    tester,
+  ) async {
+    final app = WideApp()
+      ..clockTime = DateTime(2027, 1, 4, 12)
+      ..panels.items.add(_panel('Overview'));
+    await app.pump(tester, size: const Size(1440, 900));
+    await app.go(tester, '/indicators');
+    final semantics = tester.ensureSemantics();
+    final previous = tester.widget<IconButton>(
+      find
+          .ancestor(
+            of: find.byTooltip('Previous week'),
+            matching: find.byType(IconButton),
+          )
+          .first,
+    );
+    previous.focusNode!.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(previous.focusNode!.hasPrimaryFocus, isTrue);
+    expect(find.bySemanticsLabel(RegExp('2026')), findsWidgets);
+    expect(
+      tester.getSemantics(find.textContaining('2026')),
+      isSemantics(isLiveRegion: true),
+    );
+    final next = tester.widget<IconButton>(
+      find
+          .ancestor(
+            of: find.byTooltip('Next week'),
+            matching: find.byType(IconButton),
+          )
+          .first,
+    );
+    next.focusNode!.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(previous.focusNode!.hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    final back = tester.widget<TextButton>(
+      find.widgetWithText(TextButton, 'Back to now'),
+    );
+    back.focusNode!.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(previous.focusNode!.hasPrimaryFocus, isTrue);
+    semantics.dispose();
+  });
+  testWidgets('past period controls navigate and return to now', (
+    tester,
+  ) async {
+    final app = WideApp()
+      ..clockTime = DateTime(2027, 1, 4, 12)
+      ..panels.items.add(_panel('Overview'));
+    await app.pump(tester, size: const Size(1440, 900));
+    await app.go(tester, '/indicators');
+    await _tap(tester, find.byTooltip('Previous week'));
+    expect(find.text('Back to now'), findsOneWidget);
+    await _tap(tester, find.byTooltip('Next week'));
+    expect(find.text('Back to now'), findsNothing);
+    await _tap(tester, find.byTooltip('Previous week'));
+    await _tap(tester, find.text('Back to now'));
+    expect(find.text('Back to now'), findsNothing);
+  });
+
   testWidgets('the wide header leaves 12 pixels after the update time', (
     tester,
   ) async {
