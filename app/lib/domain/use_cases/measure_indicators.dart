@@ -91,6 +91,7 @@ class IndicatorCalculation {
     required this.indicators,
     required this.viewed,
     required this.today,
+    this.isPast = false,
     required this.startOfDay,
     this.tasks = const [],
     this.types = const [],
@@ -103,6 +104,7 @@ class IndicatorCalculation {
   final List<Indicator> indicators;
   final IndicatorPeriod viewed;
   final LocalDate today;
+  final bool isPast;
   final StartOfDay startOfDay;
   final List<TrackedTask> tasks;
   final List<TaskType> types;
@@ -160,7 +162,11 @@ List<IndicatorReading> calculateIndicators(IndicatorCalculation input) {
     for (final indicator in input.indicators)
       activity.read(
         indicator,
-        IndicatorSpan(indicator.period ?? input.viewed, input.today),
+        IndicatorSpan(
+          indicator.period ?? input.viewed,
+          input.today,
+          isPast: input.isPast,
+        ),
       ),
   ];
 }
@@ -478,13 +484,17 @@ class _Activity {
         .where(
           (goal) =>
               goal.goal.state == GoalState.active &&
+              goal.goal.startDate.compareTo(input.today) <= 0 &&
               goal.progress.current != null,
         )
         .toList();
     final counted = active.where((standing) {
       final goal = standing.goal;
       final end = standing.progress.current!.end;
-      final open = end == null || end.compareTo(input.today) >= 0;
+      final open =
+          end == null ||
+          end.compareTo(input.today) > 0 ||
+          !input.isPast && end == input.today;
       return !open ||
           (goal.measure.direction != GoalDirection.atMost &&
               goal.measure.kind != GoalMeasureKind.completionRate);

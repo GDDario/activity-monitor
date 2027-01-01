@@ -47,13 +47,16 @@ class LoadIndicators {
 
   Future<IndicatorReadings> execute(
     List<Indicator> indicators,
-    IndicatorPeriod viewed,
-  ) async {
+    IndicatorPeriod viewed, {
+    LocalDate? asOf,
+  }) async {
     final now = clock();
     if (indicators.isEmpty) {
       return (readings: const <IndicatorReading>[], calculatedAt: now);
     }
-    final today = localDateOf(now, startOfDay);
+    final currentDay = localDateOf(now, startOfDay);
+    final today = asOf ?? currentDay;
+    final isPast = today.compareTo(currentDay) < 0;
     final activity = indicators.where((indicator) => !_isGoal(indicator));
     try {
       final tracked = activity.isEmpty
@@ -68,7 +71,11 @@ class LoadIndicators {
       final scheduleRanges = <LocalDateRange>[];
       final fieldTypes = <String>{};
       for (final indicator in activity) {
-        final span = IndicatorSpan(indicator.period ?? viewed, today);
+        final span = IndicatorSpan(
+          indicator.period ?? viewed,
+          today,
+          isPast: isPast,
+        );
         switch (indicator.measure) {
           case IndicatorMeasure.completedTasks:
             slotRanges.addAll([span.previous, span.range]);
@@ -128,13 +135,14 @@ class LoadIndicators {
                     .value ??
                 (throw const IndicatorFailure('storageUnavailable'));
 
-      final standings = await _loadGoals(indicators, today);
+      final standings = await _loadGoals(indicators, today, isPast: isPast);
       return (
         readings: await calculate(
           IndicatorCalculation(
             indicators: indicators,
             viewed: viewed,
             today: today,
+            isPast: isPast,
             startOfDay: startOfDay,
             tasks: tracked,
             types: types,
@@ -155,20 +163,27 @@ class LoadIndicators {
 
   Future<List<GoalStanding>> _loadGoals(
     List<Indicator> indicators,
-    LocalDate today,
-  ) async {
+    LocalDate today, {
+    required bool isPast,
+  }) async {
     if (!indicators.any(_isGoal)) return const [];
     final selected = {
       for (final indicator in indicators)
         if (indicator.measure == IndicatorMeasure.goal)
           GoalId(indicator.source.id!),
     };
-    final overview = await goals.executeAll(includeArchived: true, asOf: today);
+    final overview = await goals.executeAll(
+      includeArchived: true,
+      asOf: today,
+      dayOver: isPast,
+    );
     final standings = [...overview.goals];
     for (final goal in overview.archived) {
       if (!selected.contains(goal.id)) continue;
       try {
-        standings.add(await goals.execute(goal.id, asOf: today));
+        standings.add(
+          await goals.execute(goal.id, asOf: today, dayOver: isPast),
+        );
       } on GoalFailure catch (failure) {
         if (failure.code != 'notFound') rethrow;
       }

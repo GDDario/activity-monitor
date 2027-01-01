@@ -80,6 +80,10 @@ class IndicatorStrings {
   );
   String get noGoals =>
       tr('No active goals yet.', 'Ainda não há metas ativas.');
+  String get noGoalsPast => tr(
+    'No active goals in this period.',
+    'Nenhuma meta ativa neste período.',
+  );
   String get noCountedGoals =>
       tr('No goals to count yet.', 'Ainda não há metas para contar.');
   String get nothingPlanned =>
@@ -426,6 +430,46 @@ class IndicatorStrings {
   };
 
   String get periodLabel => tr('Period', 'Período');
+
+  String previousPeriod(IndicatorPeriod period) => switch (period) {
+    IndicatorPeriod.day => tr('Previous day', 'Dia anterior'),
+    IndicatorPeriod.week => tr('Previous week', 'Semana anterior'),
+    IndicatorPeriod.month => tr('Previous month', 'Mês anterior'),
+    IndicatorPeriod.quarter => tr('Previous quarter', 'Trimestre anterior'),
+    IndicatorPeriod.year => tr('Previous year', 'Ano anterior'),
+  };
+  String nextPeriod(IndicatorPeriod period) => switch (period) {
+    IndicatorPeriod.day => tr('Next day', 'Próximo dia'),
+    IndicatorPeriod.week => tr('Next week', 'Próxima semana'),
+    IndicatorPeriod.month => tr('Next month', 'Próximo mês'),
+    IndicatorPeriod.quarter => tr('Next quarter', 'Próximo trimestre'),
+    IndicatorPeriod.year => tr('Next year', 'Próximo ano'),
+  };
+  String get backToNow => tr('Back to now', 'Voltar para agora');
+
+  String wholeComparison(String value, IndicatorPeriod period) =>
+      switch (period) {
+        IndicatorPeriod.day => tr(
+          '$value the day before',
+          '$value no dia anterior',
+        ),
+        IndicatorPeriod.week => tr(
+          '$value in the week before',
+          '$value na semana anterior',
+        ),
+        IndicatorPeriod.month => tr(
+          '$value in the month before',
+          '$value no mês anterior',
+        ),
+        IndicatorPeriod.quarter => tr(
+          '$value in the quarter before',
+          '$value no trimestre anterior',
+        ),
+        IndicatorPeriod.year => tr(
+          '$value in the year before',
+          '$value no ano anterior',
+        ),
+      };
 
   String byPeriod(IndicatorPeriod value) => switch (value) {
     IndicatorPeriod.day => tr('By day', 'Por dia'),

@@ -9,6 +9,7 @@ import 'package:app/domain/use_cases/allocate_log_time.dart';
 import 'package:app/domain/use_cases/load_indicators.dart';
 import 'package:app/domain/use_cases/measure_indicators.dart';
 import 'package:app/domain/value_objects/indicator_span.dart';
+import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/ui/indicators/view_models/indicator_editor_view_model.dart';
 import 'package:app/ui/indicators/view_models/panel_editor_view_model.dart';
 
@@ -34,10 +35,12 @@ class IndicatorsViewModel extends ChangeNotifier {
   String? _selectedId, _selectOnLoad;
   List<IndicatorReading>? _readings;
   DateTime? _calculatedAt;
+  LocalDate? _asOf, _calculatedAsOf;
 
   /// The period [_readings] were calculated for.
   IndicatorPeriod? _calculatedPeriod;
   bool _loading = false, _unavailable = false, _disposed = false;
+  bool _customizing = false;
   bool _resumed = true;
   int _sequence = 0;
   Timer? _newDay, _reloadTimer;
@@ -55,15 +58,28 @@ class IndicatorsViewModel extends ChangeNotifier {
   List<IndicatorReading>? get readings => _readings;
   DateTime? get calculatedAt => _calculatedAt;
   DateTime get currentTime => loader.clock().toLocal();
+  LocalDate? get asOf => _asOf;
   IndicatorSpan? get viewedSpan {
     final period = _calculatedPeriod;
     final instant = _calculatedAt;
     if (period == null || instant == null) return null;
-    return IndicatorSpan(period, localDateOf(instant, loader.startOfDay));
+    return IndicatorSpan(
+      period,
+      _calculatedAsOf ?? localDateOf(instant, loader.startOfDay),
+      isPast: _calculatedAsOf != null,
+    );
   }
 
   bool get loading => _loading;
   bool get unavailable => _unavailable;
+
+  bool beginCustomization() {
+    if (_customizing || _disposed) return false;
+    _customizing = true;
+    return true;
+  }
+
+  void endCustomization() => _customizing = false;
 
   PanelEditorViewModel newPanelEditor() =>
       PanelEditorViewModel.create(repository, newId());
@@ -73,8 +89,32 @@ class IndicatorsViewModel extends ChangeNotifier {
     panel,
     loader: loader,
     viewed: viewedPeriodFor(panel),
-    readings: panel.id == _selectedId ? _readings ?? const [] : const [],
+    readings:
+        panel.id == _selectedId && _asOf == null && _calculatedAsOf == null
+        ? _readings ?? const []
+        : const [],
   );
+
+  Future<PanelEditorViewModel> editPanelCurrent(IndicatorPanel panel) async {
+    if (panel.id != _selectedId || _asOf == null && _calculatedAsOf == null) {
+      return editPanel(panel);
+    }
+    try {
+      final result = await loader.execute(
+        panel.indicators,
+        viewedPeriodFor(panel),
+      );
+      return PanelEditorViewModel(
+        repository,
+        panel,
+        loader: loader,
+        viewed: viewedPeriodFor(panel),
+        readings: result.readings,
+      );
+    } catch (_) {
+      return editPanel(panel);
+    }
+  }
 
   Future<IndicatorChoices> loadEditorChoices() => IndicatorChoices.load(loader);
 
@@ -119,6 +159,7 @@ class IndicatorsViewModel extends ChangeNotifier {
     try {
       final panels = await repository.loadPanels();
       if (_disposed || sequence != _sequence) return;
+      final oldPeriod = viewedPeriod;
       final oldIndex = _panels?.indexWhere((p) => p.id == _selectedId) ?? 0;
       final requested = _selectOnLoad ?? _selectedId;
       final next =
@@ -128,6 +169,7 @@ class IndicatorsViewModel extends ChangeNotifier {
               : panels[oldIndex.clamp(0, panels.length - 1)]);
       _selectOnLoad = null;
       if (next?.id != _selectedId) {
+        _asOf = null;
         _selectedId = next?.id;
         _readings = null;
         _calculatedAt = null;
@@ -138,6 +180,7 @@ class IndicatorsViewModel extends ChangeNotifier {
             !panels.any((panel) => panel.id == id && panel.period != period),
       );
       _panels = List.unmodifiable(panels);
+      if (oldPeriod != viewedPeriod) _asOf = null;
       final panel = selectedPanel;
       if (_readings case final readings? when panel != null) {
         final ids = panel.indicators.map((indicator) => indicator.id).toSet();
@@ -153,9 +196,15 @@ class IndicatorsViewModel extends ChangeNotifier {
         _calculatedAt = null;
       } else {
         final period = viewedPeriod!;
-        final result = await loader.execute(panel.indicators, period);
+        final asOf = _asOf;
+        final result = await loader.execute(
+          panel.indicators,
+          period,
+          asOf: asOf,
+        );
         if (_disposed || sequence != _sequence) return;
         _calculatedPeriod = period;
+        _calculatedAsOf = asOf;
         _readings = List.unmodifiable(result.readings);
         _calculatedAt = result.calculatedAt;
       }
@@ -175,6 +224,7 @@ class IndicatorsViewModel extends ChangeNotifier {
     }
     _selectOnLoad = null;
     _selectedId = id;
+    _asOf = null;
     _unavailable = false;
     _readings = null;
     _calculatedAt = null;
@@ -186,6 +236,35 @@ class IndicatorsViewModel extends ChangeNotifier {
     final id = _selectedId;
     if (id == null || viewedPeriod == period) return;
     _periods[id] = period;
+    _asOf = null;
+    _scheduleLoad();
+    notifyListeners();
+  }
+
+  void previousPeriod() {
+    final period = viewedPeriod;
+    if (period == null) return;
+    final day = _asOf ?? localDateOf(loader.clock(), loader.startOfDay);
+    _asOf = IndicatorSpan(period, day).range.start.addDays(-1);
+    _scheduleLoad();
+    notifyListeners();
+  }
+
+  void nextPeriod() {
+    final period = viewedPeriod;
+    final day = _asOf;
+    if (period == null || day == null) return;
+    final next = IndicatorSpan(period, day).range.end.addDays(1);
+    final today = localDateOf(loader.clock(), loader.startOfDay);
+    final end = IndicatorSpan(period, next).range.end;
+    _asOf = end.compareTo(today) >= 0 ? null : end;
+    _scheduleLoad();
+    notifyListeners();
+  }
+
+  void backToNow() {
+    if (_asOf == null) return;
+    _asOf = null;
     _scheduleLoad();
     notifyListeners();
   }

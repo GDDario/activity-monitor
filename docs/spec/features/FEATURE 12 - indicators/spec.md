@@ -81,7 +81,15 @@ the navigation of REQ-DSK-001 and of the compact drawer.
    quarter or year, using the calendar periods of REQ-GOL-021. The user MUST be
    able to change the period being viewed without changing the saved default. An
    indicator MUST either follow the panel or keep its own period, and then say
-   which.
+   which. The user MUST be able to move to earlier periods, move forward up to
+   now, and return to now. The selection MUST remain in memory only for the
+   selected panel and MUST clear when the panel or period kind changes. A past
+   period MUST use its last day as the calculation date and MUST update when
+   activity changes. The dates MUST be announced and MUST include the year when
+   it differs from the current year. Previous and Next MUST name the period in
+   their tooltips; Next MUST be disabled at now and Back to now MUST appear in
+   the past. Focus MUST remain on the control used or move to Previous when that
+   control disappears or becomes disabled.
 
 ### B. Indicators
 
@@ -98,6 +106,11 @@ the navigation of REQ-DSK-001 and of the compact drawer.
    | Goals reached | Active goals whose current period is met or exceeded, out of the active goals with a current period |
    | One goal | Progress of a chosen goal in its own current period |
 
+   Past goals MUST use the period containing the selected date and the target
+   valid for that period. Goals that have not started MUST be excluded from Goals
+   reached. A period ending on a past selected date MUST be shown as closed.
+   Current paused and archived states MUST be retained when viewing the past:
+   they MUST be excluded from Goals reached and One goal MUST show their state.
    Goals reached MUST exclude open at-most and completion rate goals from
    both counts, while its list MUST continue to show them.
 
@@ -126,7 +139,9 @@ the navigation of REQ-DSK-001 and of the compact drawer.
     same point is the same number of elapsed days, at most the whole previous
     period; for a day it is the whole previous day. Goal measures have no
     comparison. `[ASSUMPTION I04: same point rather than the whole previous
-    period, and no colors or arrows for better or worse.]`
+    period, and no colors or arrows for better or worse.]` A finished past period
+    MUST compare with the whole previous period, even when it is longer. An
+    unfinished indicator period MUST retain the same-point comparison.
 11. **REQ-IND-011 — Planned:** Planned occurrences MUST include those the schedule
     of a task called for, even if their day was never opened in the application,
     and exclude deleted ones. A postponed occurrence counts on its new day.
@@ -142,8 +157,10 @@ the navigation of REQ-DSK-001 and of the compact drawer.
     indicators with the keyboard using controls on a full-window panel grid. The
     grid MUST match the saved panel in the same window and show live calculated
     values for draft indicators. The indicator editor MUST preview real values.
-    Each tile MUST offer earlier, later, size where allowed, edit, move to first,
-    move to last and remove. Movement MUST preserve focus and announce the new
+    Draft values and previews MUST show now even when the panel shows the past;
+    returning MUST retain the selected past period. Each tile MUST offer earlier,
+    later, size where allowed, edit, move to first, move to last and remove.
+    Movement MUST preserve focus and announce the new
     position. Controls MUST name their indicator. The last tile MUST add an
     indicator and explain the limit when disabled. Changes MUST be saved together,
     or discarded together after a confirmation. Users MUST be able to drag a tile
@@ -182,7 +199,7 @@ the navigation of REQ-DSK-001 and of the compact drawer.
     window with the panel, without navigation or editing controls, with larger
     figures, the panel's name and the time of the last update. It MUST keep
     updating and close with Escape or a visible button. A panel too tall for the
-    window MUST scroll.
+    window MUST scroll. Display mode MUST show the selected period and dates.
     `[ASSUMPTION I07: it fills the application window, not the screen, and shows
     one panel; it does not alternate between panels.]`
 
@@ -381,6 +398,39 @@ AC-IND-028
 Given a touch gesture over a tile
 When the user scrolls without a long press
 Then the page MUST scroll without dragging
+
+AC-IND-029
+Given a past period
+When Previous, Next or Back to now is used
+Then dates change across year boundaries, Next never moves beyond now, and the dates are announced
+
+AC-IND-030
+Given a closed past period
+When its values and comparison are shown
+Then all planned occurrences and the whole previous period are included
+And a longer unfinished indicator period uses the same point
+
+AC-IND-031
+Given a past period is shown
+When activity changes, midnight passes, or the application resumes
+Then activity changes update its values and the selected period remains
+
+AC-IND-032
+Given a past period and a goal
+When its indicators are shown
+Then the goal period and target valid on that date are used and goals starting later are excluded
+And goals currently paused or archived retain their current state
+
+AC-IND-033
+Given a past period
+When customizing or previewing an indicator
+Then draft values show now and returning restores the past period
+
+AC-IND-034
+Given a past period
+When viewing the panel or display mode
+Then dates include the year when needed and wording describes the selected period
+And the controls support keyboard focus and fit all supported sizes
 ```
 
 ## Out of scope

@@ -4,7 +4,11 @@ import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/local_date_range.dart';
 
 class IndicatorSpan {
-  factory IndicatorSpan(IndicatorPeriod period, LocalDate today) {
+  factory IndicatorSpan(
+    IndicatorPeriod period,
+    LocalDate today, {
+    bool isPast = false,
+  }) {
     if (period == IndicatorPeriod.day) {
       final day = LocalDateRange(today, today);
       final yesterday = today.addDays(-1);
@@ -14,6 +18,7 @@ class IndicatorSpan {
         day,
         LocalDateRange(yesterday, yesterday),
         [],
+        isPast,
       );
     }
     final cadence = switch (period) {
@@ -36,9 +41,11 @@ class IndicatorSpan {
             )
             .inDays +
         1;
-    final previousEnd = prior.range.start.addDays(
-      (elapsedDays < prior.dayCount ? elapsedDays : prior.dayCount) - 1,
-    );
+    final previousEnd = isPast && today == current.range.end
+        ? prior.range.end
+        : prior.range.start.addDays(
+            (elapsedDays < prior.dayCount ? elapsedDays : prior.dayCount) - 1,
+          );
     final parts = <LocalDateRange>[];
     var start = current.range.start;
     while (start.compareTo(current.range.end) <= 0) {
@@ -66,6 +73,7 @@ class IndicatorSpan {
       LocalDateRange(current.range.start, today),
       LocalDateRange(prior.range.start, previousEnd),
       parts,
+      isPast,
     );
   }
   IndicatorSpan._(
@@ -74,7 +82,10 @@ class IndicatorSpan {
     this.elapsed,
     this.previous,
     List<LocalDateRange> parts,
+    this.isPast,
   ) : parts = List.unmodifiable(parts);
+  final bool isPast;
+  bool get isClosedPast => isPast && elapsed.end == range.end;
   final IndicatorPeriod period;
   final LocalDateRange range, elapsed, previous;
   final List<LocalDateRange> parts;

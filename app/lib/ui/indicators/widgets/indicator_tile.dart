@@ -257,7 +257,9 @@ class _TileText {
     if (reading.indicator.period != null &&
         (reading.view != IndicatorView.overTime ||
             reading.indicator.name != null)) {
-      return strings.currentPeriod(period);
+      return reading.span.isPast
+          ? strings.period(period)
+          : strings.currentPeriod(period);
     }
     return null;
   }
@@ -273,14 +275,20 @@ class _TileText {
       }
       return strings.progress.cadence(goal.goal.cadence);
     }
-    return strings.currentPeriod(period);
+    return reading.span.isPast
+        ? strings.dateRange(reading.span.range)
+        : strings.currentPeriod(period);
   }
 
   String? get status => switch (reading.status) {
     IndicatorStatus.ready => null,
     IndicatorStatus.nothingPlanned => strings.nothingPlanned,
     IndicatorStatus.noGoals =>
-      reading.entries.isNotEmpty ? strings.noCountedGoals : strings.noGoals,
+      reading.entries.isNotEmpty
+          ? strings.noCountedGoals
+          : reading.span.isPast
+          ? strings.noGoalsPast
+          : strings.noGoals,
     IndicatorStatus.sourceMissing => strings.missing(reading),
   };
 
@@ -324,10 +332,18 @@ class _TileText {
     }
     final previous = reading.previous;
     if (previous != null) {
-      return strings.comparison(strings.amount(reading, previous), period);
+      final value = strings.amount(reading, previous);
+      return reading.span.isClosedPast
+          ? strings.wholeComparison(value, period)
+          : strings.comparison(value, period);
     }
     return measure == IndicatorMeasure.completionRate
-        ? strings.noComparison(period)
+        ? (reading.span.isClosedPast
+              ? strings.wholeComparison(
+                  strings.tr('Nothing planned', 'Nada planejado'),
+                  period,
+                )
+              : strings.noComparison(period))
         : null;
   }
 

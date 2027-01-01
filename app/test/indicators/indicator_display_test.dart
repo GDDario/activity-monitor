@@ -94,6 +94,21 @@ void main() {
     expect(find.text('16 at this point last year'), findsOneWidget);
   });
 
+  testWidgets('Display shows the selected past period without navigation', (
+    tester,
+  ) async {
+    final app = _app();
+    await app.pump(tester);
+    await app.go(tester, '/indicators');
+    final model = app.container.read(indicatorsViewModelProvider).requireValue;
+    model.previousPeriod();
+    await tester.pumpAndSettle();
+    await _open(tester);
+    expect(find.textContaining('2026'), findsOneWidget);
+    expect(find.byTooltip('Previous day'), findsNothing);
+    expect(find.text('Back to now'), findsNothing);
+  });
+
   testWidgets('Display updates when activity changes', (tester) async {
     final tracking = FakeLogs();
     addTearDown(tracking.changed.close);

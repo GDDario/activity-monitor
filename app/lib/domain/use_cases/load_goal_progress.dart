@@ -43,6 +43,7 @@ class GoalCalculation {
     required this.today,
     required this.startOfDay,
     this.totals = false,
+    this.dayOver = false,
   });
   final List<Goal> goals;
   final GoalActivity activity;
@@ -51,6 +52,7 @@ class GoalCalculation {
 
   /// Whether [GoalCalculated.totals] is wanted.
   final bool totals;
+  final bool dayOver;
 }
 
 /// The progress of each calculated goal, in the order given, and the totals
@@ -70,6 +72,7 @@ GoalCalculated calculateGoals(GoalCalculation input) => GoalCalculated(
         input.activity,
         input.today,
         startOfDay: input.startOfDay,
+        dayOver: input.dayOver,
       ),
   ],
   input.totals
@@ -117,7 +120,11 @@ class LoadGoalProgress {
 
   /// The goal [id], archived or not. Throws a [GoalFailure] with `notFound` if
   /// there is no such goal.
-  Future<GoalStanding> execute(GoalId id, {LocalDate? asOf}) async {
+  Future<GoalStanding> execute(
+    GoalId id, {
+    LocalDate? asOf,
+    bool dayOver = false,
+  }) async {
     final goal = await goals.loadGoal(id);
     final today = asOf ?? localDateOf(clock(), startOfDay);
     final activity = await loadGoalActivity(
@@ -133,6 +140,7 @@ class LoadGoalProgress {
         activity: activity,
         today: today,
         startOfDay: startOfDay,
+        dayOver: dayOver,
       ),
     );
     return (goal: goal, progress: result.progress.single);
@@ -141,6 +149,7 @@ class LoadGoalProgress {
   Future<GoalOverview> executeAll({
     bool includeArchived = false,
     LocalDate? asOf,
+    bool dayOver = false,
   }) async {
     final stored = await goals.loadGoals(includeArchived: includeArchived);
     final listed = [
@@ -162,6 +171,7 @@ class LoadGoalProgress {
         today: today,
         startOfDay: startOfDay,
         totals: true,
+        dayOver: dayOver,
       ),
     );
     return GoalOverview(

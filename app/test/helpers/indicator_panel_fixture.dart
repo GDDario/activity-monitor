@@ -29,7 +29,11 @@ IndicatorReading _exampleReading(
   IndicatorCalculation input,
   Indicator indicator,
 ) {
-  final span = IndicatorSpan(indicator.period ?? input.viewed, input.today);
+  final span = IndicatorSpan(
+    indicator.period ?? input.viewed,
+    input.today,
+    isPast: input.isPast,
+  );
   final (value, previous, whole) = switch (indicator.measure) {
     IndicatorMeasure.completionRate => (18 / 23, 16 / 21, 23.0),
     IndicatorMeasure.completedTasks => (18.0, 16.0, null),

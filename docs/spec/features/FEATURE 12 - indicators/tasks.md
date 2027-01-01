@@ -197,6 +197,22 @@ cancellation, retaining keyboard controls and draft-only changes.
 - [x] Cancel safely on navigation, pointer loss and draft changes; announce drops.
 - [x] Check fit in both languages and themes and run the quality gates.
 
+## Task 11: View past periods
+
+**What to build:** Navigate and calculate past periods, with accessible controls,
+localized wording, display mode and current previews.
+**Acceptance criteria:** AC-IND-029 to 034.
+**Dependencies:** Tasks 3 to 10
+
+- [x] Test previous spans, calendar boundaries and whole-period comparisons.
+- [x] Test historical activity, planned occurrences and goal targets and states.
+- [x] Test navigation, refreshes, stale results and current editor readings.
+- [x] Test controls, focus, announcements, display mode and localized wording.
+- [x] Test the fit matrix in both languages and themes.
+- [x] Implement calculations, navigation and presentation.
+- [x] Update the plan, architecture and design reference.
+- [x] Run format, analysis and the test suite; verify the acceptance criteria.
+
 ## Review checkpoint
 
 Before relying on the numbers, use the Overview panel for a few days beside Progress

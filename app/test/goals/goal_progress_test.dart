@@ -103,6 +103,87 @@ GoalBreak _pause(LocalDate from, [LocalDate? until]) =>
     GoalBreak(id: 'pause', kind: GoalBreakKind.pause, from: from, until: until);
 
 void main() {
+  test(
+    'a day over closes the current period without duplicating it in history',
+    () {
+      final goal = _goal();
+      final during = goalProgress(goal, const GoalActivity(), _saturday);
+      final closed = goalProgress(
+        goal,
+        const GoalActivity(),
+        _saturday,
+        dayOver: true,
+      );
+      expect(during.current!.result, GoalResult.inProgress);
+      expect(during.pacePerDay, isNotNull);
+      expect(closed.current!.result, GoalResult.notMet);
+      expect(closed.pacePerDay, isNull);
+      expect(closed.pacePerWeek, isNull);
+      expect(closed.history, isEmpty);
+      expect(closed.consistency, isNull);
+    },
+  );
+
+  test('a fixed period ending before or at the end of the day has no pace', () {
+    final goal = _goal(cadence: GoalCadence.fixed, endDate: _saturday);
+    for (final progress in [
+      goalProgress(goal, const GoalActivity(), _saturday, dayOver: true),
+      goalProgress(goal, const GoalActivity(), _saturday.addDays(1)),
+    ]) {
+      expect(progress.current!.result, GoalResult.notMet);
+      expect(progress.pacePerDay, isNull);
+      expect(progress.pacePerWeek, isNull);
+    }
+  });
+
+  test(
+    'a closed calendar period stays current and is excluded from history',
+    () {
+      final progress = goalProgress(
+        _goal(),
+        const GoalActivity(),
+        _week(2, 6),
+        dayOver: true,
+      );
+      expect(progress.current!.start, _week(2));
+      expect(progress.history.map((period) => period.start), [
+        _week(0),
+        _week(1),
+      ]);
+      expect(
+        progress.history.any(
+          (period) => period.start == progress.current!.start,
+        ),
+        isFalse,
+      );
+    },
+  );
+
+  test('a closed yearly period has neither daily nor weekly pace', () {
+    final date = LocalDate(2027, 12, 31);
+    final progress = goalProgress(
+      _goal(cadence: GoalCadence.year, startDate: LocalDate(2027, 1, 1)),
+      const GoalActivity(),
+      date,
+      dayOver: true,
+    );
+    expect(progress.current!.result, GoalResult.notMet);
+    expect(progress.pacePerDay, isNull);
+    expect(progress.pacePerWeek, isNull);
+  });
+
+  test('a past day before a goal starts has no current period', () {
+    final goal = _goal(startDate: _wednesday.addDays(1));
+    final progress = goalProgress(
+      goal,
+      const GoalActivity(),
+      _wednesday,
+      dayOver: true,
+    );
+    expect(progress.current, isNull);
+    expect(progress.history, isEmpty);
+  });
+
   test('limits and missing readings do not produce misleading progress', () {
     Goal make(GoalMeasure measure, {String? sourceTypeId}) => Goal(
       id: GoalId('new'),

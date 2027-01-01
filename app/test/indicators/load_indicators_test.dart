@@ -14,6 +14,7 @@ import 'package:app/domain/models/task.dart';
 import 'package:app/domain/models/task_result.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/load_goal_progress.dart';
+import 'package:app/domain/use_cases/goal_progress.dart';
 import 'package:app/domain/use_cases/load_indicators.dart';
 import 'package:app/domain/use_cases/measure_indicators.dart';
 import 'package:app/domain/value_objects/goal_id.dart';
@@ -102,6 +103,38 @@ void main() {
 
   Future<IndicatorReading> read(Indicator indicator) async =>
       (await loader.execute([indicator], viewed)).readings.single;
+
+  test('loads a closed past month with the whole preceding month', () async {
+    final result = await loader.execute(
+      [_indicator(IndicatorMeasure.sessions)],
+      IndicatorPeriod.month,
+      asOf: LocalDate(2024, 2, 29),
+    );
+    expect(
+      result.readings.single.span.previous,
+      LocalDateRange(LocalDate(2024, 1, 1), LocalDate(2024, 1, 31)),
+    );
+    expect(result.calculatedAt, now);
+  });
+
+  test(
+    'a closed leap February includes the last days of January in comparison',
+    () async {
+      tracking.setups['study'] = TrackingSetup(type: study);
+      tracking.logs.addAll([
+        studyLog('jan30', LocalDate(2024, 1, 30)),
+        studyLog('jan31', LocalDate(2024, 1, 31)),
+        studyLog('feb', LocalDate(2024, 2, 1)),
+      ]);
+      final reading = (await loader.execute(
+        [_indicator(IndicatorMeasure.sessions)],
+        IndicatorPeriod.month,
+        asOf: LocalDate(2024, 2, 29),
+      )).readings.single;
+      expect(reading.value, 1);
+      expect(reading.previous, 2);
+    },
+  );
 
   test(
     'returns values in indicator order with the calculation instant',
@@ -194,6 +227,41 @@ void main() {
     final reading = await read(_indicator(IndicatorMeasure.completedTasks));
     expect(reading.previous, 1);
   });
+
+  test('a past week matches the value calculated at its end', () async {
+    studiedLastWeek();
+    final indicator = _indicator(IndicatorMeasure.completedTasks);
+    final historical = (await loader.execute(
+      [indicator],
+      viewed,
+      asOf: LocalDate(2027, 1, 2),
+    )).readings.single;
+    final atEnd = LoadIndicators(
+      tracking,
+      tasks,
+      loader.goals,
+      clock: () => DateTime.utc(2027, 1, 2, 12),
+      startOfDay: utcStartOfDay,
+      calculate: (input) async => calculateIndicators(input),
+    );
+    final original = (await atEnd.execute([indicator], viewed)).readings.single;
+    expect(historical.value, original.value);
+    expect(historical.value, 1);
+  });
+
+  test(
+    'past completion rate includes all planned days of the closed week',
+    () async {
+      studiedLastWeek();
+      final reading = (await loader.execute(
+        [_indicator(IndicatorMeasure.completionRate)],
+        IndicatorPeriod.week,
+        asOf: LocalDate(2027, 1, 2),
+      )).readings.single;
+      expect(reading.whole, 4);
+      expect(reading.value, .25);
+    },
+  );
 
   test(
     'the completion rate compares with the days planned in the previous period',
@@ -419,6 +487,87 @@ void main() {
     expect(reading.status, IndicatorStatus.noGoals);
   });
 
+  test(
+    'goals reached counts a limit on the last day of a past period',
+    () async {
+      final end = LocalDate(2026, 12, 26);
+      goals.goals.add(
+        Goal(
+          id: GoalId('limit'),
+          title: 'Limit',
+          measure: const GoalMeasure(
+            GoalMeasureKind.sessions,
+            direction: GoalDirection.atMost,
+          ),
+          cadence: GoalCadence.week,
+          startDate: LocalDate(2026, 12, 20),
+          tasks: [GoalTaskLink(TaskId('study'))],
+          targets: [GoalTarget(LocalDate(2026, 12, 20), 1)],
+        ),
+      );
+      final reading = (await loader.execute(
+        [_indicator(IndicatorMeasure.goalsReached)],
+        viewed,
+        asOf: end,
+      )).readings.single;
+      expect(reading.value, 1);
+      expect(reading.whole, 1);
+    },
+  );
+
+  test('a past goal period ending on the selected day is closed', () async {
+    goals.goals.add(testGoal('goal', start: LocalDate(2026, 12, 20)));
+    final reading = (await loader.execute(
+      [
+        _indicator(
+          IndicatorMeasure.goal,
+          source: const IndicatorSource.goal('goal'),
+        ),
+      ],
+      viewed,
+      asOf: LocalDate(2026, 12, 26),
+    )).readings.single;
+    expect(reading.goal!.progress.current!.result, GoalResult.notMet);
+    expect(reading.goal!.progress.pacePerDay, isNull);
+    expect(reading.goal!.progress.history, isEmpty);
+  });
+
+  test(
+    'a past goal uses its earlier target and excludes later goals',
+    () async {
+      final original = testGoal(
+        'old',
+        start: LocalDate(2026, 12, 20),
+        target: 10,
+      );
+      goals.goals.add(
+        Goal(
+          id: original.id,
+          title: original.title.value,
+          measure: original.measure,
+          cadence: original.cadence,
+          startDate: original.startDate,
+          tasks: original.tasks,
+          targets: [...original.targets, GoalTarget(LocalDate(2027, 1, 3), 20)],
+        ),
+      );
+      goals.goals.add(testGoal('later', start: LocalDate(2027, 1, 3)));
+      final result = await loader.execute(
+        [
+          _indicator(
+            IndicatorMeasure.goal,
+            source: const IndicatorSource.goal('old'),
+          ),
+          _indicator(IndicatorMeasure.goalsReached),
+        ],
+        viewed,
+        asOf: LocalDate(2026, 12, 26),
+      );
+      expect(result.readings.first.whole, 10);
+      expect(result.readings.last.whole, 1);
+    },
+  );
+
   for (final state in [GoalState.archived, GoalState.paused]) {
     test('one goal shows a ${state.name} goal in its own period', () async {
       goals.goals.add(
@@ -448,6 +597,69 @@ void main() {
       );
     });
   }
+
+  test('past goals retain current paused and archived states', () async {
+    final start = LocalDate(2026, 12, 20);
+    goals.goals.addAll([
+      testGoal('active', start: start),
+      testGoal('paused', start: start, state: GoalState.paused),
+      testGoal(
+        'archived',
+        start: start,
+        state: GoalState.archived,
+        archivedOn: today,
+      ),
+    ]);
+    final result = await loader.execute(
+      [
+        _indicator(IndicatorMeasure.goalsReached),
+        _indicator(
+          IndicatorMeasure.goal,
+          source: const IndicatorSource.goal('paused'),
+        ),
+        _indicator(
+          IndicatorMeasure.goal,
+          source: const IndicatorSource.goal('archived'),
+        ),
+      ],
+      viewed,
+      asOf: LocalDate(2026, 12, 26),
+    );
+    expect(result.readings.first.whole, 1);
+    expect(result.readings[1].goal!.goal.state, GoalState.paused);
+    expect(result.readings[2].goal!.goal.state, GoalState.archived);
+  });
+
+  test(
+    'goals beginning later in the same week are excluded from past totals',
+    () async {
+      goals.goals.add(testGoal('later', start: LocalDate(2027, 1, 1)));
+      final reading = (await loader.execute(
+        [_indicator(IndicatorMeasure.goalsReached)],
+        viewed,
+        asOf: LocalDate(2026, 12, 31),
+      )).readings.single;
+      expect(reading.status, IndicatorStatus.noGoals);
+    },
+  );
+
+  test(
+    'a selected goal starting later has no progress on a past date',
+    () async {
+      goals.goals.add(testGoal('later', start: LocalDate(2027, 1, 1)));
+      final reading = (await loader.execute(
+        [
+          _indicator(
+            IndicatorMeasure.goal,
+            source: const IndicatorSource.goal('later'),
+          ),
+        ],
+        viewed,
+        asOf: LocalDate(2026, 12, 31),
+      )).readings.single;
+      expect(reading.goal!.progress.current, isNull);
+    },
+  );
 
   test('an unknown goal gives sourceMissing', () async {
     final reading = await read(
