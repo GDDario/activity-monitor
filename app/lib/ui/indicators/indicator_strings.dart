@@ -69,6 +69,13 @@ class IndicatorStrings {
       tr('Position $index of $total', 'Posição $index de $total');
   String get indicatorOptions => tr('Indicator options', 'Opções do indicador');
   String get editIndicator => tr('Edit indicator', 'Editar indicador');
+  String get indicatorRemoved => tr('Indicator removed', 'Indicador removido');
+  String get actionUndone => tr('Action undone', 'Ação desfeita');
+  String get undo => tr('Undo', 'Desfazer');
+  String get removalConflict => tr(
+    'The panel changed and the removal could not be undone.',
+    'O painel mudou e não foi possível desfazer a remoção.',
+  );
   String get removeIndicator => tr('Remove from panel', 'Remover do painel');
   String get edit => tr('Edit', 'Editar');
   String get remove => tr('Remove', 'Remover');

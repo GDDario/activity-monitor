@@ -143,6 +143,7 @@ Windows at least 840 logical pixels wide are arranged for a pointer and a keyboa
 Panels follow "management at a glance": few numbers, large, and readable from a distance. The behavior is specified in `docs/spec/features/FEATURE 12 - indicators/`.
 
 - **Tile:** a white card with a hairline border and 16px corners: a 13px name, a serif figure of about 42px, and one line of context in words. A pill names the period when the indicator has its own.
+- **Remove:** the same undo bar used for deleted tasks confirms removal, offers a keyboard-accessible Undo and explains when a changed panel prevents restoration.
 - **Grid:** tiles fill rows in order, small ones in one column and wide ones in two, with at most four columns (two on compact windows). Tiles of a row share one height and an incomplete row grows, so there are no holes.
 - **Customize:** Edit an existing panel full-window on the same grid and tiles,
   with name and default period above it and Add indicator last. Tile controls wrap

@@ -250,7 +250,92 @@ Future<void> _panelAction(
 Finder _inDialog(Finder matching) =>
     find.descendant(of: find.byType(Dialog).last, matching: matching);
 
+/// The sidebar's moving plant would keep `pumpAndSettle` going until the undo
+/// offer expires.
+void _reduceMotion(WidgetTester tester) {
+  tester.platformDispatcher.accessibilityFeaturesTestValue =
+      const FakeAccessibilityFeatures(disableAnimations: true);
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+}
+
+Future<WideApp> _removeFirst(WidgetTester tester, FitConfig c) async {
+  _reduceMotion(tester);
+  final app = await _open(tester, c, _everyKind);
+  final tile = find.byKey(ValueKey(_everyKind.first.id));
+  await tester.scrollUntilVisible(
+    tile,
+    250,
+    scrollable: find
+        .descendant(
+          of: find.byKey(const PageStorageKey('indicators-panel')),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tapVisible(
+    tester,
+    find.descendant(
+      of: tile,
+      matching: find.byTooltip(
+        inLanguage(c, 'Indicator options', 'Opções do indicador'),
+      ),
+    ),
+  );
+  await tapVisible(
+    tester,
+    find.text(inLanguage(c, 'Remove from panel', 'Remover do painel')),
+  );
+  return app;
+}
+
 final _screens = <String, Future<void> Function(WidgetTester, FitConfig)>{
+  'Indicator removal undo': (tester, c) async {
+    await _removeFirst(tester, c);
+    _expectReadable(tester);
+    await reach(tester, [find.text(inLanguage(c, 'Undo', 'Desfazer'))]);
+  },
+  'Indicator removal undone': (tester, c) async {
+    await _removeFirst(tester, c);
+    await tapVisible(tester, find.text(inLanguage(c, 'Undo', 'Desfazer')));
+    _expectReadable(tester);
+    expect(
+      find.text(inLanguage(c, 'Action undone', 'Ação desfeita')),
+      findsOneWidget,
+    );
+  },
+  'Indicator undo refused': (tester, c) async {
+    final app = await _removeFirst(tester, c);
+    final panel = app.panels.items.single;
+    await app.panels.savePanel(
+      IndicatorPanel(
+        id: panel.id,
+        name: panel.name,
+        period: panel.period,
+        indicators: panel.indicators,
+      ),
+      expected: panel.revision,
+    );
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.text(inLanguage(c, 'Undo', 'Desfazer')));
+    _expectReadable(tester);
+    expect(
+      find.text(
+        inLanguage(
+          c,
+          'The panel changed and the removal could not be undone.',
+          'O painel mudou e não foi possível desfazer a remoção.',
+        ),
+      ),
+      findsOneWidget,
+    );
+  },
+  'Indicator undo storage failure': (tester, c) async {
+    final app = await _removeFirst(tester, c);
+    app.panels.failure = 'storageUnavailable';
+    await tapVisible(tester, find.text(inLanguage(c, 'Undo', 'Desfazer')));
+    _expectReadable(tester);
+    await reach(tester, [find.text(inLanguage(c, 'Undo', 'Desfazer'))]);
+  },
   'Indicators panel': (tester, c) async {
     final app = await _open(tester, c, _everyKind);
     _expectReadable(tester);
