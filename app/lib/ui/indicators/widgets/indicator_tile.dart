@@ -191,7 +191,10 @@ class IndicatorTile extends StatelessWidget {
           child: _Progress(
             format: format,
             figure: figure,
-            ring: width >= 240 * presentationScale,
+            // A closed ring would read as something achieved.
+            ring:
+                width >= 240 * presentationScale &&
+                !(format.goal?.progress.current?.isLimit ?? false),
             sizeScale: presentationScale,
           ),
         ),
@@ -312,7 +315,11 @@ class _TileText {
   String? get value {
     if (status != null) return null;
     if (goal case final goal?) {
-      if (reading.view == IndicatorView.number) return strings.goalActual(goal);
+      // A limit has no percentage to lead with.
+      if (reading.view == IndicatorView.number ||
+          (goal.progress.current?.isLimit ?? false)) {
+        return strings.goalActual(goal);
+      }
       final percent = goal.progress.current?.percent;
       return percent != null ? strings.progress.percent(percent) : null;
     }
@@ -370,8 +377,8 @@ class _TileText {
   double? get fraction {
     if (status != null) return null;
     if (goal case final goal?) {
-      final percent = goal.progress.current?.percent;
-      return percent == null ? null : percent / 100;
+      final filled = goal.progress.current?.barPercent;
+      return filled == null ? null : filled / 100;
     }
     if (measure == IndicatorMeasure.completionRate) return reading.value;
     final whole = reading.whole;
@@ -701,6 +708,7 @@ class _GoalsList extends StatelessWidget {
             status: strings.goalStatus(standing),
             amount: strings.goalAmount(standing),
             percent: standing.progress.current?.percent,
+            filled: standing.progress.current?.barPercent,
             result: standing.progress.current?.result,
           ),
     ];
@@ -763,7 +771,7 @@ class _GoalsList extends StatelessWidget {
                   ),
                 ],
               ),
-              if (row.percent case final percent?) _Bar(percent / 100),
+              if (row.filled case final filled?) _Bar(filled / 100),
             ],
           ],
         ),

@@ -91,11 +91,17 @@ class GoalCard extends StatelessWidget {
           strings.noTarget,
           style: theme.textTheme.bodySmall?.copyWith(color: palette.mutedInk),
         )
-      else if (percent != null)
-        GoalBar(
-          percent: percent,
-          label: '${goal.title.value}: $amount, ${strings.percent(percent)}',
-        ),
+      else ...[
+        if (strings.limitStanding(goal.measure, period) case final line?)
+          Text(line, style: theme.textTheme.bodyMedium),
+        if (period.barPercent case final filled?)
+          GoalBar(
+            percent: filled,
+            label:
+                '${goal.title.value}: '
+                '${strings.barLabel(goal.measure, period)}',
+          ),
+      ],
     ];
   }
 }

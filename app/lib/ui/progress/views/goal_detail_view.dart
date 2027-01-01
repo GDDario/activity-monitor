@@ -191,12 +191,7 @@ class GoalDetailContent extends StatelessWidget {
       for (final target in goal.targets)
         strings.revision(
           target.effectiveFrom,
-          strings.amount(
-            goal.measure.kind,
-            goal.measure.unit,
-            target.target,
-            null,
-          ),
+          strings.revisedTarget(goal.measure, target.target),
         ),
     ];
     final breaks = [
@@ -384,6 +379,8 @@ class _Current extends StatelessWidget {
           : theme.textTheme.bodySmall,
     );
     final standing = <Widget>[
+      if (strings.limitStanding(goal.measure, current) case final line?)
+        Text(line),
       if (goal.measure.direction != GoalDirection.atMost &&
           kind != GoalMeasureKind.completionRate)
         if (current.remaining case final remaining?)
@@ -428,8 +425,11 @@ class _Current extends StatelessWidget {
             ),
           ],
         ),
-        if (percent != null)
-          GoalBar(percent: percent, label: '$full, ${strings.percent(percent)}')
+        if (current.barPercent case final filled?)
+          GoalBar(
+            percent: filled,
+            label: strings.barLabel(goal.measure, current),
+          )
         else if (current.target == null)
           Text(strings.noTarget, style: theme.textTheme.bodySmall),
         if (pane) dates,

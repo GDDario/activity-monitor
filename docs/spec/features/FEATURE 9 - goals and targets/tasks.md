@@ -501,6 +501,20 @@ measure explanations, a summary and options disclosed on request.
 - [x] Add both languages and fit the new states.
 - [x] Run formatting, analysis and tests; verify acceptance criteria.
 
+## Task 36: Goals that stay within a limit
+
+**Acceptance criteria:** REQ-GOL-059–061 and AC-GOL-049–053.
+**Dependencies:** Tasks 31, 32, 34 and 35
+
+- [x] Update the requirements and acceptance criteria.
+- [x] Test limit results open and closed, on a break, and in consistency.
+- [x] Test and implement choosing the direction in the editor, its reset for
+  other measures, and keeping it when editing.
+- [x] Test and implement the limit wording in the summary, title, cards, rows,
+  details, histories, task details and indicators, without percentage.
+- [x] Add both languages and fit the new states.
+- [x] Run formatting, analysis and tests; verify acceptance criteria.
+
 **Review checkpoint:** Before handing these tasks to an agent, confirm the
 assumptions below and check that Task 1's schema fixture will be generated
 before Task 3 removes the old migrations.
