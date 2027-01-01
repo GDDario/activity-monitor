@@ -15,6 +15,7 @@ import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/task_id.dart';
 import 'package:app/ui/core/theme/activity_theme.dart';
 import 'package:app/ui/core/widgets/loaders.dart';
+import 'package:app/ui/progress/progress_strings.dart';
 import 'package:app/ui/progress/views/progress_view.dart';
 
 import '../helpers/fake_goal_sources.dart';
@@ -97,6 +98,45 @@ Finder _within(String title, String text) => find.descendant(
 );
 
 void main() {
+  test('goal units are translated only for supplied units', () {
+    const pt = ProgressStrings(true, DefaultMaterialLocalizations());
+    const en = ProgressStrings(false, DefaultMaterialLocalizations());
+    expect(pt.amount(GoalMeasureKind.metric, 'pages', 2, 4), '2 de 4 páginas');
+    expect(pt.amount(GoalMeasureKind.metric, 'seconds', 2, null), '2 segundos');
+    expect(pt.amount(GoalMeasureKind.metric, 'book', 2, null), '2 book');
+    expect(pt.amount(GoalMeasureKind.metric, '', 2, null), '2');
+    expect(pt.total(GoalMeasureKind.metric, 'pages'), 'Total · páginas');
+    expect(en.amount(GoalMeasureKind.metric, 'pages', 2, 4), '2 of 4 pages');
+  });
+
+  test('units that read the same can be told apart', () {
+    const pt = ProgressStrings(true, DefaultMaterialLocalizations());
+    expect(pt.unitNames(['', 'pages', 'páginas']), {
+      '': 'Sem unidade',
+      'pages': 'páginas (pages)',
+      'páginas': 'páginas',
+    });
+    expect(pt.unitNames(['pages', 'km']), {'pages': 'páginas', 'km': 'km'});
+
+    const other = 'Os valores usam outra unidade:';
+    expect(pt.unitMismatch(['pages'], 'km'), '$other páginas.');
+    expect(
+      pt.unitMismatch(['páginas'], 'pages'),
+      '$other páginas (a meta usa pages).',
+    );
+    expect(pt.unitMismatch(['pages'], 'páginas'), '$other páginas (pages).');
+  });
+  test('a custom unit named like the blank unit stays distinct', () {
+    for (final (pt, label, prefix) in [
+      (true, 'Sem unidade', 'Os valores usam outra unidade:'),
+      (false, 'No unit', 'Its values use another unit:'),
+    ]) {
+      final strings = ProgressStrings(pt, const DefaultMaterialLocalizations());
+      expect(strings.unitNames(['', label]), {'': label, label: '“$label”'});
+      expect(strings.unitMismatch([label], ''), '$prefix “$label”.');
+      expect(strings.unitMismatch([''], label), '$prefix $label.');
+    }
+  });
   setUp(() {
     _goals = FakeGoals();
     _logs = FakeLogs();
@@ -351,7 +391,7 @@ void main() {
         expect(
           _within(
             'pages',
-            pt ? '3.600 de 5.000,5 pages' : '3,600 of 5,000.5 pages',
+            pt ? '3.600 de 5.000,5 páginas' : '3,600 of 5,000.5 pages',
           ),
           findsOneWidget,
         );
@@ -428,6 +468,31 @@ void main() {
   });
 
   group('totals', () {
+    testWidgets('distinguishes units of totals in one cadence', (tester) async {
+      _goals.goals.addAll([
+        for (final (id, unit) in [
+          ('builtin', 'pages'),
+          ('custom', 'páginas'),
+          ('blank', ''),
+          ('distance', 'km'),
+        ])
+          Goal(
+            id: GoalId(id),
+            title: id,
+            measure: GoalMeasure(GoalMeasureKind.metric, unit: unit),
+            cadence: GoalCadence.week,
+            startDate: LocalDate(2027, 1, 4),
+            tasks: const [],
+            targets: [GoalTarget(LocalDate(2027, 1, 4), 10)],
+          ),
+      ]);
+      await _pump(tester, pt: true);
+      expect(find.text('Total · páginas (pages)'), findsOneWidget);
+      expect(find.text('Total · páginas'), findsOneWidget);
+      expect(find.text('Total · Valores numéricos'), findsOneWidget);
+      expect(find.text('Total · km'), findsOneWidget);
+    });
+
     testWidgets('sums the targets of seven goals with their own tasks', (
       tester,
     ) async {

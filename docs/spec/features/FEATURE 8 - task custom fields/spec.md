@@ -237,6 +237,9 @@ in this specification, rather than only basic fields in the task editor.)
     support en-US and pt-BR, keyboard access, screen readers, enlarged text, and
     the canonical design reference. Charts MUST have readable textual
     equivalents. User-authored labels and units MUST NOT be auto-translated.
+    _(Goals store only a unit's text, so they show a user-authored unit equal to
+    a supplied one translated: [FEATURE
+    9](../FEATURE%209%20-%20goals%20and%20targets/spec.md) REQ-GOL-048.)_
 28. **REQ-CFL-028 — Local collaboration boundary:** Existing participant links
     MUST survive these changes. The feature MUST NOT imply remote sharing,
     invitations, authentication, or synchronized metrics. [ASSUMPTION CF18:

@@ -197,7 +197,10 @@ class _Offer extends StatelessWidget {
     final refusal = switch (option.refusal) {
       GoalTaskRefusal.needsDuration => strings.needsDuration,
       GoalTaskRefusal.noMetric => strings.noMetric,
-      GoalTaskRefusal.unitMismatch => strings.unitMismatch(option.otherUnits),
+      GoalTaskRefusal.unitMismatch => strings.unitMismatch(
+        option.otherUnits,
+        goal.measure.unit,
+      ),
       null => null,
     };
     final metrics = {

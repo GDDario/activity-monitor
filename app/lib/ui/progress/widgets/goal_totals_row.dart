@@ -7,9 +7,10 @@ import 'package:app/ui/progress/progress_strings.dart';
 
 /// What the active goals of one cadence and measure add up to (REQ-GOL-039).
 class GoalTotalsRow extends StatelessWidget {
-  const GoalTotalsRow({super.key, required this.total});
+  const GoalTotalsRow({super.key, required this.total, required this.title});
 
   final GoalTotal total;
+  final String title;
 
   @override
   Widget build(BuildContext context) {
@@ -27,10 +28,7 @@ class GoalTotalsRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: ActivitySpace.xs,
           children: [
-            Text(
-              strings.total(total.measure, total.unit),
-              style: theme.textTheme.labelLarge,
-            ),
+            Text(title, style: theme.textTheme.labelLarge),
             Text(
               strings.amount(
                 total.measure,

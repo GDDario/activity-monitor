@@ -50,6 +50,7 @@ updated to point here:
 | People | AC-PEO-015 upgrade wording | Fresh-install criterion |
 | Profile | Upgrade-specific failure wording | REQ-GOL-003 |
 | Task custom fields | REQ-CFL-013 "session date/time" (one instant); REQ-CFL-022 start/stop timers (removed) and AC-CFL-012; durable timer state in REQ-CFL-025; AC-CFL-001 upgrade | REQ-GOL-005–010 |
+| Task custom fields | REQ-CFL-027 "User-authored … units MUST NOT be auto-translated", only for a unit a goal shows whose text equals a supplied one | REQ-GOL-048 |
 | Navigation (app shell) | Compact bottom bar Today · Calendar | REQ-GOL-040 |
 
 ## Users and use cases
@@ -306,6 +307,14 @@ updated to point here:
     numbers, and messages MUST support en-US and pt-BR, keyboard access,
     screen readers, enlarged text at 320 px width, and both themes. Charts and
     progress bars MUST have textual equivalents.
+    A unit text the built-in task types supply, such as `pages`, MUST be shown
+    in the application's language wherever a goal shows its unit; any other unit
+    stays as the user wrote it. A goal stores only the unit's text, so a
+    user-authored unit equal to a supplied one is shown the same way. Units that
+    would read the same in the unit list, in the totals of one cadence, or in a
+    message about another unit MUST remain distinguishable.
+    Stored units and how they match (REQ-GOL-019) MUST NOT change (revised
+    2026-12-27).
 
 
 ### I. Focus entry (single timer)
@@ -464,6 +473,11 @@ updated to point here:
     number, then "pages" is offered as a unit; when it is chosen, then the
     editor names Book as a type that provides it. Given a hidden type and no
     task of that type, then the units only it records are not offered.
+28. **AC-GOL-028:** Given the application in pt-BR, when a numeric goal in the
+    built-in "pages" is created and shown, then its unit reads "páginas" in the
+    editor, cards, totals, details, task contributions, and indicators, and the
+    stored unit is still "pages". Given the user's own "páginas" beside it, then
+    both units can be told apart in the unit list and in the totals.
 
 ## Out of scope
 

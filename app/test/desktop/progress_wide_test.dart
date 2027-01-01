@@ -126,6 +126,34 @@ void main() {
   });
 
   group('list', () {
+    testWidgets('distinguishes units of totals in one cadence', (tester) async {
+      _goals.goals.addAll([
+        for (final (id, unit) in [
+          ('builtin', 'pages'),
+          ('custom', 'páginas'),
+          ('blank', ''),
+          ('distance', 'km'),
+        ])
+          Goal(
+            id: GoalId(id),
+            title: id,
+            measure: GoalMeasure(GoalMeasureKind.metric, unit: unit),
+            cadence: GoalCadence.week,
+            startDate: LocalDate(2027, 1, 4),
+            tasks: const [],
+            targets: [GoalTarget(LocalDate(2027, 1, 4), 10)],
+          ),
+      ]);
+      await _pump(tester, pt: true);
+      expect(
+        find.text('Total · páginas (pages): 0 de 10 páginas'),
+        findsOneWidget,
+      );
+      expect(find.text('Total · páginas: 0 de 10 páginas'), findsOneWidget);
+      expect(find.text('Total · Valores numéricos: 0 de 10'), findsOneWidget);
+      expect(find.text('Total · km: 0 de 10 km'), findsOneWidget);
+    });
+
     testWidgets('lists goals by cadence with totals, result, amount and bar', (
       tester,
     ) async {
