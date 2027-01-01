@@ -75,7 +75,11 @@ class IndicatorText {
   String? get value {
     if (status != null) return null;
     if (goal case final goal?) {
-      if (reading.view == IndicatorView.number) return strings.goalActual(goal);
+      // A limit has no percentage to lead with.
+      if (reading.view == IndicatorView.number ||
+          (goal.progress.current?.isLimit ?? false)) {
+        return strings.goalActual(goal);
+      }
       final percent = goal.progress.current?.percent;
       return percent != null ? strings.progress.percent(percent) : null;
     }
@@ -133,8 +137,8 @@ class IndicatorText {
   double? get fraction {
     if (status != null) return null;
     if (goal case final goal?) {
-      final percent = goal.progress.current?.percent;
-      return percent == null ? null : percent / 100;
+      final filled = goal.progress.current?.barPercent;
+      return filled == null ? null : filled / 100;
     }
     if (measure == IndicatorMeasure.completionRate) return reading.value;
     final whole = reading.whole;

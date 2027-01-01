@@ -22,6 +22,7 @@ class GoalDraft {
     this.title = '',
     this.description = '',
     this.measure = GoalMeasureKind.time,
+    this.direction = GoalDirection.atLeast,
     this.unit,
     this.cadence = GoalCadence.week,
     required this.startDate,
@@ -38,6 +39,9 @@ class GoalDraft {
 
   final String title, description;
   final GoalMeasureKind measure;
+
+  /// Whether the target is a minimum or a limit.
+  final GoalDirection direction;
 
   /// Unit of a numeric goal over chosen tasks; empty for metrics without one,
   /// `null` until chosen.
@@ -73,6 +77,7 @@ class GoalDraft {
     String? title,
     String? description,
     GoalMeasureKind? measure,
+    GoalDirection? direction,
     String? Function()? unit,
     GoalCadence? cadence,
     LocalDate? startDate,
@@ -89,6 +94,7 @@ class GoalDraft {
     title: title ?? this.title,
     description: description ?? this.description,
     measure: measure ?? this.measure,
+    direction: direction ?? this.direction,
     unit: unit == null ? this.unit : unit(),
     cadence: cadence ?? this.cadence,
     startDate: startDate ?? this.startDate,
@@ -467,6 +473,7 @@ class GoalEditorViewModel extends ChangeNotifier {
       title: goal.title.value,
       description: goal.description ?? '',
       measure: goal.measure.kind,
+      direction: goal.measure.direction,
       unit: goal.measure.unit,
       cadence: goal.cadence,
       startDate: goal.startDate,
@@ -515,6 +522,7 @@ class GoalEditorViewModel extends ChangeNotifier {
     if (_stored || measure == _draft.measure) return;
     var next = _draft.copyWith(
       measure: measure,
+      direction: _directionFor(measure),
       hours: '',
       minutes: '',
       amount: '',
@@ -527,6 +535,17 @@ class GoalEditorViewModel extends ChangeNotifier {
     }
     _change(next);
   }
+
+  void setDirection(GoalDirection direction) {
+    if (_stored || !limitGoalMeasures.contains(_draft.measure)) return;
+    _change(_draft.copyWith(direction: direction));
+  }
+
+  /// The chosen direction, where [measure] can have a limit.
+  GoalDirection _directionFor(GoalMeasureKind measure) =>
+      limitGoalMeasures.contains(measure)
+      ? _draft.direction
+      : GoalDirection.atLeast;
 
   /// Chooses between chosen tasks and every task of a type.
   void setByType(bool byType) {
@@ -590,6 +609,7 @@ class GoalEditorViewModel extends ChangeNotifier {
     final same = suggestion.measure == _draft.measure;
     final next = _draft.copyWith(
       measure: suggestion.measure,
+      direction: _directionFor(suggestion.measure),
       cadence: cadence,
       hours: same ? null : '',
       minutes: same ? null : '',
@@ -835,7 +855,11 @@ class GoalEditorViewModel extends ChangeNotifier {
             : draft.description,
         measure:
             original?.measure ??
-            GoalMeasure(draft.measure, unit: metric ? unit : null),
+            GoalMeasure(
+              draft.measure,
+              unit: metric ? unit : null,
+              direction: draft.direction,
+            ),
         cadence: draft.cadence,
         startDate: draft.startDate,
         endDate: endDate,

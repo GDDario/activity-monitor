@@ -260,12 +260,13 @@ updated to point here:
     exceeded (actual > target), or not met (closed, eligible, actual < target,
     including zero) (G23, G24). A missing reading MUST yield no actual,
     remaining, percentage, variance, or closed result. At-most and completion
-    rate goals MUST remain in progress until closed. A closed at-most goal
-    MUST be met at or below its target and otherwise not met.
+    rate goals MUST remain in progress until closed, unless fully covered by a
+    break or pause. A closed at-most goal MUST be met at or below its target
+    and otherwise not met, and MUST NOT be exceeded (REQ-GOL-060).
 35. **REQ-GOL-035 — Completion percentage:** actual ÷ target × 100. It MAY
     exceed 100 % and MUST be visible when it does. It MUST NOT be shown when
-    the target is missing or zero, or the measure is level. A completion rate
-    MUST show its own rate instead.
+    the target is missing or zero, the measure is level, or the goal is at most.
+    A completion rate MUST show its own rate instead.
 36. **REQ-GOL-036 — Expected progress:** For fixed goals with an end date and
     for yearly goals (revised 2026-12-05, G25):
     target × eligible days elapsed ÷ total eligible days, where eligible days
@@ -440,6 +441,31 @@ updated to point here:
     contributed within the goal's span. Saving a task, changing its type, or
     changing a type MUST refresh the goals shown.
 
+### M. Goals that stay within a limit
+
+59. **REQ-GOL-059 — Limit measures:** A new goal of tracked time, sessions,
+    active days, completed occurrences, or a numeric total MUST offer, under
+    its target, a choice of at least or at most, with at least chosen at
+    first. Other measures MUST NOT offer it, and choosing one of them MUST
+    return to at least. The choice MUST apply over chosen tasks and over every
+    task of a type. The target MUST still be positive. Editing a goal MUST
+    show its direction without changing it.
+60. **REQ-GOL-060 — Limit results:** An at-most goal MUST be in progress while
+    its period is open, below, at, or above the limit. A closed eligible
+    period MUST be met at or below the limit, without activity included, and
+    otherwise not met. Breaks, pauses, and consistency MUST work as for other
+    goals. Goals reached MUST leave an open at-most goal out of both counts and
+    keep it in its list, because only closing the period can reach it.
+61. **REQ-GOL-061 — Showing a limit:** Wherever a limit or its result is named
+    (summary, suggested title, cards, rows, details, target history, period
+    history, task details, and indicators), the application MUST say that the
+    target is a limit, for example "At most 5 h a week". An open period MUST
+    say how much is left, that it is at the limit, or how much is above it. No
+    percentage, required pace, expected progress, celebration, or alarming
+    color MUST be shown. The progress bar MUST show how much of the limit was
+    used, stop when full, and have that information as its textual equivalent.
+    One goal MUST show it as a bar, never as a ring.
+
 ## Business rules
 
 - **Identity:** Goals, revisions, breaks, and links use stable identifiers.
@@ -468,6 +494,9 @@ updated to point here:
 
 | Situation | Expected behavior |
 | --- | --- |
+| Limit of 5 h with 5 h 1 min in an open week | In progress, 1 min above the limit; not met once the week closes. |
+| Limit period without activity | Met once it closes. |
+| Fixed limit with no end date | Never closes; stays in progress. |
 | Goal created on a Thursday (weekly 150 min) | First week still requires 150 min. |
 | Weekly goals overlap through a shared task | Total target sums targets; total actual counts each log once; overlap note shown. |
 | Focus started from a goal's task list | Session linked to the task only; it does not end on occurrence changes. |
@@ -653,6 +682,22 @@ updated to point here:
     back restores the chosen tasks.
 48. **AC-GOL-048:** Given a task counted through its type, then its details
     list the goal, say so, and offer no unlinking or linking by hand.
+
+49. **AC-GOL-049:** Given a weekly limit of 5 h, when 3 h are logged, then the
+    goal is in progress with 2 h left; when 6 h are logged, then it is in
+    progress with 1 h above the limit; at exactly 5 h it is at the limit.
+50. **AC-GOL-050:** Given a weekly limit of 5 h, a closed week with 5 h MUST
+    be met, one with 5 h 1 min MUST be not met, and one without activity MUST
+    be met.
+51. **AC-GOL-051:** Given a limit and a week fully covered by a break, then
+    the week shows break and does not count for consistency.
+52. **AC-GOL-052:** Given a new goal, when at most is chosen for a measure that
+    accepts it, then the summary and suggested title say at most and the goal
+    is saved as a limit; when the measure changes to completion rate, then at
+    least is chosen again.
+53. **AC-GOL-053:** Given a limit goal, then cards, rows, details, target
+    history, period history, task details, and One goal say it is a limit and
+    show no percentage, pace, or expected progress.
 
 ## Out of scope
 

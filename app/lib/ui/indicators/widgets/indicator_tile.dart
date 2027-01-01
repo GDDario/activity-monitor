@@ -226,7 +226,10 @@ class IndicatorTile extends StatelessWidget {
           child: _Progress(
             format: format,
             figure: figure,
-            ring: width >= 240 * presentationScale,
+            // A closed ring would read as something achieved.
+            ring:
+                width >= 240 * presentationScale &&
+                !(format.goal?.progress.current?.isLimit ?? false),
             sizeScale: presentationScale,
           ),
         ),

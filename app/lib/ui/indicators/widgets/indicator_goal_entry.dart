@@ -62,7 +62,8 @@ class IndicatorGoalEntry extends StatelessWidget {
             ),
           ],
         ),
-        if (percent != null) IndicatorBar(percent / 100),
+        if (standing.progress.current?.barPercent case final filled?)
+          IndicatorBar(filled / 100),
       ],
     );
   }
