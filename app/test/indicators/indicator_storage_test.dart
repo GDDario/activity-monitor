@@ -475,7 +475,7 @@ void main() {
     },
   );
 
-  test('a tag source is not yet accepted by the domain', () async {
+  test('a stored tag source is read back', () async {
     final repository = open();
     await repository.savePanel(_panel('p', indicators: [_count('i')]));
     sql(
@@ -483,7 +483,8 @@ void main() {
         "UPDATE indicators SET source_kind = 'tag', source_id = 'tag'",
       ),
     );
-    await expectLater(repository.loadPanels(), _fails('storageUnavailable'));
+    final panel = (await repository.loadPanels()).single;
+    expect(panel.indicators.single.source, const IndicatorSource.tag('tag'));
   });
 
   test('a locked database reports an unavailable write without exposing the panel name', () async {

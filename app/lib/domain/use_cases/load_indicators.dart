@@ -60,9 +60,7 @@ class LoadIndicators {
     final isPast = today.compareTo(currentDay) < 0;
     final activity = indicators.where((indicator) => !_isGoal(indicator));
     try {
-      final tracked = activity.isEmpty
-          ? const <TrackedTask>[]
-          : await tracking.loadTasks();
+      final (tasks: tracked, :tags) = await _loadTasks(activity);
       final types = activity.isEmpty
           ? const <TaskType>[]
           : await tracking.loadTypes();
@@ -129,7 +127,7 @@ class LoadIndicators {
       final logRanges = <LocalDateRange>[];
       for (final (indicator, span) in logged) {
         final matching = tracked.where(
-          (task) => indicatorIncludesTask(indicator, task),
+          (task) => indicatorIncludesTask(indicator, task, tags),
         );
         if (matching.isEmpty) continue;
         bounded.addAll(matching.map((task) => task.id));
@@ -167,6 +165,7 @@ class LoadIndicators {
             isPast: isPast,
             startOfDay: startOfDay,
             tasks: tracked,
+            tags: tags,
             types: types,
             logs: logs,
             slots: slots,
@@ -182,6 +181,21 @@ class LoadIndicators {
     } on GoalFailure {
       throw const IndicatorFailure('storageUnavailable');
     }
+  }
+
+  /// Only an indicator over a tag needs the tags of the tasks.
+  Future<({List<TrackedTask> tasks, TaskTags tags})> _loadTasks(
+    Iterable<Indicator> activity,
+  ) async {
+    if (activity.any((i) => i.source.kind == IndicatorSourceKind.tag)) {
+      return tracking.loadTaggedTasks();
+    }
+    return (
+      tasks: activity.isEmpty
+          ? const <TrackedTask>[]
+          : await tracking.loadTasks(),
+      tags: const (names: <String, String>{}, byTask: <String, Set<String>>{}),
+    );
   }
 
   Future<List<GoalStanding>> _loadGoals(

@@ -17,7 +17,7 @@ enum IndicatorView { number, overTime, ranking, progress, list }
 
 enum IndicatorPeriod { day, week, month, quarter, year }
 
-enum IndicatorSourceKind { everything, type, task, goal }
+enum IndicatorSourceKind { everything, type, task, goal, tag }
 
 class IndicatorSource {
   const IndicatorSource.everything()
@@ -26,6 +26,7 @@ class IndicatorSource {
   const IndicatorSource.type(this.id) : kind = IndicatorSourceKind.type;
   const IndicatorSource.task(this.id) : kind = IndicatorSourceKind.task;
   const IndicatorSource.goal(this.id) : kind = IndicatorSourceKind.goal;
+  const IndicatorSource.tag(this.id) : kind = IndicatorSourceKind.tag;
   final IndicatorSourceKind kind;
   final String? id;
 
