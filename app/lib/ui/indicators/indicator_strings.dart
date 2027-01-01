@@ -49,6 +49,7 @@ class IndicatorStrings {
   );
   String moveEarlier(String name) =>
       tr('Move $name earlier', 'Mover $name para antes');
+  String dragNamed(String name) => tr('Drag $name', 'Arrastar $name');
   String moveLater(String name) =>
       tr('Move $name later', 'Mover $name para depois');
   String changeSize(String name, bool wide) => wide

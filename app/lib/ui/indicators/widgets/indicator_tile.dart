@@ -28,6 +28,7 @@ class IndicatorTile extends StatelessWidget {
     this.title,
     this.footer,
     this.menu,
+    this.leading,
     this.presentationScale = 1,
   });
 
@@ -40,6 +41,7 @@ class IndicatorTile extends StatelessWidget {
   final String? title;
   final Widget? footer;
   final Widget? menu;
+  final Widget? leading;
   final double presentationScale;
 
   @override
@@ -58,6 +60,7 @@ class IndicatorTile extends StatelessWidget {
           builder: (context, constraints) {
             final width = constraints.maxWidth;
             final inset = (width < 150 ? 12 : 20) * presentationScale;
+            final narrow = width < 230;
             final expandChart =
                 presentationScale > 1 && constraints.hasBoundedHeight;
             final body = Padding(
@@ -69,7 +72,10 @@ class IndicatorTile extends StatelessWidget {
                 children: [
                   ExcludeSemantics(
                     child: Padding(
+                      // A narrow title goes below the corner controls.
                       padding: EdgeInsets.only(
+                        left: leading == null || narrow ? 0 : 44 - inset,
+                        top: leading != null && narrow ? 44 - inset : 0,
                         right: actions == null && menu == null
                             ? 0
                             : (width < 200 ? 36 : 30),
@@ -107,6 +113,8 @@ class IndicatorTile extends StatelessWidget {
                 if (menu ?? (actions == null ? null : _TileMenu(actions!))
                     case final tileMenu?)
                   Positioned(top: 4, right: 4, child: tileMenu),
+                if (leading case final leading?)
+                  Positioned(top: 4, left: 4, child: leading),
               ],
             );
           },
@@ -185,6 +193,49 @@ class IndicatorTile extends StatelessWidget {
         _GoalsList(reading),
       ],
     };
+  }
+}
+
+class IndicatorDragFeedback extends StatelessWidget {
+  const IndicatorDragFeedback({
+    super.key,
+    required this.title,
+    required this.reading,
+    required this.width,
+  });
+
+  final String title;
+  final IndicatorReading? reading;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final format = reading == null
+        ? null
+        : _TileText(
+            reading!,
+            IndicatorStrings.of(context),
+            showFieldUnit: false,
+          );
+    return SizedBox(
+      width: width,
+      child: Card(
+        elevation: 3,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: Theme.of(context).textTheme.labelLarge),
+              if (format?.value case final value?)
+                Text(value, style: Theme.of(context).textTheme.headlineMedium),
+              if (format?.status case final status?) Text(status),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
