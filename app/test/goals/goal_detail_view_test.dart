@@ -11,10 +11,12 @@ import 'package:app/ui/progress/views/progress_view.dart';
 import 'package:app/data/repositories/goal_repository.dart';
 import 'package:app/data/repositories/tracking_repository.dart';
 import 'package:app/domain/models/goal.dart';
+import 'package:app/domain/models/task.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/load_goal_progress.dart';
 import 'package:app/domain/value_objects/goal_id.dart';
 import 'package:app/domain/value_objects/local_date.dart';
+import 'package:app/domain/value_objects/occurrence_id.dart';
 import 'package:app/domain/value_objects/task_id.dart';
 import 'package:app/ui/core/theme/activity_theme.dart';
 import 'package:app/ui/progress/view_models/goal_detail_view_model.dart';
@@ -210,13 +212,95 @@ void main() {
               size: Size(width, 900),
               scale: width == 320 ? 2 : 1,
             );
-            expect(find.text(pt ? 'Sem leitura' : 'No reading'), findsWidgets);
+            expect(
+              find.text(
+                pt
+                    ? 'Nada planejado neste período.'
+                    : 'Nothing planned in this period.',
+              ),
+              findsWidgets,
+            );
+            expect(tester.takeException(), isNull);
+          });
+        }
+      }
+    }
+    for (final width in [320.0, 390.0, 840.0, 1280.0, 1920.0]) {
+      for (final pt in [false, true]) {
+        for (final dark in [false, true]) {
+          testWidgets('rate details with counts fit $width pt=$pt dark=$dark', (
+            tester,
+          ) async {
+            _goals.goals.add(
+              testGoal(
+                'rate',
+                kind: GoalMeasureKind.completionRate,
+                start: LocalDate(2027, 1, 17),
+                target: 80,
+              ),
+            );
+            addRateOccurrences(_tasks);
+            await _pump(
+              tester,
+              'rate',
+              pt: pt,
+              dark: dark,
+              size: Size(width, 900),
+              scale: width == 320 ? 2 : 1,
+            );
+            expect(
+              find.text(
+                pt
+                    ? '3 de 4 planejadas, alvo 80%'
+                    : '3 of 4 planned, target 80%',
+              ),
+              findsWidgets,
+            );
+            expect(
+              find.textContaining(pt ? 'por dia' : 'per day'),
+              findsNothing,
+            );
             expect(tester.takeException(), isNull);
           });
         }
       }
     }
     for (final pt in [false, true]) {
+      testWidgets('rate history shows counts and its closed result ($pt)', (
+        tester,
+      ) async {
+        final start = LocalDate(2027, 1, 10);
+        _goals.goals.add(
+          testGoal(
+            'rate',
+            kind: GoalMeasureKind.completionRate,
+            start: start,
+            target: 80,
+          ),
+        );
+        for (var i = 0; i < 5; i++) {
+          final id = OccurrenceId('history-$i');
+          final date = start.addDays(i);
+          _tasks.occurrences[id] = TaskOccurrence(
+            id: id,
+            taskId: TaskId('study'),
+            scheduledDate: date,
+            effectiveDate: date,
+            completed: i < 3,
+          );
+        }
+        await _pump(tester, 'rate', pt: pt);
+        expect(
+          find.textContaining(
+            pt ? '3 de 5 planejadas, alvo 80%' : '3 of 5 planned, target 80%',
+          ),
+          findsWidgets,
+        );
+        expect(
+          find.text(pt ? 'Pede atenção' : 'Needs attention'),
+          findsWidgets,
+        );
+      });
       testWidgets('a limit has no remaining or pace wording ($pt)', (
         tester,
       ) async {
@@ -259,7 +343,14 @@ void main() {
             ),
           );
           await _pump(tester, 'rate', pt: pt);
-          expect(find.text(pt ? 'Sem leitura' : 'No reading'), findsWidgets);
+          expect(
+            find.text(
+              pt
+                  ? 'Nada planejado neste período.'
+                  : 'Nothing planned in this period.',
+            ),
+            findsWidgets,
+          );
           expect(
             find.text(
               pt ? 'Sem alvo neste período' : 'No target for this period',

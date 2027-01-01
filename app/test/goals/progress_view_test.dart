@@ -10,6 +10,7 @@ import 'package:app/app/dependencies/task_dependencies.dart';
 import 'package:app/app/dependencies/tracking_dependencies.dart';
 import 'package:app/data/repositories/goal_repository.dart';
 import 'package:app/domain/models/goal.dart';
+import 'package:app/domain/use_cases/goal_progress.dart';
 import 'package:app/domain/value_objects/goal_id.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/task_id.dart';
@@ -98,6 +99,48 @@ Finder _within(String title, String text) => find.descendant(
 );
 
 void main() {
+  test('goal breaks use folga in Portuguese', () {
+    const pt = ProgressStrings(true, DefaultMaterialLocalizations());
+    expect(pt.breaks, 'Folgas');
+    expect(pt.addBreak, 'Adicionar folga');
+    expect(pt.removeBreak, 'Remover folga');
+    expect(pt.noBreaks, 'Nenhuma folga.');
+    expect(pt.manualBreak, 'Folga');
+    expect(pt.result(GoalResult.onBreak), 'Folga');
+  });
+
+  test('goal summaries use task and measure plurals in both languages', () {
+    const en = ProgressStrings(false, DefaultMaterialLocalizations());
+    const pt = ProgressStrings(true, DefaultMaterialLocalizations());
+    expect(
+      en.goalSummary(GoalMeasureKind.metric, 'pages', '1', GoalCadence.week, 1),
+      '1 page a week, from 1 task',
+    );
+    expect(
+      pt.goalSummary(
+        GoalMeasureKind.metric,
+        'pages',
+        '200',
+        GoalCadence.week,
+        2,
+      ),
+      '200 páginas por semana, de 2 tarefas',
+    );
+    expect(
+      en.goalSummary(GoalMeasureKind.sessions, null, '2', GoalCadence.month, 2),
+      '2 sessions a month, from 2 tasks',
+    );
+    expect(
+      pt.goalSummary(
+        GoalMeasureKind.activeDays,
+        null,
+        '1',
+        GoalCadence.week,
+        1,
+      ),
+      '1 dia ativo por semana, de 1 tarefa',
+    );
+  });
   test('goal units are translated only for supplied units', () {
     const pt = ProgressStrings(true, DefaultMaterialLocalizations());
     const en = ProgressStrings(false, DefaultMaterialLocalizations());
@@ -187,7 +230,16 @@ void main() {
               size: Size(width, 900),
               scale: width == 320 ? 2 : 1,
             );
-            if (measure.kind != GoalMeasureKind.sessions) {
+            if (measure.kind == GoalMeasureKind.completionRate) {
+              expect(
+                find.text(
+                  pt
+                      ? 'Nada planejado neste período.'
+                      : 'Nothing planned in this period.',
+                ),
+                findsWidgets,
+              );
+            } else if (measure.kind != GoalMeasureKind.sessions) {
               expect(
                 find.text(pt ? 'Sem leitura' : 'No reading'),
                 findsWidgets,
@@ -196,6 +248,40 @@ void main() {
             expect(tester.takeException(), isNull);
           });
         }
+      }
+    }
+  }
+
+  for (final width in [320.0, 390.0, 840.0, 1280.0, 1920.0]) {
+    for (final pt in [false, true]) {
+      for (final dark in [false, true]) {
+        testWidgets('rate with counts fits $width pt=$pt dark=$dark', (
+          tester,
+        ) async {
+          _goals.goals.add(
+            testGoal(
+              'rate',
+              kind: GoalMeasureKind.completionRate,
+              start: LocalDate(2027, 1, 17),
+              target: 80,
+            ),
+          );
+          addRateOccurrences(_tasks);
+          await _pump(
+            tester,
+            pt: pt,
+            dark: dark,
+            size: Size(width, 900),
+            scale: width == 320 ? 2 : 1,
+          );
+          expect(
+            find.text(
+              pt ? '3 de 4 planejadas, alvo 80%' : '3 of 4 planned, target 80%',
+            ),
+            findsWidgets,
+          );
+          expect(tester.takeException(), isNull);
+        });
       }
     }
   }

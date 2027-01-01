@@ -87,12 +87,15 @@ class LoadIndicators {
               indicator.period ?? viewed,
               currentDay,
             );
-            final history = LocalDateRange(
-              LocalDate(1, 1, 1),
+            // A one-time task stays overdue however old it is.
+            final needed = LocalDateRange(
+              indicator.measure == IndicatorMeasure.overdueTasks
+                  ? LocalDate(1, 1, 1)
+                  : currentDay,
               current.range.end,
             );
-            slotRanges.add(history);
-            scheduleRanges.add(history);
+            slotRanges.add(needed);
+            scheduleRanges.add(needed);
           case IndicatorMeasure.trackedTime ||
               IndicatorMeasure.sessions ||
               IndicatorMeasure.activeDays:

@@ -99,8 +99,66 @@ void main() {
     _logs = FakeLogs()..logs.add(studyLog('log', LocalDate(2027, 1, 19)));
   });
 
+  for (final width in [320.0, 390.0, 840.0, 1280.0, 1920.0]) {
+    for (final pt in [false, true]) {
+      for (final dark in [false, true]) {
+        testWidgets('rate week summary fits $width pt=$pt dark=$dark', (
+          tester,
+        ) async {
+          _goals.goals.add(
+            testGoal(
+              'rate',
+              kind: GoalMeasureKind.completionRate,
+              start: LocalDate(2027, 1, 17),
+              target: 80,
+            ),
+          );
+          await _pump(
+            tester,
+            pt: pt,
+            dark: dark,
+            size: Size(width, 900),
+            scale: width == 320 ? 2 : 1,
+          );
+          final summary = pt
+              ? '0 de 1 alcançada · 1 em andamento'
+              : '0 of 1 met · 1 in progress';
+          expect(
+            find.text(
+              width >= 840 ? summary.replaceFirst(' · ', '\n') : summary,
+            ),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  }
+
   for (final pt in [false, true]) {
     final title = pt ? 'Esta semana' : 'This week';
+
+    testWidgets('an open rate goal counts as in progress ($pt)', (
+      tester,
+    ) async {
+      _goals.goals.add(
+        testGoal(
+          'rate',
+          kind: GoalMeasureKind.completionRate,
+          start: LocalDate(2027, 1, 17),
+          target: 80,
+        ),
+      );
+      await _pump(tester, pt: pt);
+      expect(
+        find.text(
+          pt
+              ? '0 de 1 alcançada · 1 em andamento'
+              : '0 of 1 met · 1 in progress',
+        ),
+        findsOneWidget,
+      );
+    });
 
     testWidgets('summarizes weekly goals and opens Progress Portuguese=$pt', (
       tester,

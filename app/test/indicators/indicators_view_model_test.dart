@@ -592,13 +592,56 @@ void main() {
     () async {
       panels.items.add(panel('a', revision: 3));
       await model.load();
-      expect(await model.removeIndicator('a-time'), isNull);
+      final removal = await model.removeIndicator('a-time');
+      expect(removal.error, isNull);
+      expect(removal.receipt, isNotNull);
       await pumpEventQueue();
       expect(model.selectedPanel!.indicators, isEmpty);
       expect(model.readings, isEmpty);
     },
   );
 
+  test(
+    'undo restores the removed indicator without changing selection',
+    () async {
+      panels.items.addAll([panel('a'), panel('b')]);
+      await model.load();
+      final removal = await model.removeIndicator('a-time');
+      model.selectPanel('b');
+      await pumpEventQueue();
+      expect(await model.undoRemoval(removal.receipt!), isNull);
+      expect(model.selectedPanel!.id, 'b');
+      expect(panels.items.first.indicators.single.id, 'a-time');
+    },
+  );
+
+  test('undo refuses a panel changed after removal', () async {
+    panels.items.add(panel('a'));
+    await model.load();
+    final removal = await model.removeIndicator('a-time');
+    final current = panels.items.single;
+    await panels.savePanel(
+      IndicatorPanel(
+        id: 'a',
+        name: 'Newer',
+        period: current.period,
+        indicators: current.indicators,
+      ),
+      expected: current.revision,
+    );
+    expect(await model.undoRemoval(removal.receipt!), 'conflict');
+    expect(panels.items.single.name, 'Newer');
+    expect(panels.items.single.indicators, isEmpty);
+  });
+
+  test('undo refuses a deleted panel', () async {
+    panels.items.add(panel('a'));
+    await model.load();
+    final removal = await model.removeIndicator('a-time');
+    await panels.deletePanel('a', panels.items.single.revision);
+    expect(await model.undoRemoval(removal.receipt!), 'notFound');
+    expect(panels.items, isEmpty);
+  });
   testWidgets('midnight refreshes even during the first calculation', (
     tester,
   ) async {

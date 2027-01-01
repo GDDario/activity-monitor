@@ -28,6 +28,7 @@ class IndicatorTile extends StatelessWidget {
     this.title,
     this.footer,
     this.menu,
+    this.menuFocus,
     this.leading,
     this.presentationScale = 1,
   });
@@ -41,6 +42,7 @@ class IndicatorTile extends StatelessWidget {
   final String? title;
   final Widget? footer;
   final Widget? menu;
+  final FocusNode? menuFocus;
   final Widget? leading;
   final double presentationScale;
 
@@ -110,7 +112,10 @@ class IndicatorTile extends StatelessWidget {
                   )
                 else
                   body,
-                if (menu ?? (actions == null ? null : _TileMenu(actions!))
+                if (menu ??
+                        (actions == null
+                            ? null
+                            : _TileMenu(actions!, menuFocus))
                     case final tileMenu?)
                   Positioned(top: 4, right: 4, child: tileMenu),
                 if (leading case final leading?)
@@ -453,33 +458,38 @@ class _TileTitle extends StatelessWidget {
 enum _TileAction { edit, remove }
 
 class _TileMenu extends StatelessWidget {
-  const _TileMenu(this.actions);
+  const _TileMenu(this.actions, this.focusNode);
 
   final IndicatorTileActions actions;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
     final strings = IndicatorStrings.of(context);
-    return PopupMenuButton<_TileAction>(
-      enabled: actions.onEdit != null || actions.onRemove != null,
-      tooltip: strings.indicatorOptions,
-      icon: const Icon(Icons.more_horiz, size: 18),
-      onSelected: (action) => switch (action) {
-        _TileAction.edit => actions.onEdit?.call(),
-        _TileAction.remove => actions.onRemove?.call(),
-      },
-      itemBuilder: (context) => [
-        PopupMenuItem(
-          value: _TileAction.edit,
-          enabled: actions.onEdit != null,
-          child: Text(strings.editIndicator),
-        ),
-        PopupMenuItem(
-          value: _TileAction.remove,
-          enabled: actions.onRemove != null,
-          child: Text(strings.removeIndicator),
-        ),
-      ],
+    return Focus(
+      focusNode: focusNode,
+      skipTraversal: true,
+      child: PopupMenuButton<_TileAction>(
+        enabled: actions.onEdit != null || actions.onRemove != null,
+        tooltip: strings.indicatorOptions,
+        icon: const Icon(Icons.more_horiz, size: 18),
+        onSelected: (action) => switch (action) {
+          _TileAction.edit => actions.onEdit?.call(),
+          _TileAction.remove => actions.onRemove?.call(),
+        },
+        itemBuilder: (context) => [
+          PopupMenuItem(
+            value: _TileAction.edit,
+            enabled: actions.onEdit != null,
+            child: Text(strings.editIndicator),
+          ),
+          PopupMenuItem(
+            value: _TileAction.remove,
+            enabled: actions.onRemove != null,
+            child: Text(strings.removeIndicator),
+          ),
+        ],
+      ),
     );
   }
 }

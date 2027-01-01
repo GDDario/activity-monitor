@@ -213,12 +213,26 @@ localized wording, display mode and current previews.
 - [x] Update the plan, architecture and design reference.
 - [x] Run format, analysis and the test suite; verify the acceptance criteria.
 
+## Task 12: Undo indicator removal
+
+**What to build:** Restore a removed saved indicator with revision protection and
+accessible feedback, including across panel switches.
+**Acceptance criteria:** AC-IND-035 to 037.
+**Dependencies:** Tasks 2 and 4
+
+- [x] Test durable restoration of order and settings with SQLite.
+- [x] Test conflicts, deleted panels, panel switches and replacement of the offer.
+- [x] Test feedback, keyboard access, focus and announcements in both languages.
+- [x] Add the feedback state to the fit matrix in both languages and themes.
+- [x] Implement revision-checked restoration and accessible localized feedback.
+- [x] Run formatting, analysis and tests; validate the acceptance criteria.
+
 ## Task 13: Open and overdue tasks
 
 **What to build:** Current open and overdue indicators, persistence, editor and
 localized tiles.
 **Acceptance criteria:** AC-IND-038 to 044 and AC-IND-019.
-**Dependencies:** Tasks 3 to 11
+**Dependencies:** Tasks 3 to 12
 
 - [x] Test source and presentation validation for both measures.
 - [x] Test old one-time occurrences, daily and weekly recurrence, replaced rules,
@@ -230,6 +244,7 @@ localized tiles.
 - [x] Implement the migration, the editor and accessible tiles.
 - [x] Add all states to the fit matrix and update architecture and design.
 - [x] Run format, analysis and the test suite; verify the acceptance criteria.
+
 
 ## Review checkpoint
 

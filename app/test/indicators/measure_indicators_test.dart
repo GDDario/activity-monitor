@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:app/domain/models/indicator.dart';
+import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/models/task.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/measure_goal.dart';
+import 'package:app/domain/use_cases/goal_progress.dart';
 import 'package:app/domain/use_cases/measure_indicators.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/local_date_range.dart';
@@ -532,6 +534,41 @@ void main() {
     );
     expect(reading.value, 0);
   });
+
+  for (final (name, slots, planned, completed) in [
+    ('three completed', [_slot(3), _slot(4), _slot(5)], 5, 3),
+    ('postponed out', [_slot(3, effective: 10), _slot(4)], 4, 1),
+    ('postponed in', [_slot(1, effective: 5)], 6, 1),
+    ('deleted', [_slot(3, deleted: true), _slot(4)], 4, 1),
+    ('never opened', <OccurrenceSlot>[], 5, 0),
+  ]) {
+    test('goal and indicator count $name alike', () {
+      final indicator = _read(
+        _indicator(
+          IndicatorMeasure.completionRate,
+          source: const IndicatorSource.task('study'),
+        ),
+        slots: slots,
+        schedules: [_schedule()],
+      );
+      final goal = testGoal(
+        'rate',
+        kind: GoalMeasureKind.completionRate,
+        start: _day(3),
+        target: 80,
+      );
+      final period = goalProgress(
+        goal,
+        GoalActivity(slots: slots, schedules: [_schedule()]),
+        _day(7),
+      ).current!;
+      expect((period.planned, period.completed), (planned, completed));
+      expect(period.actual, closeTo(indicator.value! * 100, 1e-9));
+      expect(indicator.whole, planned);
+      expect(period.result, GoalResult.inProgress);
+    });
+  }
+
   test('a lost field is distinct from a lost task', () {
     final reading = _read(
       _indicator(

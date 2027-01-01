@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:app/domain/models/indicator.dart';
+import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/use_cases/goal_progress.dart';
 import 'package:app/domain/use_cases/measure_indicators.dart';
 import 'package:app/domain/value_objects/indicator_span.dart';
@@ -83,6 +84,18 @@ final _everyKind = [
     IndicatorMeasure.goal,
     IndicatorView.number,
     source: const IndicatorSource.goal('weekly'),
+  ),
+  _indicator(
+    'rate goal',
+    IndicatorMeasure.goal,
+    IndicatorView.number,
+    source: const IndicatorSource.goal('rate'),
+  ),
+  _indicator(
+    'empty rate goal',
+    IndicatorMeasure.goal,
+    IndicatorView.progress,
+    source: const IndicatorSource.goal('empty-rate'),
   ),
   _indicator('list', IndicatorMeasure.goalsReached, IndicatorView.list),
   _indicator('open list', IndicatorMeasure.openTasks, IndicatorView.list),
@@ -177,6 +190,26 @@ IndicatorReading? _reading(IndicatorCalculation input, Indicator indicator) {
       ],
     ),
     'one goal' => reading(goal: _standing(span)),
+    'rate goal' || 'empty rate goal' => reading(
+      goal: (
+        goal: testGoal(
+          'rate',
+          kind: GoalMeasureKind.completionRate,
+          target: 80,
+        ),
+        progress: GoalProgress(
+          current: GoalPeriodResult(
+            start: span.range.start,
+            end: span.range.end,
+            target: 80,
+            actual: indicator.id == 'rate goal' ? 60 : null,
+            planned: indicator.id == 'rate goal' ? 5 : 0,
+            completed: indicator.id == 'rate goal' ? 3 : 0,
+            result: GoalResult.inProgress,
+          ),
+        ),
+      ),
+    ),
     'nothing planned' => reading(status: IndicatorStatus.nothingPlanned),
     'no goals' => reading(status: IndicatorStatus.noGoals),
     'overdue empty' => reading(value: 0),
@@ -234,6 +267,7 @@ Future<WideApp> _open(
   FitConfig c, [
   List<Indicator>? indicators,
 ]) async {
+  _reduceMotion(tester);
   final app = _app(indicators);
   await app.pump(tester, size: c.size, pt: c.pt, dark: c.dark, scale: c.scale);
   await app.go(tester, '/indicators');
@@ -295,7 +329,91 @@ Future<void> _panelAction(
 Finder _inDialog(Finder matching) =>
     find.descendant(of: find.byType(Dialog).last, matching: matching);
 
+/// The sidebar's moving plant would keep `pumpAndSettle` going: every step would
+/// be slow, and the undo offer would expire.
+void _reduceMotion(WidgetTester tester) {
+  tester.platformDispatcher.accessibilityFeaturesTestValue =
+      const FakeAccessibilityFeatures(disableAnimations: true);
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+}
+
+Future<WideApp> _removeFirst(WidgetTester tester, FitConfig c) async {
+  final app = await _open(tester, c, _everyKind);
+  final tile = find.byKey(ValueKey(_everyKind.first.id));
+  await tester.scrollUntilVisible(
+    tile,
+    250,
+    scrollable: find
+        .descendant(
+          of: find.byKey(const PageStorageKey('indicators-panel')),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tapVisible(
+    tester,
+    find.descendant(
+      of: tile,
+      matching: find.byTooltip(
+        inLanguage(c, 'Indicator options', 'Opções do indicador'),
+      ),
+    ),
+  );
+  await tapVisible(
+    tester,
+    find.text(inLanguage(c, 'Remove from panel', 'Remover do painel')),
+  );
+  return app;
+}
+
 final _screens = <String, Future<void> Function(WidgetTester, FitConfig)>{
+  'Indicator removal undo': (tester, c) async {
+    await _removeFirst(tester, c);
+    _expectReadable(tester);
+    await reach(tester, [find.text(inLanguage(c, 'Undo', 'Desfazer'))]);
+  },
+  'Indicator removal undone': (tester, c) async {
+    await _removeFirst(tester, c);
+    await tapVisible(tester, find.text(inLanguage(c, 'Undo', 'Desfazer')));
+    _expectReadable(tester);
+    expect(
+      find.text(inLanguage(c, 'Action undone', 'Ação desfeita')),
+      findsOneWidget,
+    );
+  },
+  'Indicator undo refused': (tester, c) async {
+    final app = await _removeFirst(tester, c);
+    final panel = app.panels.items.single;
+    await app.panels.savePanel(
+      IndicatorPanel(
+        id: panel.id,
+        name: panel.name,
+        period: panel.period,
+        indicators: panel.indicators,
+      ),
+      expected: panel.revision,
+    );
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.text(inLanguage(c, 'Undo', 'Desfazer')));
+    _expectReadable(tester);
+    expect(
+      find.text(
+        inLanguage(
+          c,
+          'The panel changed and the removal could not be undone.',
+          'O painel mudou e não foi possível desfazer a remoção.',
+        ),
+      ),
+      findsOneWidget,
+    );
+  },
+  'Indicator undo storage failure': (tester, c) async {
+    final app = await _removeFirst(tester, c);
+    app.panels.failure = 'storageUnavailable';
+    await tapVisible(tester, find.text(inLanguage(c, 'Undo', 'Desfazer')));
+    _expectReadable(tester);
+    await reach(tester, [find.text(inLanguage(c, 'Undo', 'Desfazer'))]);
+  },
   'Indicators panel': (tester, c) async {
     final app = await _open(tester, c, _everyKind);
     _expectReadable(tester);
@@ -311,7 +429,6 @@ final _screens = <String, Future<void> Function(WidgetTester, FitConfig)>{
       await reach(tester, [title(i)]);
       _expectReadable(tester);
     }
-    _expectReadable(tester);
     final menu = find.descendant(
       of: find.byType(IndicatorTile).last,
       matching: find.byTooltip(

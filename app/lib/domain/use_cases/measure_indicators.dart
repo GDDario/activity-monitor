@@ -3,6 +3,7 @@ import 'package:app/domain/models/indicator.dart';
 import 'package:app/domain/models/task.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/allocate_log_time.dart';
+import 'package:app/domain/use_cases/count_occurrences.dart';
 import 'package:app/domain/use_cases/ensure_task_occurrences.dart';
 import 'package:app/domain/use_cases/goal_progress.dart';
 import 'package:app/domain/use_cases/measure_goal.dart';
@@ -200,7 +201,6 @@ class _Activity {
   };
   final _values = <IndicatorMeasure, _TaskValues>{};
   final _fields = <(String, String), (IndicatorField?, _TaskValues)>{};
-  final _planned = <(String, LocalDateRange), int>{};
 
   IndicatorReading read(Indicator indicator, IndicatorSpan span) {
     final source = indicator.source;
@@ -363,25 +363,17 @@ class _Activity {
     IndicatorSpan span,
     Iterable<TrackedTask> tasks,
   ) {
-    final completed = _values.putIfAbsent(
-      IndicatorMeasure.completedTasks,
-      () => _activityValues(IndicatorMeasure.completedTasks),
-    );
     (double?, double) rate(LocalDateRange range) {
-      var planned = 0;
-      var done = 0.0;
-      for (final task in tasks) {
-        planned += _planned.putIfAbsent((
-          task.id,
-          range,
-        ), () => _plannedIn(task.id, range));
-        done += _sumIn(
-          IndicatorMeasure.completedTasks,
-          completed[task.id] ?? const {},
-          range,
-        );
-      }
-      return (planned == 0 ? null : done / planned, planned.toDouble());
+      final counts = countOccurrences(
+        taskIds: {for (final task in tasks) task.id},
+        slots: input.slots,
+        schedules: input.schedules,
+        range: range,
+      );
+      return (
+        counts.planned == 0 ? null : counts.completed / counts.planned,
+        counts.planned.toDouble(),
+      );
     }
 
     final (value, whole) = rate(span.elapsed);
@@ -544,21 +536,6 @@ class _Activity {
   bool _isBuiltinSource(IndicatorSource source) =>
       source.kind == IndicatorSourceKind.type &&
       (_types[source.id]?.builtin ?? false);
-
-  int _plannedIn(String taskId, LocalDateRange range) {
-    final slots = _slots[taskId] ?? const <OccurrenceSlot>[];
-    final stored = slots
-        .where((slot) => !slot.deleted && range.contains(slot.effectiveDate))
-        .length;
-    final snapshot = _schedules[taskId];
-    if (snapshot == null) return stored;
-    return stored +
-        expandTaskSchedule(
-          snapshot,
-          range,
-          excludedSlots: {for (final slot in slots) slot.scheduledDate},
-        ).length;
-  }
 
   List<IndicatorEntry> _rank(
     Indicator indicator,

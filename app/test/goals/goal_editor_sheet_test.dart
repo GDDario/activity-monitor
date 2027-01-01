@@ -4,6 +4,7 @@ import 'package:app/ui/tasks/view_models/task_editor_view_model.dart';
 import 'package:app/domain/use_cases/save_task.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -130,6 +131,16 @@ Future<void> _enter(WidgetTester tester, String label, String text) async {
 
 Future<void> _choose(WidgetTester tester, String key, String option) async {
   await _tap(tester, find.byKey(ValueKey(key)));
+  // A long menu only builds the entries in sight.
+  if (find.text(option).evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      find.text(option),
+      100,
+      scrollable: find.byType(Scrollable).last,
+    );
+  }
+  await tester.ensureVisible(find.text(option).last);
+  await tester.pumpAndSettle();
   await tester.tap(find.text(option).last);
   await tester.pumpAndSettle();
 }
@@ -145,6 +156,64 @@ void _expectIn(Finder container, String text) => expect(
 );
 
 void main() {
+  for (final width in [320.0, 390.0, 840.0, 1280.0, 1920.0]) {
+    for (final pt in [false, true]) {
+      for (final dark in [false, true]) {
+        testWidgets('task suggestions fit $width pt=$pt dark=$dark', (
+          tester,
+        ) async {
+          _logs.setups['book'] = TrackingSetup(type: builtinTaskTypes()[1]);
+          await _open(
+            tester,
+            pt: pt,
+            dark: dark,
+            size: Size(width, 900),
+            scale: width == 320 ? 2 : 1,
+          );
+          await _tap(tester, _task('book'));
+          expect(find.text(pt ? 'Páginas lidas' : 'Pages read'), findsWidgets);
+          await _tap(
+            tester,
+            find.text(pt ? 'Páginas lidas' : 'Pages read').first,
+          );
+          await _enter(tester, pt ? 'Quantidade' : 'Amount', '10');
+          await _tap(tester, find.text(pt ? 'Mais opções' : 'More options'));
+          expect(tester.takeException(), isNull);
+          // A task without pages: the measure is cleared and explained.
+          await _tap(tester, _task('walk'));
+          expect(
+            find.textContaining(pt ? 'Em comum:' : 'In common:'),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+        });
+        testWidgets('new rate editor fits $width pt=$pt dark=$dark', (
+          tester,
+        ) async {
+          await _open(
+            tester,
+            pt: pt,
+            dark: dark,
+            size: Size(width, 900),
+            scale: width == 320 ? 2 : 1,
+          );
+          await _choose(
+            tester,
+            'measure',
+            pt ? 'Taxa de conclusão' : 'Completion rate',
+          );
+          final field = find.widgetWithText(
+            TextField,
+            pt ? 'Quantidade' : 'Amount',
+          );
+          await tester.ensureVisible(field);
+          await tester.pumpAndSettle();
+          expect(find.text('%'), findsWidgets);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  }
   for (final width in [320.0, 390.0, 840.0, 1280.0, 1920.0]) {
     for (final pt in [false, true]) {
       for (final dark in [false, true]) {
@@ -196,6 +265,29 @@ void main() {
     }
   }
   for (final pt in [false, true]) {
+    testWidgets('creates a weekly book goal from a suggestion ($pt)', (
+      tester,
+    ) async {
+      _logs.setups['book'] = TrackingSetup(type: builtinTaskTypes()[1]);
+      await _open(tester, pt: pt, scale: 1);
+      await _tap(tester, _task('book'));
+      await _tap(tester, find.text(pt ? 'Páginas lidas' : 'Pages read').first);
+      await _enter(tester, pt ? 'Quantidade' : 'Amount', '200');
+      expect(
+        find.textContaining(pt ? '200 páginas por semana' : '200 pages a week'),
+        findsWidgets,
+      );
+      await _tap(
+        tester,
+        find.widgetWithText(FilledButton, pt ? 'Salvar' : 'Save'),
+      );
+      final goal = _goals.saves.single.$1;
+      expect(goal.measure.kind, GoalMeasureKind.metric);
+      expect(goal.measure.unit, 'pages');
+      expect(goal.cadence, GoalCadence.week);
+      expect(goal.title.value, isNotEmpty);
+      expect(goal.tasks.single.metricId, 'currentPage');
+    });
     testWidgets('a stored rate opens and keeps its source ($pt)', (
       tester,
     ) async {
@@ -227,6 +319,163 @@ void main() {
       );
     });
   }
+  testWidgets('a suggestion can be chosen with the keyboard', (tester) async {
+    final semantics = tester.ensureSemantics();
+    _logs.setups['book'] = TrackingSetup(type: builtinTaskTypes()[1]);
+    await _open(tester, scale: 1);
+    await _tap(tester, _task('book'));
+    final suggestion = find.text('Pages read').first;
+    await tester.ensureVisible(suggestion);
+    await tester.pumpAndSettle();
+    Focus.of(tester.element(suggestion)).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('unit')), findsOneWidget);
+    expect(
+      tester.getSemantics(suggestion).flagsCollection.isSelected.toBoolOrNull(),
+      isTrue,
+    );
+    semantics.dispose();
+  });
+  testWidgets('more options opens when it contains a validation error', (
+    tester,
+  ) async {
+    await _open(tester, scale: 1);
+    await _tap(tester, _task('study'));
+    await _enter(tester, 'Hours', '1');
+    await _enter(tester, 'Title', 'Study');
+    await _tap(tester, find.text('More options'));
+    await _enter(tester, 'Description', 'x' * 10001);
+    await _tap(tester, find.text('More options'));
+    await _tap(tester, find.widgetWithText(FilledButton, 'Save'));
+    expect(
+      find.text('Keep the description within 10,000 characters.'),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(TextField, 'Description'), findsOneWidget);
+  });
+  for (final pt in [false, true]) {
+    testWidgets('tasks that share no measure say why ($pt)', (tester) async {
+      await _open(tester, pt: pt, scale: 1, size: const Size(900, 1800));
+      await _tap(tester, _task('study'));
+      await _tap(tester, _task('walk'));
+
+      for (final text
+          in pt
+              ? [
+                  'Em comum: Sessões, Dias ativos, Ocorrências concluídas, Taxa de conclusão.',
+                  'Não é comum a todas: Tempo registrado.',
+                  'Walking: Precisa de um tipo de tarefa com Duração.',
+                ]
+              : [
+                  'In common: Sessions, Active days, Completed occurrences, Completion rate.',
+                  'Not shared: Tracked time.',
+                  'Walking: Needs a task type with Duration.',
+                ]) {
+        expect(find.text(text), findsOneWidget);
+      }
+      // The target waits for a measure.
+      expect(
+        find.widgetWithText(TextField, pt ? 'Horas' : 'Hours'),
+        findsNothing,
+      );
+    });
+  }
+  for (final pt in [false, true]) {
+    testWidgets('a completion rate is summed up as a share ($pt)', (
+      tester,
+    ) async {
+      await _open(tester, pt: pt, scale: 1, size: const Size(900, 1800));
+      await _tap(tester, _task('walk'));
+      await _choose(
+        tester,
+        'measure',
+        pt ? 'Taxa de conclusão' : 'Completion rate',
+      );
+      await _enter(tester, pt ? 'Quantidade' : 'Amount', '80');
+      expect(
+        find.text(
+          pt
+              ? '80% das ocorrências planejadas por semana, de 1 tarefa'
+              : '80% of planned occurrences a week, from 1 task',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('numbers in different units are listed ($pt)', (tester) async {
+      _logs.setups['book'] = TrackingSetup(type: builtinTaskTypes()[1]);
+      _logs.setups['laps'] = _pagesIn('laps');
+      await _open(tester, pt: pt, scale: 1, size: const Size(900, 1800));
+      await _tap(tester, _task('book'));
+      await _tap(tester, _task('laps'));
+      expect(
+        find.textContaining(
+          pt ? 'Os valores usam: laps.' : 'Its values use: laps.',
+        ),
+        findsOneWidget,
+      );
+    });
+  }
+  testWidgets('a blank title is filled with the suggestion shown', (
+    tester,
+  ) async {
+    await _open(tester, scale: 1);
+    await _tap(tester, _task('study'));
+    await _enter(tester, 'Hours', '2');
+    expect(find.text('Left blank, the title is “2 h a week”.'), findsOneWidget);
+    _goals.saveFailure = const GoalFailure('storageUnavailable');
+    await _tap(tester, find.widgetWithText(FilledButton, 'Save'));
+    expect(find.textContaining('Enter a title'), findsNothing);
+    _goals.saveFailure = null;
+    await _enter(tester, 'Hours', '3');
+    await _tap(tester, find.widgetWithText(FilledButton, 'Save'));
+    expect(_goals.saves.single.$1.title.value, '3 h a week');
+  });
+  testWidgets('more options announces whether it is open', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _open(tester, scale: 1);
+    final header = find.text('More options');
+    await tester.ensureVisible(header);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(header).flagsCollection.isExpanded.toBoolOrNull(),
+      isFalse,
+    );
+    expect(find.widgetWithText(TextField, 'Description'), findsNothing);
+    await _tap(tester, header);
+    expect(
+      tester.getSemantics(header).flagsCollection.isExpanded.toBoolOrNull(),
+      isTrue,
+    );
+    expect(find.widgetWithText(TextField, 'Description'), findsOneWidget);
+    semantics.dispose();
+  });
+  testWidgets('tasks come before the measure and the title', (tester) async {
+    await _open(tester, scale: 1, size: const Size(390, 2000));
+    await _tap(tester, _task('study'));
+    double top(Finder finder) => tester.getTopLeft(finder).dy;
+    final order = [
+      top(_task('study')),
+      top(find.text('Suggestions')),
+      top(find.byKey(const ValueKey('measure'))),
+      top(find.byKey(const ValueKey('cadence'))),
+      top(find.widgetWithText(TextField, 'Hours')),
+      top(find.widgetWithText(TextField, 'Title')),
+      top(find.text('More options')),
+    ];
+    expect(order, [...order]..sort());
+  });
+  testWidgets('a typed title is kept when the summary changes', (tester) async {
+    await _open(tester, scale: 1);
+    await _tap(tester, _task('study'));
+    await _enter(tester, 'Title', 'My title');
+    await _enter(tester, 'Hours', '2');
+    expect(find.textContaining('2 h a week, from 1 task'), findsWidgets);
+    await _tap(tester, find.widgetWithText(FilledButton, 'Save'));
+    expect(_goals.saves.single.$1.title.value, 'My title');
+  });
   for (final pt in [false, true]) {
     testWidgets('saved readings and refusal are explained ($pt)', (
       tester,
@@ -333,49 +582,22 @@ void main() {
   });
 
   for (final pt in [false, true]) {
-    testWidgets('explains why a task cannot be picked Portuguese=$pt', (
+    testWidgets('keeps tasks and asks for a shared measure Portuguese=$pt', (
       tester,
     ) async {
-      _logs.setups.addAll({'en': _pagesIn('pages'), 'br': _pagesIn('páginas')});
       await _open(tester, pt: pt);
-
-      await tester.ensureVisible(_task('walk'));
-      _expectIn(
-        _task('walk'),
-        pt
-            ? 'Precisa de um tipo de tarefa com Duração.'
-            : 'Needs a task type with Duration.',
+      await _tap(tester, _task('study'));
+      await _tap(tester, _task('walk'));
+      expect(_tile(tester, 'study').value, isTrue);
+      expect(_tile(tester, 'walk').value, isTrue);
+      expect(
+        find.text(
+          pt
+              ? 'Escolha uma medida que todas as tarefas selecionadas possam fornecer.'
+              : 'Choose a measure that all selected tasks can provide.',
+        ),
+        findsOneWidget,
       );
-      expect(_tile(tester, 'walk').onChanged, isNull);
-      expect(_tile(tester, 'study').onChanged, isNotNull);
-
-      await _choose(
-        tester,
-        'measure',
-        pt ? 'Total de um valor numérico' : 'Total of a number',
-      );
-      await tester.ensureVisible(_task('en'));
-      _expectIn(
-        _task('en'),
-        pt ? 'Escolha uma unidade primeiro.' : 'Choose a unit first.',
-      );
-      await _choose(tester, 'unit', pt ? 'páginas (pages)' : 'pages');
-
-      await tester.ensureVisible(_task('br'));
-      _expectIn(
-        _task('br'),
-        pt
-            ? 'Os valores usam outra unidade: páginas (a meta usa pages).'
-            : 'Its values use another unit: páginas.',
-      );
-      expect(_tile(tester, 'br').onChanged, isNull);
-      _expectIn(
-        _task('walk'),
-        pt
-            ? 'Não tem valor numérico para somar.'
-            : 'Has no numeric value to add up.',
-      );
-      expect(_tile(tester, 'en').onChanged, isNotNull);
       expect(tester.takeException(), isNull);
     });
 
@@ -410,6 +632,7 @@ void main() {
       tester,
     ) async {
       await _open(tester, pt: pt, dark: pt);
+      await _tap(tester, find.text(pt ? 'Mais opções' : 'More options'));
       await _enter(tester, pt ? 'Descrição' : 'Description', 'Kept');
 
       await _tap(
@@ -496,9 +719,9 @@ void main() {
                 ]) {
         expect(find.text(text, skipOffstage: false), findsOneWidget);
       }
-      final add = find.text(pt ? 'Adicionar intervalo' : 'Add break');
+      final add = find.text(pt ? 'Adicionar folga' : 'Add break');
       await _tap(tester, add);
-      final remove = find.byTooltip(pt ? 'Remover intervalo' : 'Remove break');
+      final remove = find.byTooltip(pt ? 'Remover folga' : 'Remove break');
       expect(remove, findsOneWidget);
 
       // Choose an earlier first day through the date picker.
@@ -541,10 +764,7 @@ void main() {
         pt ? 'Ocorrências concluídas' : 'Completed occurrences',
       );
 
-      expect(
-        find.textContaining('2027', skipOffstage: false),
-        findsNWidgets(2),
-      );
+      expect(find.textContaining('2027', skipOffstage: false), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

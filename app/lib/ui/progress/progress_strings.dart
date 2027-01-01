@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/use_cases/goal_progress.dart';
+import 'package:app/domain/use_cases/goal_suggestions.dart';
 import 'package:app/domain/use_cases/goal_task_compatibility.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/ui/tracking/tracking_strings.dart';
@@ -71,7 +72,7 @@ class ProgressStrings {
     GoalResult.met => tr('Met', 'Alcançada'),
     GoalResult.exceeded => tr('Exceeded', 'Superada'),
     GoalResult.notMet => tr('Needs attention', 'Pede atenção'),
-    GoalResult.onBreak => tr('Break', 'Intervalo'),
+    GoalResult.onBreak => tr('Break', 'Folga'),
   };
 
   /// The name of a goal's [unit]. What the user wrote is not translated.
@@ -141,6 +142,29 @@ class ProgressStrings {
 
   /// [actual], out of [target] when there is one. Time is given in seconds and
   /// shown in minutes.
+  /// What a period reached against its target. The rate of a completion rate
+  /// goal is its percentage, which is shown beside it.
+  String periodAmount(GoalMeasure measure, GoalPeriodResult period) {
+    final planned = period.planned, target = period.target;
+    if (planned == null) {
+      return amount(measure.kind, measure.unit, period.actual, target);
+    }
+    if (planned == 0) return nothingPlanned;
+    final counts = plannedCount(period.completed!, planned);
+    return target == null
+        ? counts
+        : tr(
+            '$counts, target ${number(target)}%',
+            '$counts, alvo ${number(target)}%',
+          );
+  }
+
+  String plannedCount(int completed, int planned) =>
+      tr('$completed of $planned planned', '$completed de $planned planejadas');
+
+  String get nothingPlanned =>
+      tr('Nothing planned in this period.', 'Nada planejado neste período.');
+
   String amount(
     GoalMeasureKind measure,
     String? unit,
@@ -172,7 +196,11 @@ class ProgressStrings {
       GoalMeasureKind.metric =>
         unit == null || unit.isEmpty ? '' : unitName(unit),
     };
-    return noun.isEmpty ? counted : '$counted $noun';
+    return switch (noun) {
+      '' => counted,
+      '%' => '$counted%',
+      _ => '$counted $noun',
+    };
   }
 
   /// Rounds down, so that a target is never shown as reached before it is,
@@ -202,10 +230,6 @@ class ProgressStrings {
   // Editor.
   String get editGoal => tr('Edit goal', 'Editar meta');
   String get createTask => tr('Create a task', 'Criar uma tarefa');
-  String get timeNeedsDuration => tr(
-    'For time goals, choose a task type with Duration.',
-    'Para metas de tempo, escolha um tipo de tarefa com Duração.',
-  );
   String get newWithGoal => tr(
     'New task · saved with this goal only if selected',
     'Nova tarefa · salva com a meta somente se selecionada',
@@ -251,8 +275,6 @@ class ProgressStrings {
     'No task records this unit yet. Create a task of one of these types, then link it here: ${types.join(', ')}.',
     'Nenhuma tarefa registra esta unidade ainda. Crie uma tarefa de um destes tipos e depois vincule-a aqui: ${types.join(', ')}.',
   );
-  String get chooseUnitFirst =>
-      tr('Choose a unit first.', 'Escolha uma unidade primeiro.');
   String get needsDuration => tr(
     'Needs a task type with Duration.',
     'Precisa de um tipo de tarefa com Duração.',
@@ -297,13 +319,186 @@ class ProgressStrings {
   );
   String get metricLabel => tr('Value to add up', 'Valor a somar');
   String get retiredMetric => tr('No longer recorded', 'Não é mais registrado');
-  String get breaks => tr('Breaks', 'Intervalos');
+  String get breaks => tr('Breaks', 'Folgas');
+  String get suggestions => tr('Suggestions', 'Sugestões');
+  String get moreOptions => tr('More options', 'Mais opções');
+  String get measureCleared => tr(
+    'Choose a measure that all selected tasks can provide.',
+    'Escolha uma medida que todas as tarefas selecionadas possam fornecer.',
+  );
+  String sharedMeasures(String measures) =>
+      tr('In common: $measures.', 'Em comum: $measures.');
+  String unshared(GoalMeasureKind kind) => tr(
+    'Not shared: ${measure(kind)}.',
+    'Não é comum a todas: ${measure(kind)}.',
+  );
+
+  /// Why a task stands in the way of a measure; [units] are those it records
+  /// when the tasks' numbers use different ones.
+  String obstacle(String title, GoalTaskRefusal refusal, List<String> units) {
+    final reason = switch (refusal) {
+      GoalTaskRefusal.needsDuration => needsDuration,
+      GoalTaskRefusal.noMetric => noMetric,
+      GoalTaskRefusal.onlyReadings => onlyReadings,
+      GoalTaskRefusal.unitMismatch => recordedUnits(units),
+    };
+    return '$title: $reason';
+  }
+
+  String recordedUnits(List<String> units) {
+    final names = unitNames(units);
+    final listed = units.map((u) => names[u]).join(', ');
+    return tr('Its values use: $listed.', 'Os valores usam: $listed.');
+  }
+
+  String get repetitions => tr('repetitions', 'repetições');
+  String measureHelp(GoalMeasureKind kind) => switch (kind) {
+    GoalMeasureKind.time => tr(
+      'Time recorded on the tasks.',
+      'Tempo registrado nas tarefas.',
+    ),
+    GoalMeasureKind.sessions => tr(
+      'Activity sessions recorded.',
+      'Sessões de atividade registradas.',
+    ),
+    GoalMeasureKind.activeDays => tr(
+      'Days with recorded activity.',
+      'Dias com atividade registrada.',
+    ),
+    GoalMeasureKind.occurrences => tr(
+      'Task occurrences completed.',
+      'Ocorrências de tarefas concluídas.',
+    ),
+    GoalMeasureKind.metric => tr(
+      'Values recorded and added together.',
+      'Valores registrados e somados.',
+    ),
+    GoalMeasureKind.completionRate => tr(
+      'The share of planned occurrences completed.',
+      'A parte das ocorrências planejadas que foi concluída.',
+    ),
+    GoalMeasureKind.level => tr(
+      'The latest or best value recorded.',
+      'O valor registrado mais recente ou o melhor.',
+    ),
+    GoalMeasureKind.finishedTasks => tr(
+      'Tasks finished.',
+      'Tarefas finalizadas.',
+    ),
+  };
+
+  /// How much a goal asks for and how often, such as "200 pages a week"; empty
+  /// until there is a target. [counted] names a number without a unit.
+  String goalQuantity(
+    GoalMeasureKind kind,
+    String? unit,
+    String target,
+    GoalCadence cadence, {
+    GoalCounted? counted,
+  }) {
+    if (target.isEmpty || kind == GoalMeasureKind.metric && unit == null) {
+      return '';
+    }
+    final one = double.tryParse(target.replaceAll(',', '.')) == 1;
+    String count(String single, String many, String um, String varios) =>
+        one ? tr(single, um) : tr(many, varios);
+    final noun = switch (kind) {
+      GoalMeasureKind.time => '',
+      GoalMeasureKind.metric => switch (unit) {
+        'pages' => count('page', 'pages', 'página', 'páginas'),
+        'seconds' => count('second', 'seconds', 'segundo', 'segundos'),
+        '' => switch (counted) {
+          GoalCounted.issues => count('issue', 'issues', 'edição', 'edições'),
+          GoalCounted.volumes => count(
+            'volume',
+            'volumes',
+            'volume',
+            'volumes',
+          ),
+          GoalCounted.episodes => count(
+            'episode',
+            'episodes',
+            'episódio',
+            'episódios',
+          ),
+          GoalCounted.repetitions => count(
+            'repetition',
+            'repetitions',
+            'repetição',
+            'repetições',
+          ),
+          null => count('value', 'values', 'valor', 'valores'),
+        },
+        _ => unitName(unit),
+      },
+      GoalMeasureKind.sessions => count(
+        'session',
+        'sessions',
+        'sessão',
+        'sessões',
+      ),
+      GoalMeasureKind.activeDays => count(
+        'active day',
+        'active days',
+        'dia ativo',
+        'dias ativos',
+      ),
+      GoalMeasureKind.occurrences => count(
+        'completed occurrence',
+        'completed occurrences',
+        'ocorrência concluída',
+        'ocorrências concluídas',
+      ),
+      GoalMeasureKind.completionRate => tr(
+        'of planned occurrences',
+        'das ocorrências planejadas',
+      ),
+      _ => measure(kind).toLowerCase(),
+    };
+    final amount = kind == GoalMeasureKind.completionRate ? '$target%' : target;
+    final period = switch (cadence) {
+      GoalCadence.week => tr('a week', 'por semana'),
+      GoalCadence.month => tr('a month', 'por mês'),
+      GoalCadence.quarter => tr('a quarter', 'por trimestre'),
+      GoalCadence.year => tr('a year', 'por ano'),
+      GoalCadence.fixed => tr('in total', 'no total'),
+    };
+    return [amount, if (noun.isNotEmpty) noun, period].join(' ');
+  }
+
+  String goalSummary(
+    GoalMeasureKind kind,
+    String? unit,
+    String target,
+    GoalCadence cadence,
+    int tasks, {
+    GoalCounted? counted,
+  }) {
+    final quantity = goalQuantity(
+      kind,
+      unit,
+      target,
+      cadence,
+      counted: counted,
+    );
+    if (quantity.isEmpty || tasks == 0) return '';
+    return tr(
+      '$quantity, from $tasks ${tasks == 1 ? 'task' : 'tasks'}',
+      '$quantity, de $tasks ${tasks == 1 ? 'tarefa' : 'tarefas'}',
+    );
+  }
+
+  String blankTitle(String title) => tr(
+    'Left blank, the title is “$title”.',
+    'Se ficar em branco, o título será “$title”.',
+  );
+
   String get breaksHelp => tr(
     'Days that do not count against this goal.',
     'Dias que não contam contra esta meta.',
   );
-  String get addBreak => tr('Add break', 'Adicionar intervalo');
-  String get removeBreak => tr('Remove break', 'Remover intervalo');
+  String get addBreak => tr('Add break', 'Adicionar folga');
+  String get removeBreak => tr('Remove break', 'Remover folga');
   String breakFrom(LocalDate date) =>
       tr('From: ${day(date)}', 'De: ${day(date)}');
   String breakUntil(LocalDate date) =>
@@ -370,6 +565,10 @@ class ProgressStrings {
       'Uma tarefa selecionada não fornece esta medida. Desmarque-a.',
     ),
     ('target', 'required') => tr('Enter a target.', 'Informe um alvo.'),
+    ('target', 'rateRange') => tr(
+      'Enter a percentage from 1 to 100.',
+      'Informe uma porcentagem de 1 a 100.',
+    ),
     ('target', 'notWhole') => tr(
       'Enter a whole number.',
       'Informe um número inteiro.',
@@ -384,7 +583,7 @@ class ProgressStrings {
     ),
     (_, 'endBeforeStart') => tr(
       'The break must end on or after its first day.',
-      'O intervalo deve terminar no primeiro dia ou depois.',
+      'A folga deve terminar no primeiro dia ou depois.',
     ),
     _ => saveFailure('validation'),
   };
@@ -503,12 +702,12 @@ class ProgressStrings {
     );
   }
 
-  String get noBreaks => tr('No breaks.', 'Nenhum intervalo.');
+  String get noBreaks => tr('No breaks.', 'Nenhuma folga.');
   String breakRange(LocalDate from, LocalDate? until) => until == null
       ? tr('Since ${day(from)}', 'Desde ${day(from)}')
       : '${day(from)} – ${day(until)}';
   String get pausedBreak => tr('Pause', 'Pausa');
-  String get manualBreak => tr('Break', 'Intervalo');
+  String get manualBreak => tr('Break', 'Folga');
   String get linkedTasks => tr('Linked tasks', 'Tarefas vinculadas');
   String get unknownTask => tr('Task unavailable', 'Tarefa indisponível');
   String openTask(String title) => tr('Open $title', 'Abrir $title');
@@ -535,7 +734,7 @@ class ProgressStrings {
       tr('Delete "$title"?', 'Excluir "$title"?');
   String get deleteBody => tr(
     'The goal, its targets and breaks are removed. Recorded activity and tasks are not changed.',
-    'A meta, seus alvos e intervalos são removidos. Atividades registradas e tarefas não mudam.',
+    'A meta, seus alvos e folgas são removidos. Atividades registradas e tarefas não mudam.',
   );
   String get working => tr('Saving', 'Salvando');
 

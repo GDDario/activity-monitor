@@ -103,6 +103,196 @@ GoalBreak _pause(LocalDate from, [LocalDate? until]) =>
     GoalBreak(id: 'pause', kind: GoalBreakKind.pause, from: from, until: until);
 
 void main() {
+  test('closed rate compares at 80 and 79 and omits empty periods', () {
+    GoalActivity activity(int completed) => GoalActivity(
+      slots: [
+        for (var i = 0; i < 100; i++)
+          (
+            taskId: TaskId('task-$i'),
+            scheduledDate: _sunday,
+            effectiveDate: _sunday,
+            completed: i < completed,
+            deleted: false,
+          ),
+      ],
+    );
+    final goal = _goal(
+      kind: GoalMeasureKind.completionRate,
+      target: 80,
+      tasks: [for (var i = 0; i < 100; i++) 'task-$i'],
+    );
+    final met = goalProgress(goal, activity(80), _week(1));
+    final missed = goalProgress(goal, activity(79), _week(1));
+    final empty = goalProgress(goal, const GoalActivity(), _week(1));
+    expect(
+      (met.history.single.actual, met.history.single.result),
+      (80, GoalResult.met),
+    );
+    expect(
+      (missed.history.single.actual, missed.history.single.result),
+      (79, GoalResult.notMet),
+    );
+    expect(
+      (
+        empty.history.single.actual,
+        empty.history.single.result,
+        empty.consistency,
+      ),
+      (null, null, null),
+    );
+    expect(met.consistency!.met, 1);
+    expect(missed.consistency!.met, 0);
+    expect(goalTotals([goal], activity(80), _week(1)), isEmpty);
+  });
+
+  test('rate starts at goal start and stops at archive and past dates', () {
+    final goal = _goal(
+      kind: GoalMeasureKind.completionRate,
+      target: 80,
+      startDate: _week(0, 2),
+    );
+    final activity = GoalActivity(
+      slots: [
+        for (var i = 0; i < 7; i++)
+          (
+            taskId: TaskId('english'),
+            scheduledDate: _week(0, i),
+            effectiveDate: _week(0, i),
+            completed: i == 2,
+            deleted: false,
+          ),
+      ],
+    );
+    final past = goalProgress(
+      goal,
+      activity,
+      _week(0, 3),
+      dayOver: true,
+    ).current!;
+    expect((past.planned, past.completed, past.actual), (2, 1, 50));
+    final archived = _goal(
+      kind: GoalMeasureKind.completionRate,
+      target: 80,
+      startDate: _week(0, 2),
+      state: GoalState.archived,
+      archivedOn: _week(0, 3),
+    );
+    final result = goalProgress(archived, activity, _week(1)).current!;
+    expect(
+      (result.planned, result.completed, result.actual, result.result),
+      (2, 1, 50, GoalResult.notMet),
+    );
+  });
+
+  test('a fully broken rate period is excluded from consistency', () {
+    final goal = _goal(
+      kind: GoalMeasureKind.completionRate,
+      target: 80,
+      breaks: [_break(_sunday, _saturday)],
+    );
+    final result = goalProgress(goal, const GoalActivity(), _week(1));
+    expect(result.history.single.result, GoalResult.onBreak);
+    expect(result.consistency, isNull);
+  });
+
+  test('a rate goal archived today counts only through today', () {
+    final goal = _goal(
+      kind: GoalMeasureKind.completionRate,
+      target: 80,
+      state: GoalState.archived,
+      archivedOn: _wednesday,
+    );
+    final activity = GoalActivity(
+      slots: [
+        (
+          taskId: TaskId('english'),
+          scheduledDate: _sunday,
+          effectiveDate: _sunday,
+          completed: true,
+          deleted: false,
+        ),
+        (
+          taskId: TaskId('english'),
+          scheduledDate: _saturday,
+          effectiveDate: _saturday,
+          completed: false,
+          deleted: false,
+        ),
+      ],
+    );
+    final result = goalProgress(goal, activity, _wednesday).current!;
+    expect(
+      (result.planned, result.completed, result.result),
+      (1, 1, GoalResult.inProgress),
+    );
+  });
+  test('rate excludes break dates and future dates', () {
+    final goal = _goal(
+      kind: GoalMeasureKind.completionRate,
+      target: 80,
+      breaks: [_break(_week(0, 1), _week(0, 1))],
+    );
+    final activity = GoalActivity(
+      slots: [
+        for (var i = 0; i < 5; i++)
+          (
+            taskId: TaskId('english'),
+            scheduledDate: _week(0, i),
+            effectiveDate: _week(0, i),
+            completed: i == 0,
+            deleted: false,
+          ),
+      ],
+    );
+    final result = goalProgress(goal, activity, _week(0, 2)).current!;
+    expect(result.planned, 2);
+    expect(result.completed, 1);
+    expect(result.actual, 50);
+    expect(result.result, GoalResult.inProgress);
+    expect(
+      goalProgress(goal, activity, _week(1)).history.single.result,
+      GoalResult.notMet,
+    );
+  });
+  test(
+    'completion rate uses elapsed planned occurrences and closes at target',
+    () {
+      final goal = _goal(kind: GoalMeasureKind.completionRate, target: 80);
+      final activity = GoalActivity(
+        slots: [
+          for (var i = 0; i < 5; i++)
+            (
+              taskId: TaskId('english'),
+              scheduledDate: _week(0, i),
+              effectiveDate: _week(0, i),
+              completed: i < 4,
+              deleted: false,
+            ),
+        ],
+      );
+      final current = goalProgress(goal, activity, _saturday).current!;
+      expect(current.actual, 80);
+      expect(current.result, GoalResult.inProgress);
+      expect(current.planned, 5);
+      expect(current.completed, 4);
+      final closed = goalProgress(
+        goal,
+        activity,
+        _saturday,
+        dayOver: true,
+      ).current!;
+      expect(closed.result, GoalResult.met);
+      expect(
+        goalProgress(
+          goal,
+          const GoalActivity(),
+          _saturday,
+          dayOver: true,
+        ).current!.actual,
+        isNull,
+      );
+    },
+  );
   test(
     'a day over closes the current period without duplicating it in history',
     () {

@@ -203,10 +203,40 @@ void main() {
       await _open(tester, pt: pt);
       await tester.ensureVisible(_linked('rate'));
       expect(
-        _within(_linked('rate'), pt ? 'Sem leitura' : 'No reading'),
+        _within(
+          _linked('rate'),
+          pt
+              ? 'Nada planejado neste período.'
+              : 'Nothing planned in this period.',
+        ),
         findsOneWidget,
       );
     });
+    testWidgets(
+      'a rate contribution names its own completed and planned tasks ($pt)',
+      (tester) async {
+        _goals.goals.add(
+          testGoal(
+            'rate',
+            kind: GoalMeasureKind.completionRate,
+            start: LocalDate(2027, 1, 17),
+            target: 80,
+          ),
+        );
+        addRateOccurrences(_tasks);
+        await _open(tester, pt: pt);
+        await tester.ensureVisible(_linked('rate'));
+        expect(
+          _within(
+            _linked('rate'),
+            pt
+                ? 'Neste período: 75%, 3 de 4 planejadas'
+                : 'This period: 75%, 3 of 4 planned',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
     testWidgets('link picker explains readings ($pt)', (tester) async {
       _logs.setups['study'] = readingSetup();
       _goals.goals.add(_pages());
@@ -436,5 +466,45 @@ void main() {
       await _capture(tester, 'picker-end-$name');
       semantics.dispose();
     });
+  }
+  for (final width in [320.0, 390.0, 840.0, 1280.0, 1920.0]) {
+    for (final pt in [false, true]) {
+      for (final dark in [false, true]) {
+        for (final hasPlans in [false, true]) {
+          testWidgets(
+            'rate contribution fits $width pt=$pt dark=$dark plans=$hasPlans',
+            (tester) async {
+              _goals.goals.add(
+                testGoal(
+                  'rate',
+                  kind: GoalMeasureKind.completionRate,
+                  start: LocalDate(2027, 1, 17),
+                  target: 80,
+                ),
+              );
+              if (hasPlans) addRateOccurrences(_tasks);
+              await _open(
+                tester,
+                pt: pt,
+                dark: dark,
+                size: Size(width, 900),
+                scale: width == 320 ? 2 : 1,
+              );
+              await tester.ensureVisible(_linked('rate'));
+              await tester.pumpAndSettle();
+              final text = hasPlans
+                  ? (pt
+                        ? 'Neste período: 75%, 3 de 4 planejadas'
+                        : 'This period: 75%, 3 of 4 planned')
+                  : (pt
+                        ? 'Nada planejado neste período.'
+                        : 'Nothing planned in this period.');
+              expect(_within(_linked('rate'), text), findsOneWidget);
+              expect(tester.takeException(), isNull);
+            },
+          );
+        }
+      }
+    }
   }
 }

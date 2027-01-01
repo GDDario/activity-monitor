@@ -226,6 +226,15 @@ the navigation of REQ-DSK-001 and of the compact drawer.
     doubled text, and 840 × 600, 1280 × 720 and 1920 × 1080. The create action of
     this destination is New panel, also with the shortcut of REQ-DSK-004.
 
+28. **REQ-IND-028 — Undo removal:** Removing a saved indicator MUST offer an
+    accessible Undo for five seconds, retaining it while focused or accessible
+    navigation is enabled. Undo MUST restore its position and settings only if
+    the panel has not changed; otherwise it MUST say the removal could not be
+    undone. A newer removal MUST replace the earlier offer. Undo MUST work after
+    switching panels without selecting the original panel, and MUST restore focus
+    to the restored tile menu when that panel is shown. Draft removal MUST remain
+    part of the changes saved or discarded together.
+
 ### F. Open and overdue tasks
 
 29. **REQ-IND-029 — Open and overdue:** Open tasks MUST count the planned,
@@ -246,6 +255,8 @@ the navigation of REQ-DSK-001 and of the compact drawer.
     MUST say “Nothing left in this period.” and “Nothing is late.” A ranking
     groups as REQ-IND-009 says. A list MUST show the five oldest overdue or the
     next five open occurrences, each with its day, and how many more there are.
+
+## Business rules
 
 - An indicator is a question; its answer always comes from Features 3, 8 and 9.
 - Percentages use occurrences, never time or money.
@@ -454,6 +465,23 @@ Given a past period
 When viewing the panel or display mode
 Then dates include the year when needed and wording describes the selected period
 And the controls support keyboard focus and fit all supported sizes
+
+AC-IND-035
+Given a saved indicator is removed
+When Undo is activated
+Then its position and settings MUST be restored durably
+And the offer MUST be keyboard accessible and announced
+
+AC-IND-036
+Given the panel changed or was deleted after removal
+When Undo is activated
+Then it MUST be refused without overwriting changes and the user MUST be told
+
+AC-IND-037
+Given a newer removal or another selected panel
+When Undo is activated
+Then only the newest removal MUST be undone without changing the selected panel
+And focus MUST return to the restored menu if its panel is shown
 
 AC-IND-038
 Given a one-time task of last week, or of two years ago, not completed

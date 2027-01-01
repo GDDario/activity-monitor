@@ -134,6 +134,13 @@ the source kind `tag`, which the domain does not accept yet.
   the current part; each part has a tooltip. A tile narrower than 240 px shows
   Progress as a bar instead of a ring. Charts are one semantic image with every
   value in its label.
+- **Remove and undo:** Removing a saved tile retains its indicator, position,
+  panel definition and the revision after removal. Undo saves that definition
+  only at that revision, including after switching panels. The shared task undo
+  banner offers the action for five seconds, pauses while focused or accessible
+  navigation is enabled, and reports a conflict or missing panel without writing.
+  A newer removal replaces the offer; the restored tile menu receives focus when
+  its panel is visible.
 - **Editors:** New panel and indicator editors use the existing dialog frame.
   Customizing an existing panel uses a full-window route with the same grid and
   calculated readings as the saved panel. Tile controls change the draft order and
