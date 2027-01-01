@@ -90,23 +90,22 @@ class DesktopCalendar extends StatelessWidget {
               ),
             ),
           ),
-          if (model.calendar.data != null &&
-              model.calendar.selectedEntries.isNotEmpty)
-            SliverPadding(
-              padding: sides,
-              sliver: SliverToBoxAdapter(
-                child: LoadingRegion(
-                  loading: model.isLoading,
-                  label: calendarText(
-                    context,
-                    'Loading calendar…',
-                    'Carregando calendário…',
-                  ),
-                  placeholder: const QuietThread(),
-                  child: const SizedBox.shrink(),
+          // Always here, so that the grid keeps its place and its focus.
+          SliverPadding(
+            padding: sides,
+            sliver: SliverToBoxAdapter(
+              child: LoadingRegion(
+                loading: model.isLoading,
+                label: calendarText(
+                  context,
+                  'Loading calendar…',
+                  'Carregando calendário…',
                 ),
+                placeholder: const QuietThread(),
+                child: const SizedBox.shrink(),
               ),
             ),
+          ),
           if (titles)
             // Cells share what is left of the window under the filters.
             SliverLayoutBuilder(

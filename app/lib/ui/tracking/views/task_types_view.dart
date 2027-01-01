@@ -70,7 +70,13 @@ class _TaskTypesViewState extends ConsumerState<TaskTypesView>
   void sync() {
     final draft = _draft;
     if (_creating || (draft != null && draft.dirty)) return;
-    final type = _type(_selected) ?? model?.types.firstOrNull;
+    // The top row of the grouped list.
+    final type =
+        _type(_selected) ??
+        typeSections(
+          TrackingStrings.of(context),
+          model?.types ?? const [],
+        ).expand((section) => section.$2).firstOrNull;
     _selected = type?.id;
     if (type == null || type.builtin) {
       _replaceDraft(null);

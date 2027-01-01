@@ -58,6 +58,7 @@ class TaskEditorViewModel extends ChangeNotifier {
     required this._save,
     this._checkOverlap,
     this._load,
+    this._loadLogs,
     this.loadPeople,
     this.loadTypes,
   }) : _validate = validate,
@@ -165,6 +166,10 @@ class TaskEditorViewModel extends ChangeNotifier {
   /// The setup values as stored, for a task that already exists.
   Map<String, Object?> _savedValues;
 
+  /// The recorded progress of the task being edited, which its values must fit.
+  final Future<List<ActivityLog>> Function(TaskId)? _loadLogs;
+  List<ActivityLog> _logs = const [];
+
   /// [setup] with the saved values in place of the ones that cannot be saved,
   /// which would stay out of sight as a previous setup.
   TrackingSetup _savable(TrackingSetup setup) {
@@ -173,7 +178,8 @@ class TaskEditorViewModel extends ChangeNotifier {
       for (final field in state.fieldErrors.keys)
         if (field.startsWith(prefix)) field.substring(prefix.length),
     ];
-    if (invalid.isEmpty) return setup;
+    bool fits(TrackingSetup s) => validateTrackingHistory(s, _logs).isEmpty;
+    if (invalid.isEmpty && fits(setup)) return setup;
     final carried = setup.copyWith(
       values: {
         for (final e in setup.values.entries)
@@ -183,12 +189,10 @@ class TaskEditorViewModel extends ChangeNotifier {
       },
     );
     // Values can depend on each other, such as a start page and the total.
-    return validateTrackingHistory(carried, const []).isEmpty
-        ? carried
-        : setup.copyWith(values: _savedValues);
+    return fits(carried) ? carried : setup.copyWith(values: _savedValues);
   }
 
-  /// The setup before the first type change of this edit.
+  /// The saved type's setup as it was last left in this edit.
   TrackingSetup? _replaced;
 
   /// The draft's setup with [next] as its type. Only a saved setup becomes a
@@ -199,7 +203,11 @@ class TaskEditorViewModel extends ChangeNotifier {
     if (state.draft.isNew) {
       return TrackingSetup(type: next, finishDate: current.finishDate);
     }
-    final replaced = _replaced ??= _savable(current);
+    var replaced = _replaced;
+    // Taken again on each leave, to keep what was edited after returning.
+    if (replaced == null || current.type.id == replaced.type.id) {
+      replaced = _replaced = _savable(current);
+    }
     return replaced
         .changeType(next)
         .copyWith(
@@ -330,8 +338,10 @@ class TaskEditorViewModel extends ChangeNotifier {
       keepOverlap: false,
     );
     TaskResult<TaskAggregate> result;
+    var logs = const <ActivityLog>[];
     try {
       result = await load(taskId, occurrenceId);
+      logs = await _loadLogs?.call(taskId) ?? const [];
     } catch (_) {
       result = TaskError(TaskFailure(TaskFailureCode.storageUnavailable));
     }
@@ -349,6 +359,7 @@ class TaskEditorViewModel extends ChangeNotifier {
     }
     _inputErrors.clear();
     _savedValues = aggregate.task.tracking.values;
+    _logs = logs;
     _set(
       isLoading: false,
       isLoadFailed: false,

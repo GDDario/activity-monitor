@@ -494,6 +494,30 @@ void main() {
       });
     }
 
+    test('keep an edit made after returning to the saved type', () {
+      final saved = TrackingSetup(
+        type: type('book'),
+        values: {'totalPages': 300},
+      );
+      draft = TaskDraft.fromAggregate(aggregate()).copyWith(tracking: saved);
+      final editor = model(validate: validateTaskDraft);
+      editor.selectType(generalTaskType());
+      editor.selectType(type('book'));
+      editor.change(
+        editor.state.draft.copyWith(
+          tracking: editor.state.draft.tracking.copyWith(
+            values: {'totalPages': 320},
+          ),
+        ),
+      );
+      editor.selectType(generalTaskType());
+
+      final tracking = editor.state.draft.tracking;
+      expect(tracking.history.single.values, {'totalPages': 320});
+      editor.selectType(type('book'));
+      expect(editor.state.draft.tracking.values, {'totalPages': 320});
+    });
+
     test('keep a valid unsaved edit beside an invalid one', () {
       final saved = TrackingSetup(
         type: type('book'),

@@ -1,13 +1,18 @@
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import 'package:app/app/dependencies/people_repository_dependencies.dart';
+import 'package:app/app/dependencies/task_dependencies.dart';
+import 'package:app/app/dependencies/tracking_dependencies.dart';
 import 'package:app/data/repositories/local_task_repository.dart';
 import 'package:app/data/repositories/tracking_repository.dart';
 import 'package:app/data/services/database/migrations.dart';
 import 'package:app/data/services/task_database.dart';
 import 'package:app/data/services/tracking_database.dart';
+import 'package:app/domain/models/person.dart';
 import 'package:app/domain/models/task.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/ensure_task_occurrences.dart';
@@ -15,6 +20,8 @@ import 'package:app/domain/use_cases/save_task.dart';
 import 'package:app/domain/use_cases/tracking_metrics.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/local_date_range.dart';
+
+import '../helpers/fake_people_repository.dart';
 
 void main() {
   late Directory dir;
@@ -121,6 +128,66 @@ void main() {
         today.addDays(4),
         today.addDays(5),
       ]);
+    },
+  );
+  test(
+    'a total below the recorded page does not follow the type into history',
+    () async {
+      final book = (await tracking.loadTypes()).firstWhere(
+        (t) => t.icon == 'book',
+      );
+      final draft = TaskDraft.newTask(date: today, newId: newId).copyWith(
+        title: 'Dune',
+        tracking: TrackingSetup(type: book, values: {'totalPages': 300}),
+      );
+      await SaveTask(tasks, newId: newId, clock: () => now).execute(draft);
+      await tracking.saveLog(
+        ActivityLog(
+          id: newId(),
+          taskId: draft.taskId.value,
+          recordedAt: now,
+          type: book,
+          values: {'currentPage': 80},
+        ),
+        taskRevision: 0,
+        now: now,
+      );
+      final people = FakePeopleRepository(PeopleSnapshot(people: []));
+      final container = ProviderContainer(
+        overrides: [
+          taskRepositoryProvider.overrideWith((ref) async => tasks),
+          trackingRepositoryProvider.overrideWith((ref) async => tracking),
+          peopleRepositoryProvider.overrideWith((ref) async => people),
+          taskClockProvider.overrideWithValue(() => now),
+        ],
+      );
+      addTearDown(container.dispose);
+      addTearDown(people.dispose);
+      final editor = await container.read(taskEditorFactoryProvider)(
+        TaskEditorRequest(
+          date: today,
+          taskId: draft.taskId,
+          occurrenceId: draft.occurrenceId,
+        ),
+      );
+
+      editor.change(
+        editor.state.draft.copyWith(
+          tracking: editor.state.draft.tracking.copyWith(
+            values: {'totalPages': 50},
+          ),
+        ),
+      );
+      editor.selectType(generalTaskType());
+
+      expect(
+        await editor.save(),
+        isTrue,
+        reason: '${editor.state.fieldErrors}',
+      );
+      final stored = await tracking.loadDetail(draft.taskId.value);
+      expect(stored.setup.history.single.values, {'totalPages': 300});
+      editor.dispose();
     },
   );
   test(

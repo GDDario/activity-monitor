@@ -491,10 +491,7 @@ void main() {
           matching: find.byIcon(Icons.close),
         ),
       );
-      await _tap(
-        tester,
-        find.text(size.width < 840 ? 'Discard changes' : 'Discard changes'),
-      );
+      await _tap(tester, find.text('Discard changes'));
       expect(find.byType(TaskEditorSheet), findsNothing);
       expect(_task('newTask'), findsNothing);
 

@@ -83,15 +83,9 @@ class DesktopCalendarDay extends StatelessWidget {
               calendarText(context, 'Try again', 'Tentar novamente'),
               model.load,
             )
+          // Progress shows above the grid; until then the day is not known.
           else if (loading)
-            ..._state(
-              context,
-              calendarText(
-                context,
-                'Loading calendar…',
-                'Carregando calendário…',
-              ),
-            )
+            const SizedBox.shrink()
           else if (entries.isNotEmpty)
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -135,10 +129,10 @@ class DesktopCalendarDay extends StatelessWidget {
 
   List<Widget> _state(
     BuildContext context,
-    String message, [
-    String? action,
+    String message,
+    String action,
     VoidCallback? onPressed,
-  ]) => [
+  ) => [
     Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Text(
@@ -146,11 +140,10 @@ class DesktopCalendarDay extends StatelessWidget {
         style: TextStyle(color: ActivityPalette.of(context).subtleText),
       ),
     ),
-    if (action != null)
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: TextButton(onPressed: onPressed, child: Text(action)),
-      ),
+    Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: TextButton(onPressed: onPressed, child: Text(action)),
+    ),
   ];
 
   Widget _row(BuildContext context, CalendarEntry entry, CalendarData data) {

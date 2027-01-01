@@ -125,6 +125,7 @@ class CalendarApp {
     bool dark = false,
     double scale = 1,
     DateTime? selected,
+    bool loaded = true,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -141,7 +142,7 @@ class CalendarApp {
     final people = FakePeopleRepository(PeopleSnapshot(people: []));
     addTearDown(people.dispose);
     model = CalendarViewModel(selected ?? DateTime(2026, 11, 19), _load);
-    await model.load();
+    if (loaded) await model.load();
 
     await tester.pumpWidget(
       ProviderScope(

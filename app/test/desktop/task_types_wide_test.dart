@@ -42,7 +42,7 @@ Future<(WideApp, TrackingPagesFake)> _open(
 
 /// Selects the custom type and renames it without saving.
 Future<void> _dirty(WidgetTester tester) async {
-  await _tap(tester, find.text('Watercolor'));
+  await _tap(tester, _inRow(watercolorId, find.text('Watercolor')));
   await tester.enterText(_name, 'Gouache');
   await tester.pumpAndSettle();
 }
@@ -74,6 +74,12 @@ void main() {
     );
   });
 
+  testWidgets('first selects the top row of the grouped list', (tester) async {
+    await _open(tester);
+    expect(_name, findsOneWidget);
+    expect(_draftName(tester), 'Watercolor');
+  });
+
   testWidgets('is a destination with list and details together', (
     tester,
   ) async {
@@ -97,7 +103,9 @@ void main() {
     );
     expect(_inRow(watercolorId, find.text('Creative')), findsOneWidget);
     expect(_inRow(watercolorId, find.text('2 fields')), findsOneWidget);
-    // General is selected first, read-only and cannot be hidden.
+    // General is read-only and cannot be hidden.
+    final general = builtin('General').id;
+    await _tap(tester, _inRow(general, find.text('General')));
     expect(
       _inPane(find.text('Comes with the app. Its fields stay the same.')),
       findsOneWidget,
@@ -146,7 +154,7 @@ void main() {
     tester,
   ) async {
     final (_, fake) = await _open(tester);
-    await _tap(tester, find.text('Watercolor'));
+    await _tap(tester, _inRow(watercolorId, find.text('Watercolor')));
 
     await _tap(tester, _inPane(find.byTooltip('Move up').last));
     await _tap(tester, _inPane(find.text('Add field')));
@@ -232,7 +240,7 @@ void main() {
 
   testWidgets('its own entry and an unchanged type never ask', (tester) async {
     final (app, _) = await _open(tester);
-    await _tap(tester, find.text('Watercolor'));
+    await _tap(tester, _inRow(watercolorId, find.text('Watercolor')));
     await _tap(tester, _inRow(builtin('Book').id, find.text('Book')));
     expect(_question, findsNothing);
     await _dirty(tester);
@@ -310,7 +318,7 @@ void main() {
     await _open(tester, size: const Size(840, 600));
     expect(tester.getTopLeft(_pane).dy, greaterThan(600));
 
-    await _tap(tester, find.text('Watercolor'));
+    await _tap(tester, _inRow(watercolorId, find.text('Watercolor')));
 
     expect(_name.hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
