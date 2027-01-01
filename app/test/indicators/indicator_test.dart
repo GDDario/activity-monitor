@@ -175,7 +175,10 @@ void main() {
       {number, overTime, ranking},
       activitySources,
     ),
-    IndicatorMeasure.completionRate: ({number, progress}, activitySources),
+    IndicatorMeasure.completionRate: (
+      {number, overTime, progress},
+      activitySources,
+    ),
     IndicatorMeasure.trackedTime: (
       {number, overTime, ranking},
       activitySources,

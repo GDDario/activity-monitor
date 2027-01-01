@@ -245,6 +245,22 @@ localized tiles.
 - [x] Add all states to the fit matrix and update architecture and design.
 - [x] Run format, analysis and the test suite; verify the acceptance criteria.
 
+## Task 14: Completion rate over the period
+
+**What to build:** Show the completion rate as one bar per part of the period.
+**Acceptance criteria:** AC-IND-045 to 047.
+**Dependencies:** Tasks 3 to 5, 11 and 13
+
+- [x] Test that Over the period is offered for a completion rate, not for a day,
+      and that it is saved and reopened without a migration.
+- [x] Test the rate and counts of each part for a week, a quarter and a year, with
+      nothing planned, 0%, the current day, later days and a past period.
+- [x] Test the fixed scale, missing bars, the zero mark, and each part's text in
+      both languages.
+- [x] Add the chart to the fit matrix in both languages and themes.
+- [x] Count the occurrences once by day and show the parts in the chart.
+- [x] Update the plan and design reference.
+- [x] Run formatting, analysis and tests; validate the acceptance criteria.
 
 ## Review checkpoint
 

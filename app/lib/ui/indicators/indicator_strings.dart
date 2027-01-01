@@ -550,7 +550,8 @@ class IndicatorStrings {
   };
 
   String noComparison(IndicatorPeriod period) =>
-      comparison(tr('Nothing planned', 'Nada planejado'), period);
+      comparison(nonePlanned, period);
+  String get nonePlanned => tr('Nothing planned', 'Nada planejado');
 
   String number(num value) =>
       value < 0 ? '−${progress.number(-value)}' : progress.number(value);
@@ -651,6 +652,24 @@ class IndicatorStrings {
       tr('Each in its own period', 'Cada uma no seu período');
   String get others => tr('Others', 'Outros');
   String get upcoming => tr('Upcoming', 'Ainda por vir');
+
+  /// The counts behind a rate of [whole] planned occurrences.
+  String rateCounts(double rate, double whole) =>
+      planned((rate * whole).round(), whole);
+
+  /// What the bar of one part says. A null [value] is a part without a bar.
+  String partDetail(
+    IndicatorReading reading,
+    int index,
+    double? value, {
+    required bool later,
+  }) {
+    final rate = reading.indicator.measure == IndicatorMeasure.completionRate;
+    if (value == null) return rate && !later ? nonePlanned : upcoming;
+    final figure = amount(reading, value, withUnit: true);
+    if (!rate) return figure;
+    return '$figure, ${rateCounts(value, reading.partWholes[index])}';
+  }
 
   String updatedAt(DateTime instant, {required bool use24HourClock}) {
     final time = material.formatTimeOfDay(

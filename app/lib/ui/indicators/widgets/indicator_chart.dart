@@ -24,20 +24,18 @@ class IndicatorChart extends StatelessWidget {
     final strings = IndicatorStrings.of(context);
     final span = reading.span;
     if (reading.parts.isEmpty) return const SizedBox.shrink();
+    final rate = reading.indicator.measure == IndicatorMeasure.completionRate;
+    bool later(int index) =>
+        span.parts[index].start.compareTo(span.elapsed.end) > 0;
     // A later part is upcoming unless something was already done for it.
     final values = [
-      for (final (index, part) in span.parts.indexed)
-        part.start.compareTo(span.elapsed.end) > 0 && reading.parts[index] == 0
-            ? null
-            : reading.parts[index],
+      for (final (index, value) in reading.parts.indexed)
+        later(index) && value == 0 ? null : value,
     ];
-    String partValue(double? value) => value == null
-        ? strings.upcoming
-        : strings.amount(reading, value, withUnit: true);
     final details = [
       for (final (index, part) in span.parts.indexed)
         '${strings.partLabel(part, span.period)}: '
-            '${partValue(values[index])}',
+            '${strings.partDetail(reading, index, values[index], later: later(index))}',
     ];
     final style = Theme.of(context).textTheme.labelMedium!;
     final scaler = MediaQuery.textScalerOf(context);
@@ -59,23 +57,23 @@ class IndicatorChart extends StatelessWidget {
               (part) => part.contains(span.elapsed.end),
             );
             final recorded = values.nonNulls;
-            final high = recorded.fold(0.0, math.max);
+            // A rate is always read against 100%.
+            final high = rate ? 1.0 : recorded.fold(0.0, math.max);
             final low = recorded.fold(0.0, math.min);
             final range = high - low;
             final maxValue = recorded.reduce(math.max);
             final largest = maxValue == 0 ? -1 : values.indexOf(maxValue);
             final labels = {
-              if (largest >= 0)
-                largest: strings.amount(reading, values[largest]!),
-              if (current >= 0)
-                current: strings.amount(reading, values[current]!),
+              for (final index in [largest, current])
+                if (index >= 0 && values[index] != null)
+                  index: strings.amount(reading, values[index]!),
             };
             final labelBounds = {
               for (final MapEntry(:key, :value) in labels.entries)
                 key: _labelBounds(context, value, style, key, step, width),
             };
             final labelsMayOverlap =
-                current >= 0 &&
+                labels.containsKey(current) &&
                 largest >= 0 &&
                 current != largest &&
                 labelBounds[current]!.left < labelBounds[largest]!.right + 4 &&

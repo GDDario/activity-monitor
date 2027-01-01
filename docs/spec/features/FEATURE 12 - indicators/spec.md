@@ -127,7 +127,7 @@ the navigation of REQ-DSK-001 and of the compact drawer.
    | Presentation | Shows | Available for |
    | --- | --- | --- |
    | Number | The value and its comparison; for One goal, the amount reached and its target instead of a percentage | every measure |
-   | Over the period | The value and one bar per part: days for a week or a month, weeks for a quarter, months for a year | completed tasks, tracked time, sessions, progress field |
+   | Over the period | The value and one bar per part: days for a week or a month, weeks for a quarter, months for a year | completed tasks, completion rate, tracked time, sessions, progress field |
    | Ranking | The largest contributions: by task type when the source is everything, otherwise by task | completed tasks, tracked time, sessions, progress field, open tasks, overdue tasks; not for one task |
    | Progress | The value against its natural whole | completion rate, goals reached, one goal |
    | List | Each active goal with its progress, or the oldest five overdue or next five open occurrences, with dates and a remaining count | goals reached, open tasks, overdue tasks |
@@ -256,6 +256,17 @@ the navigation of REQ-DSK-001 and of the compact drawer.
     groups as REQ-IND-009 says. A list MUST show the five oldest overdue or the
     next five open occurrences, each with its day, and how many more there are.
 
+### G. Rate over the period
+
+30. **REQ-IND-030 — Rate over the period:** Over the period of a completion rate
+    MUST give each part the rate of its own planned occurrences, on a fixed scale
+    from 0% to 100%. A part containing the calculation date MUST count only
+    through that date. A part with nothing planned, or after the calculation
+    date, MUST have no bar and MUST say which of the two it is; it MUST NOT be
+    shown as 0%. A part at 0% MUST keep the mark of a recorded zero. Each part
+    MUST give its rate with its completed and planned counts as text. The value
+    MUST remain the rate of the whole elapsed part, not the average of the parts.
+
 ## Business rules
 
 - An indicator is a question; its answer always comes from Features 3, 8 and 9.
@@ -282,6 +293,7 @@ the navigation of REQ-DSK-001 and of the compact drawer.
 | Tasks of a later day are completed early | They count, and show on their day in Over the period. |
 | A task changed type | Its completions and time follow its current type; its old field values stay with the old type. |
 | A goal is archived or paused | It leaves Goals reached. One goal still shows it with its state. |
+| A day has nothing planned and another has nothing completed | The first has no bar and says nothing was planned; the second shows 0%. |
 | A ranking has many entries | The five largest are shown and the rest are added as one "Others" entry. |
 | A period indicator is in a panel viewed by another period | It keeps its own period and names it. |
 | Two windows edit the same panel | The second save is refused with a reload path. |
@@ -518,6 +530,24 @@ AC-IND-044
 Given a database of the previous version with panels
 When it is upgraded, also after an upgrade that failed
 Then every panel is intact
+
+AC-IND-045
+Given 2 of 4 occurrences completed on Monday and 3 of 3 on Tuesday, the current day
+When the weekly completion rate is shown over the period
+Then the bars show 50% and 100%
+And the value shows 71%, 5 of 7
+
+AC-IND-046
+Given a day with nothing planned, a day with nothing completed and days still to come
+When the completion rate over the period is read
+Then the first has no bar and says nothing was planned
+And the second has the mark of a recorded zero and says 0% with its counts
+And the days still to come have no bar and say so
+
+AC-IND-047
+Given a completion rate over the period that follows its panel
+When the panel is viewed by day
+Then the indicator shows its number
 ```
 
 ## Out of scope

@@ -175,6 +175,22 @@ void main() {
     expect(newer.indicators.map((i) => i.id), ['a', 'b']);
   });
 
+  test('a completion rate over the period survives reopening', () async {
+    final rate = Indicator(
+      id: 'rate',
+      measure: IndicatorMeasure.completionRate,
+      source: const IndicatorSource.everything(),
+      view: IndicatorView.overTime,
+      wide: true,
+    );
+    await open().savePanel(_panel('p', indicators: [rate]));
+    final saved = (await open().loadPanels()).single.indicators.single;
+    expect(
+      (saved.measure, saved.view),
+      (IndicatorMeasure.completionRate, IndicatorView.overTime),
+    );
+  });
+
   test(
     'open and overdue indicators retain sources and views after reopening',
     () async {

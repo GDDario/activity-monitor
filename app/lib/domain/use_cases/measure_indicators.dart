@@ -42,6 +42,7 @@ class IndicatorReading {
     this.previous,
     this.whole,
     this.parts = const [],
+    this.partWholes = const [],
     this.entries = const [],
     this.unit,
     this.wholeNumber = true,
@@ -69,8 +70,13 @@ class IndicatorReading {
   /// from zero to one, and [whole] is the number of planned occurrences.
   final double? value, previous, whole;
 
-  /// Values in the same order as [span.parts], when showing a chart.
-  final List<double> parts;
+  /// Values in the same order as [span.parts], when showing a chart. A
+  /// completion rate is null where nothing was planned through the calculation
+  /// date; other measures are never null.
+  final List<double?> parts;
+
+  /// The planned occurrences of each part of a completion rate.
+  final List<double> partWholes;
   final List<IndicatorEntry> entries;
   final String? unit;
   final bool wholeNumber;
@@ -363,26 +369,41 @@ class _Activity {
     IndicatorSpan span,
     Iterable<TrackedTask> tasks,
   ) {
-    (double?, double) rate(LocalDateRange range) {
-      final counts = countOccurrences(
-        taskIds: {for (final task in tasks) task.id},
-        slots: input.slots,
-        schedules: input.schedules,
-        range: range,
-      );
-      return (
-        counts.planned == 0 ? null : counts.completed / counts.planned,
-        counts.planned.toDouble(),
-      );
-    }
+    final taskIds = {for (final task in tasks) task.id};
+    OccurrenceCounts count(LocalDateRange range) => countOccurrences(
+      taskIds: taskIds,
+      slots: input.slots,
+      schedules: input.schedules,
+      range: range,
+    );
 
-    final (value, whole) = rate(span.elapsed);
+    // Bars need each day; only the elapsed ones are counted, so no part
+    // reaches past them.
+    final days = indicator.view == IndicatorView.overTime
+        ? countOccurrencesByDay(
+            taskIds: taskIds,
+            slots: input.slots,
+            schedules: input.schedules,
+            range: span.elapsed,
+          )
+        : null;
+    final (value, whole) = _rate(
+      days == null ? count(span.elapsed) : _countsIn(days, span.elapsed),
+    );
+    final parts = [
+      if (days != null)
+        for (final part in span.parts) _rate(_countsIn(days, part)),
+    ];
     return IndicatorReading(
       indicator: indicator,
       span: span,
       value: value,
-      previous: rate(span.previous).$1,
+      previous: _rate(count(span.previous)).$1,
       whole: whole,
+      parts: List.unmodifiable([for (final (rate, _) in parts) rate]),
+      partWholes: List.unmodifiable([
+        for (final (_, planned) in parts) planned,
+      ]),
       sourceName: _sourceName(indicator.source),
       builtinSource: _isBuiltinSource(indicator.source),
       wholeNumber: false,
@@ -671,6 +692,25 @@ Map<String, List<T>> _groupBy<T>(Iterable<T> items, String Function(T) key) {
     (groups[key(item)] ??= []).add(item);
   }
   return groups;
+}
+
+/// A rate, null with nothing planned, and how many were planned.
+(double?, double) _rate(OccurrenceCounts counts) => (
+  counts.planned == 0 ? null : counts.completed / counts.planned,
+  counts.planned.toDouble(),
+);
+
+OccurrenceCounts _countsIn(
+  Map<LocalDate, OccurrenceCounts> days,
+  LocalDateRange range,
+) {
+  var planned = 0, completed = 0;
+  for (final MapEntry(key: date, value: counts) in days.entries) {
+    if (!range.contains(date)) continue;
+    planned += counts.planned;
+    completed += counts.completed;
+  }
+  return (planned: planned, completed: completed);
 }
 
 _DailyValues _completedByDay(List<OccurrenceSlot> slots) {

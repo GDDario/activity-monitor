@@ -92,11 +92,13 @@ IndicatorReading _read(
   List<TaskScheduleSnapshot> schedules = const [],
   LocalDate? today,
   IndicatorPeriod viewed = IndicatorPeriod.week,
+  bool isPast = false,
 }) => calculateIndicators(
   IndicatorCalculation(
     indicators: [indicator],
     viewed: viewed,
     today: today ?? _day(7),
+    isPast: isPast,
     tasks: tasks ?? [_task('study')],
     types: types ?? [_study, _book, _other],
     logs: logs,
@@ -705,6 +707,87 @@ void main() {
       schedules: [_schedule(setup: setup)],
     );
     expect(reading.whole, 2);
+  });
+
+  group('the completion rate over the period', () {
+    final rate = _indicator(
+      IndicatorMeasure.completionRate,
+      view: IndicatorView.overTime,
+    );
+
+    test('gives each day its own rate and keeps the rate of the whole', () {
+      final reading = _read(
+        rate,
+        today: _day(5),
+        slots: [
+          _slot(4),
+          _slot(4),
+          _slot(4, completed: false),
+          _slot(4, completed: false),
+          _slot(5),
+          _slot(5),
+          _slot(5),
+        ],
+      );
+      expect(reading.parts, [null, .5, 1.0, null, null, null, null]);
+      expect(reading.partWholes, [0, 4, 3, 0, 0, 0, 0]);
+      expect((reading.value, reading.whole), (5 / 7, 7.0));
+    });
+
+    test('tells a part at zero from one without plans or still to come', () {
+      // The schedule starts on the 3rd and runs past the 7th, today.
+      final reading = _read(
+        rate,
+        schedules: [_schedule()],
+        slots: [_slot(4, deleted: true), _slot(9)],
+      );
+      expect(reading.parts, [0.0, null, 0.0, 0.0, 0.0, null, null]);
+      expect(reading.partWholes, [1, 0, 1, 1, 1, 0, 0]);
+    });
+
+    test('counts the week holding today only through today', () {
+      final reading = _read(
+        rate,
+        viewed: IndicatorPeriod.quarter,
+        today: _day(13),
+        schedules: [_schedule()],
+        slots: [_slot(3), _slot(10), _slot(11)],
+      );
+      expect(reading.parts.take(4), [null, 1 / 7, .5, null]);
+      expect(reading.partWholes.take(4), [0, 7, 4, 0]);
+      expect(reading.parts.skip(3), everyElement(isNull));
+    });
+
+    test('gives each month of a year its own rate', () {
+      final reading = _read(
+        rate,
+        viewed: IndicatorPeriod.year,
+        today: LocalDate(2027, 2, 10),
+        schedules: [_schedule()],
+        slots: [_slot(3)],
+      );
+      expect(reading.parts.take(3), [1 / 29, 0.0, null]);
+      expect(reading.partWholes.take(3), [29, 10, 0]);
+    });
+
+    test('uses every part of a closed past period', () {
+      final reading = _read(
+        rate,
+        today: _day(9),
+        isPast: true,
+        schedules: [_schedule()],
+      );
+      expect(reading.parts, everyElement(0.0));
+    });
+
+    test('is a number when viewed by day', () {
+      final reading = _read(
+        rate,
+        viewed: IndicatorPeriod.day,
+        slots: [_slot(7)],
+      );
+      expect((reading.view, reading.value), (IndicatorView.number, 1.0));
+    });
   });
 
   test('tracked time allocates each side of a week boundary', () {

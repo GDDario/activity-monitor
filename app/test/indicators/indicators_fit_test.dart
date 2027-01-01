@@ -60,7 +60,8 @@ Indicator _indicator(
   name: '$id: $_long'.substring(0, 60),
 );
 
-/// Every tile, its identity saying what it shows.
+/// Every tile with [_openAndOverdue], its identity saying what it shows. A panel
+/// holds no more than one of the two lists.
 final _everyKind = [
   _indicator('number', IndicatorMeasure.trackedTime, IndicatorView.number),
   for (final period in IndicatorPeriod.values.skip(1))
@@ -71,6 +72,13 @@ final _everyKind = [
       period: period,
     ),
   _indicator('ranking', IndicatorMeasure.trackedTime, IndicatorView.ranking),
+  for (final period in IndicatorPeriod.values.skip(1))
+    _indicator(
+      'rate bars by ${period.name}',
+      IndicatorMeasure.completionRate,
+      IndicatorView.overTime,
+      period: period,
+    ),
   _indicator('rate', IndicatorMeasure.completionRate, IndicatorView.progress),
   _indicator('reached', IndicatorMeasure.goalsReached, IndicatorView.progress),
   _indicator(
@@ -98,6 +106,21 @@ final _everyKind = [
     source: const IndicatorSource.goal('empty-rate'),
   ),
   _indicator('list', IndicatorMeasure.goalsReached, IndicatorView.list),
+  _indicator(
+    'nothing planned',
+    IndicatorMeasure.completionRate,
+    IndicatorView.number,
+  ),
+  _indicator('no goals', IndicatorMeasure.goalsReached, IndicatorView.number),
+  _indicator(
+    'missing source',
+    IndicatorMeasure.completedTasks,
+    IndicatorView.number,
+    source: const IndicatorSource.task('gone'),
+  ),
+];
+
+final _openAndOverdue = [
   _indicator('open list', IndicatorMeasure.openTasks, IndicatorView.list),
   _indicator(
     'open by quarter',
@@ -117,18 +140,6 @@ final _everyKind = [
     'overdue ranking',
     IndicatorMeasure.overdueTasks,
     IndicatorView.ranking,
-  ),
-  _indicator(
-    'nothing planned',
-    IndicatorMeasure.completionRate,
-    IndicatorView.number,
-  ),
-  _indicator('no goals', IndicatorMeasure.goalsReached, IndicatorView.number),
-  _indicator(
-    'missing source',
-    IndicatorMeasure.completedTasks,
-    IndicatorView.number,
-    source: const IndicatorSource.task('gone'),
   ),
 ];
 
@@ -163,7 +174,8 @@ IndicatorReading? _reading(IndicatorCalculation input, Indicator indicator) {
   IndicatorReading reading({
     double? value,
     double? whole,
-    List<double> parts = const [],
+    List<double?> parts = const [],
+    List<double> partWholes = const [],
     List<IndicatorEntry> entries = const [],
     IndicatorStatus status = IndicatorStatus.ready,
     GoalStanding? goal,
@@ -174,6 +186,7 @@ IndicatorReading? _reading(IndicatorCalculation input, Indicator indicator) {
     previous: value,
     whole: whole,
     parts: parts,
+    partWholes: partWholes,
     entries: entries,
     status: status,
     goal: goal,
@@ -238,6 +251,19 @@ IndicatorReading? _reading(IndicatorCalculation input, Indicator indicator) {
       entries: const [IndicatorEntry(title: _long, value: 2)],
     ),
     'missing source' => reading(status: IndicatorStatus.sourceMissing),
+    final id when id.startsWith('rate bars') => reading(
+      value: 1,
+      whole: 24000,
+      // Nothing planned, zero, half and all, in turn.
+      parts: List.generate(
+        span.parts.length,
+        (i) => [null, .0, .5, 1.0][i % 4],
+      ),
+      partWholes: List.generate(
+        span.parts.length,
+        (i) => i % 4 == 0 ? 0 : 24000,
+      ),
+    ),
     final id when id.startsWith('bars') => reading(
       value: 4452000,
       parts: List.generate(span.parts.length, (i) => 15600.0 * (i % 5)),
@@ -337,6 +363,47 @@ void _reduceMotion(WidgetTester tester) {
   addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
 }
 
+/// Scrolls to each of [indicators] on the open panel, and gives what scrolls.
+Future<Finder> _readEveryTile(
+  WidgetTester tester,
+  List<Indicator> indicators,
+) async {
+  _expectReadable(tester);
+  final list = find
+      .descendant(
+        of: find.byKey(const PageStorageKey('indicators-panel')),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+  for (final indicator in indicators) {
+    final title = find.text(indicator.name!);
+    await tester.scrollUntilVisible(title, 250, scrollable: list);
+    await reach(tester, [title]);
+    _expectReadable(tester);
+  }
+  return list;
+}
+
+Future<void> _display(
+  WidgetTester tester,
+  FitConfig c,
+  List<Indicator> indicators,
+) async {
+  await _open(tester, c, indicators);
+  await tapVisible(tester, find.byKey(const ValueKey('display-indicators')));
+  _expectReadable(tester);
+  final close = find.byTooltip(inLanguage(c, 'Close', 'Fechar'));
+  await reach(tester, [close]);
+  await tester.scrollUntilVisible(
+    find.text(indicators.last.name!),
+    400,
+    scrollable: find.byType(Scrollable).last,
+    maxScrolls: 100,
+  );
+  _expectReadable(tester);
+  await reach(tester, [close]);
+}
+
 Future<WideApp> _removeFirst(WidgetTester tester, FitConfig c) async {
   final app = await _open(tester, c, _everyKind);
   final tile = find.byKey(ValueKey(_everyKind.first.id));
@@ -414,21 +481,15 @@ final _screens = <String, Future<void> Function(WidgetTester, FitConfig)>{
     _expectReadable(tester);
     await reach(tester, [find.text(inLanguage(c, 'Undo', 'Desfazer'))]);
   },
+  'Open and overdue indicators': (tester, c) async {
+    await _open(tester, c, _openAndOverdue);
+    await _readEveryTile(tester, _openAndOverdue);
+  },
+  'Open and overdue display mode': (tester, c) =>
+      _display(tester, c, _openAndOverdue),
   'Indicators panel': (tester, c) async {
     final app = await _open(tester, c, _everyKind);
-    _expectReadable(tester);
-    final list = find
-        .descendant(
-          of: find.byKey(const PageStorageKey('indicators-panel')),
-          matching: find.byType(Scrollable),
-        )
-        .first;
-    Finder title(int i) => find.text(_everyKind[i].name!);
-    for (var i = 0; i < _everyKind.length; i++) {
-      await tester.scrollUntilVisible(title(i), 250, scrollable: list);
-      await reach(tester, [title(i)]);
-      _expectReadable(tester);
-    }
+    final list = await _readEveryTile(tester, _everyKind);
     final menu = find.descendant(
       of: find.byType(IndicatorTile).last,
       matching: find.byTooltip(
@@ -578,21 +639,7 @@ final _screens = <String, Future<void> Function(WidgetTester, FitConfig)>{
     );
     _expectReadable(tester);
   },
-  'Indicators display mode': (tester, c) async {
-    await _open(tester, c, _everyKind);
-    await tapVisible(tester, find.byKey(const ValueKey('display-indicators')));
-    _expectReadable(tester);
-    final close = find.byTooltip(inLanguage(c, 'Close', 'Fechar'));
-    await reach(tester, [close]);
-    await tester.scrollUntilVisible(
-      find.text(_everyKind.last.name!),
-      400,
-      scrollable: find.byType(Scrollable).last,
-      maxScrolls: 100,
-    );
-    _expectReadable(tester);
-    await reach(tester, [close]);
-  },
+  'Indicators display mode': (tester, c) => _display(tester, c, _everyKind),
   'Past indicators': (tester, c) async {
     await _open(tester, c, _everyKind);
     await tapVisible(
