@@ -7,6 +7,7 @@ import 'package:app/app/dependencies/app_dependencies.dart';
 import 'package:app/domain/models/indicator.dart';
 import 'package:app/domain/use_cases/measure_indicators.dart';
 import 'package:app/ui/profile/widgets/profile_avatar.dart';
+import 'package:app/ui/indicators/widgets/indicator_grid.dart';
 import 'package:app/ui/core/widgets/desktop_header.dart';
 
 import '../desktop/wide_app.dart';
@@ -38,6 +39,42 @@ void main() {
       12,
     );
   });
+
+  testWidgets('customizing displays the indicators in a grid', (tester) async {
+    final app = WideApp()..panels.items.add(exampleOverview());
+    await app.pump(tester, size: const Size(1440, 900));
+    await app.go(tester, '/indicators');
+    await _tap(tester, find.widgetWithText(OutlinedButton, 'Customize'));
+    expect(find.byType(IndicatorGrid), findsWidgets);
+    expect(find.byType(ReorderableListView), findsNothing);
+    expect(find.text('Add indicator'), findsOneWidget);
+  });
+
+  for (final width in [840.0, 1280.0, 1920.0]) {
+    testWidgets('customizing preserves saved grid rows at $width', (
+      tester,
+    ) async {
+      final panel = exampleOverview();
+      final app = WideApp()
+        ..indicatorCalculator = examplePanelReadings
+        ..panels.items.add(panel);
+      await app.pump(tester, size: Size(width, 1080));
+      await app.go(tester, '/indicators');
+      List<Rect> rects() => [
+        for (final indicator in panel.indicators)
+          tester.getRect(find.byKey(ValueKey(indicator.id))),
+      ];
+      final saved = rects();
+      await _tap(tester, find.widgetWithText(OutlinedButton, 'Customize'));
+      final draft = rects();
+      for (var i = 0; i < saved.length; i++) {
+        expect(draft[i].width, closeTo(saved[i].width, .01));
+        for (var j = 0; j < saved.length; j++) {
+          expect(draft[i].top == draft[j].top, saved[i].top == saved[j].top);
+        }
+      }
+    });
+  }
 
   testWidgets('first visit offers the five templates without saving', (
     tester,

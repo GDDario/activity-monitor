@@ -43,6 +43,29 @@ class IndicatorStrings {
   }
 
   String get addIndicator => tr('Add indicator', 'Adicionar indicador');
+  String get indicatorLimit => tr(
+    'A panel can have up to 24 indicators.',
+    'Um painel pode ter até 24 indicadores.',
+  );
+  String moveEarlier(String name) =>
+      tr('Move $name earlier', 'Mover $name para antes');
+  String moveLater(String name) =>
+      tr('Move $name later', 'Mover $name para depois');
+  String changeSize(String name, bool wide) => wide
+      ? tr('Make $name small', 'Tornar $name pequeno')
+      : tr('Make $name wide', 'Tornar $name largo');
+  String editNamed(String name) => tr('Edit $name', 'Editar $name');
+  String optionsNamed(String name) =>
+      tr('Options for $name', 'Opções de $name');
+  String firstNamed(String name) =>
+      tr('Move $name to first', 'Mover $name para o início');
+  String lastNamed(String name) =>
+      tr('Move $name to last', 'Mover $name para o fim');
+  String removeNamed(String name) => tr('Remove $name', 'Remover $name');
+  String get moveToFirst => tr('Move to first', 'Mover para o início');
+  String get moveToLast => tr('Move to last', 'Mover para o fim');
+  String position(int index, int total) =>
+      tr('Position $index of $total', 'Posição $index de $total');
   String get indicatorOptions => tr('Indicator options', 'Opções do indicador');
   String get editIndicator => tr('Edit indicator', 'Editar indicador');
   String get removeIndicator => tr('Remove from panel', 'Remover do painel');
@@ -142,8 +165,6 @@ class IndicatorStrings {
   String get panelName => tr('Panel name', 'Nome do painel');
   String get templateIndicators =>
       tr('Indicators in this panel', 'Indicadores neste painel');
-  String get orderedIndicators =>
-      tr('Indicators, in order', 'Indicadores, em ordem');
   String get defaultPeriod => tr('Default period', 'Período padrão');
   String get defaultPeriodHelp => tr(
     'The panel opens with this period. Indicators with their own period keep it.',
@@ -153,10 +174,6 @@ class IndicatorStrings {
     'Enter a name with up to 60 characters.',
     'Digite um nome com até 60 caracteres.',
   );
-  String get moveUp => tr('Move up', 'Mover para cima');
-  String get moveDown => tr('Move down', 'Mover para baixo');
-  String get reorderIndicator =>
-      tr('Drag to reorder', 'Arraste para reordenar');
   String get whatToShow => tr('What to show', 'O que mostrar');
   String get from => tr('From', 'De');
   String get showAs => tr('Show as', 'Mostrar como');

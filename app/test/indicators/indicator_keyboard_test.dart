@@ -84,6 +84,15 @@ Future<void> _press(WidgetTester tester, String name) async {
 Future<void> _escape(WidgetTester tester) =>
     _key(tester, LogicalKeyboardKey.escape);
 
+Future<void> _removeCompleted(WidgetTester tester) async {
+  await _press(tester, 'Options for Completed tasks');
+  for (var i = 0; i < 4 && _focused() != 'Remove'; i++) {
+    await _key(tester, LogicalKeyboardKey.arrowDown);
+  }
+  expect(_focused(), 'Remove');
+  await _key(tester, LogicalKeyboardKey.enter);
+}
+
 void main() {
   testWidgets('Tab goes from the header to the switcher, menus and tiles', (
     tester,
@@ -138,18 +147,29 @@ void main() {
     ]);
   });
 
-  testWidgets('Tab goes through Customize before its footer', (tester) async {
+  testWidgets('Tab goes through the header before the tile controls', (
+    tester,
+  ) async {
     await _open(tester);
     await _press(tester, 'Customize');
     final stops = await _tabStops(tester);
-    expect(stops.take(4), ['Close', 'Move down', 'Edit', 'Remove']);
-    expect(stops.sublist(stops.length - 5), [
-      'Add indicator',
-      '',
-      'Day',
-      'Cancel',
-      'Save panel',
+    expect(
+      stops,
+      containsAllInOrder(<String>[
+        'Cancel',
+        'Save panel',
+        'Move Completed tasks later',
+        'Edit Completed tasks',
+        'Add indicator',
+      ]),
+    );
+    expect(stops.skip(stops.indexOf('Options for Completed tasks')).take(4), [
+      'Options for Completed tasks',
+      'Move Completed tasks later',
+      'Make Completed tasks wide',
+      'Edit Completed tasks',
     ]);
+    expect(stops.last, 'Add indicator');
   });
 
   testWidgets('Tab goes down Add indicator', (tester) async {
@@ -202,16 +222,16 @@ void main() {
     await _open(tester);
     await _press(tester, 'Customize');
     await _press(tester, 'Add indicator');
-    expect(find.byType(Dialog), findsNWidgets(2));
+    expect(find.byType(Dialog), findsOneWidget);
     // The open menu is the top layer.
     await _press(tester, 'Completed tasks');
     final options = find.text('Sessions');
     expect(options, findsOneWidget);
     await _escape(tester);
     expect(options, findsNothing);
-    expect(find.byType(Dialog), findsNWidgets(2));
-    await _escape(tester);
     expect(find.byType(Dialog), findsOneWidget);
+    await _escape(tester);
+    expect(find.byType(Dialog), findsNothing);
     expect(_focused(), 'Add indicator');
     await _escape(tester);
     expect(find.byType(Dialog), findsNothing);
@@ -220,19 +240,19 @@ void main() {
   testWidgets('Escape on the discard question keeps editing', (tester) async {
     await _open(tester);
     await _press(tester, 'Customize');
-    await _press(tester, 'Remove');
+    await _removeCompleted(tester);
     await _escape(tester);
     expect(find.text('Discard unsaved changes?'), findsOneWidget);
     await _escape(tester);
     expect(find.text('Discard unsaved changes?'), findsNothing);
-    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.text('Customize panel'), findsOneWidget);
   });
 
   testWidgets('removing a row moves the focus to the next one', (tester) async {
     await _open(tester);
     await _press(tester, 'Customize');
-    await _press(tester, 'Remove');
-    expect(_focused(), 'Remove');
+    await _removeCompleted(tester);
+    expect(_focused(), 'Options for Completion rate');
     await _escape(tester);
     expect(find.text('Discard unsaved changes?'), findsOneWidget);
   });
@@ -250,7 +270,7 @@ void main() {
     app.panels.changed.add('overview');
     await tester.pumpAndSettle();
     await _press(tester, 'Customize');
-    await _press(tester, 'Remove');
+    await _removeCompleted(tester);
     expect(_focused(), 'Add indicator');
   });
 
@@ -259,8 +279,8 @@ void main() {
   ) async {
     await _open(tester);
     await _press(tester, 'Customize');
-    await _press(tester, 'Move up');
-    expect(_focused(), 'Move down');
+    await _press(tester, 'Move Completion rate earlier');
+    expect(_focused(), 'Move Completion rate later');
     await _escape(tester);
     expect(find.text('Discard unsaved changes?'), findsOneWidget);
   });
@@ -270,11 +290,11 @@ void main() {
   ) async {
     await _open(tester);
     await _press(tester, 'Customize');
-    await _press(tester, 'Move down');
+    await _press(tester, 'Move Completed tasks later');
     for (var i = 1; i < 6; i++) {
       await _key(tester, LogicalKeyboardKey.enter);
     }
-    expect(_focused(), 'Move up');
+    expect(_focused(), 'Move Completed tasks earlier');
   });
 
   testWidgets('Escape still closes a dialog after Reload is gone', (
@@ -282,7 +302,7 @@ void main() {
   ) async {
     final app = await _open(tester);
     await _press(tester, 'Customize');
-    await _press(tester, 'Move down');
+    await _press(tester, 'Move Completed tasks later');
     final panel = app.panels.items.first;
     app.panels.items[0] = IndicatorPanel(
       id: panel.id,
@@ -300,10 +320,10 @@ void main() {
   testWidgets('a row editor returns to its Edit button', (tester) async {
     await _open(tester);
     await _press(tester, 'Customize');
-    await _press(tester, 'Edit');
-    expect(find.byType(Dialog), findsNWidgets(2));
+    await _press(tester, 'Edit Completed tasks');
+    expect(find.byType(Dialog), findsOneWidget);
     await _escape(tester);
-    expect(_focused(), 'Edit');
+    expect(_focused(), 'Edit Completed tasks');
   });
 
   testWidgets('a tile menu closes with Escape back to its button', (
@@ -368,7 +388,7 @@ void main() {
   ) async {
     final app = await _open(tester);
     await _press(tester, 'Customize');
-    await _press(tester, 'Move down');
+    await _press(tester, 'Move Completed tasks later');
     await _key(tester, LogicalKeyboardKey.enter);
     await _press(tester, 'Save panel');
     expect(

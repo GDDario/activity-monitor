@@ -68,8 +68,13 @@ class IndicatorsViewModel extends ChangeNotifier {
   PanelEditorViewModel newPanelEditor() =>
       PanelEditorViewModel.create(repository, newId());
 
-  PanelEditorViewModel editPanel(IndicatorPanel panel) =>
-      PanelEditorViewModel(repository, panel);
+  PanelEditorViewModel editPanel(IndicatorPanel panel) => PanelEditorViewModel(
+    repository,
+    panel,
+    loader: loader,
+    viewed: viewedPeriodFor(panel),
+    readings: panel.id == _selectedId ? _readings ?? const [] : const [],
+  );
 
   Future<IndicatorChoices> loadEditorChoices() => IndicatorChoices.load(loader);
 

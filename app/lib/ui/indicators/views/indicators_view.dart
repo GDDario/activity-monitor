@@ -39,12 +39,14 @@ enum _PanelAction { create, customize, duplicate, moveLeft, moveRight, delete }
 
 class _IndicatorsViewState extends ConsumerState<IndicatorsView> {
   final _displayFocus = FocusNode();
+  final _customizeFocus = FocusNode();
   bool _writing = false;
   String? _writeFailure;
 
   @override
   void dispose() {
     _displayFocus.dispose();
+    _customizeFocus.dispose();
     super.dispose();
   }
 
@@ -158,8 +160,18 @@ class _IndicatorsViewState extends ConsumerState<IndicatorsView> {
             ? const ValueKey('indicators-templates')
             : const PageStorageKey('indicators-panel'),
         padding: wide
-            ? EdgeInsets.fromLTRB(32, panel == null ? 24 : 16, 32, 40)
-            : const EdgeInsets.fromLTRB(16, 8, 16, 28),
+            ? EdgeInsets.fromLTRB(
+                indicatorWidePadding,
+                panel == null ? 24 : 16,
+                indicatorWidePadding,
+                40,
+              )
+            : const EdgeInsets.fromLTRB(
+                indicatorCompactPadding,
+                8,
+                indicatorCompactPadding,
+                28,
+              ),
         children: [
           if (!wide)
             Padding(
@@ -235,6 +247,7 @@ class _IndicatorsViewState extends ConsumerState<IndicatorsView> {
           writing: _writing,
           onNewPanel: widget.onNewPanel,
           onCustomize: editPanel,
+          customizeFocus: _customizeFocus,
           onAction: (action) => _panelAction(action, model, panel),
           onSelect: (id) {
             if (_writeFailure != null) setState(() => _writeFailure = null);
@@ -339,6 +352,7 @@ class _PanelSwitcher extends StatelessWidget {
     required this.writing,
     required this.onNewPanel,
     required this.onCustomize,
+    required this.customizeFocus,
     required this.onAction,
     required this.onSelect,
   });
@@ -347,6 +361,7 @@ class _PanelSwitcher extends StatelessWidget {
   final IndicatorPanel panel;
   final bool wide, writing;
   final VoidCallback? onNewPanel, onCustomize;
+  final FocusNode customizeFocus;
   final ValueChanged<_PanelAction> onAction;
   final ValueChanged<String> onSelect;
 
@@ -366,7 +381,13 @@ class _PanelSwitcher extends StatelessWidget {
             child: _PanelDates(model),
           ),
           OutlinedButton.icon(
-            onPressed: onCustomize,
+            focusNode: customizeFocus,
+            onPressed: onCustomize == null
+                ? null
+                : () {
+                    customizeFocus.requestFocus();
+                    onCustomize!();
+                  },
             icon: const Icon(Icons.edit_outlined, size: 18),
             label: Text(strings.customize),
           ),

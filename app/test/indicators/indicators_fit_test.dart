@@ -18,14 +18,22 @@ import '../helpers/indicator_panel_fixture.dart';
 /// doubled in both languages where there is the least room.
 const _cases = [
   (size: Size(320, 640), pt: false, dark: false, scale: 2.0),
+  (size: Size(320, 640), pt: false, dark: true, scale: 2.0),
+  (size: Size(320, 640), pt: true, dark: false, scale: 2.0),
   (size: Size(320, 640), pt: true, dark: true, scale: 2.0),
   (size: Size(390, 844), pt: false, dark: true, scale: 1.0),
   (size: Size(390, 844), pt: true, dark: false, scale: 2.0),
   (size: Size(840, 600), pt: false, dark: false, scale: 2.0),
+  (size: Size(840, 600), pt: false, dark: true, scale: 2.0),
+  (size: Size(840, 600), pt: true, dark: false, scale: 2.0),
   (size: Size(840, 600), pt: true, dark: true, scale: 2.0),
   (size: Size(1280, 720), pt: false, dark: true, scale: 2.0),
+  (size: Size(1280, 720), pt: false, dark: false, scale: 2.0),
+  (size: Size(1280, 720), pt: true, dark: true, scale: 2.0),
   (size: Size(1280, 720), pt: true, dark: false, scale: 1.0),
   (size: Size(1920, 1080), pt: false, dark: false, scale: 1.0),
+  (size: Size(1920, 1080), pt: false, dark: true, scale: 1.0),
+  (size: Size(1920, 1080), pt: true, dark: false, scale: 2.0),
   (size: Size(1920, 1080), pt: true, dark: true, scale: 2.0),
 ];
 
@@ -328,18 +336,27 @@ final _screens = <String, Future<void> Function(WidgetTester, FitConfig)>{
     ]);
     await _panelAction(tester, c, 'Customize', 'Personalizar');
     _expectReadable(tester);
-    final remove = _inDialog(
-      find.byTooltip(inLanguage(c, 'Remove', 'Remover')),
+    final menus = find.byWidgetPredicate(
+      (widget) =>
+          widget is IconButton &&
+          (widget.tooltip?.startsWith(
+                inLanguage(c, 'Options for row ', 'Opções de row '),
+              ) ??
+              false),
     );
     await reach(tester, [
-      _inDialog(find.byType(TextFormField)),
-      remove.first,
-      remove.last,
+      find.byType(TextFormField),
+      menus.first,
+      menus.last,
       buttonLabelled(inLanguage(c, 'Add indicator', 'Adicionar indicador')),
       buttonLabelled(inLanguage(c, 'Save panel', 'Salvar painel')),
     ]);
-    await tapVisible(tester, remove.last);
-    await tapVisible(tester, _inDialog(find.byIcon(Icons.close)));
+    await tapVisible(tester, menus.last);
+    await tapVisible(tester, find.text(inLanguage(c, 'Remove', 'Remover')));
+    await tapVisible(
+      tester,
+      buttonLabelled(inLanguage(c, 'Cancel', 'Cancelar')),
+    );
     _expectReadable(tester);
     await reach(tester, [
       buttonLabelled(inLanguage(c, 'Keep editing', 'Continuar editando')),
@@ -351,9 +368,7 @@ final _screens = <String, Future<void> Function(WidgetTester, FitConfig)>{
     await _panelAction(tester, c, 'Customize', 'Personalizar');
     await tapVisible(
       tester,
-      _inDialog(
-        buttonLabelled(inLanguage(c, 'Add indicator', 'Adicionar indicador')),
-      ),
+      buttonLabelled(inLanguage(c, 'Add indicator', 'Adicionar indicador')),
     );
     _expectReadable(tester);
     await reach(tester, [

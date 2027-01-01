@@ -136,9 +136,14 @@ the navigation of REQ-DSK-001 and of the compact drawer.
     its measure and source, which the user MAY replace, and a size: small or wide.
     Ranking, List and Over the period are wide.
 14. **REQ-IND-014 — Customizing:** Users MUST be able to add, edit, order and remove
-    indicators, with the keyboard as well as by dragging. While an indicator is
-    being chosen, a preview MUST show its real values. Changes MUST be saved
-    together, or discarded together after a confirmation.
+    indicators with the keyboard using controls on a full-window panel grid. The
+    grid MUST match the saved panel in the same window and show live calculated
+    values for draft indicators. The indicator editor MUST preview real values.
+    Each tile MUST offer earlier, later, size where allowed, edit, move to first,
+    move to last and remove. Movement MUST preserve focus and announce the new
+    position. Controls MUST name their indicator. The last tile MUST add an
+    indicator and explain the limit when disabled. Changes MUST be saved together,
+    or discarded together after a confirmation.
 15. **REQ-IND-015 — Limits:** Panel and indicator names are trimmed, nonblank and at
     most 60 characters. A panel MUST have at most 24 indicators; there MUST be at
     most 30 panels. A panel MAY be empty and then invites adding an indicator.
@@ -331,6 +336,26 @@ Given a goal of 30 with 1 reached in its current period
 When its One goal indicator is changed from Progress to Number
 Then it shows 1, with "1 of 30" as its detail, and no percentage or ring, also after a restart
 And changing it back to Progress shows 3%
+
+AC-IND-022
+Given seven indicators with mixed sizes at window widths 840, 1280 and 1920
+When the panel is customized
+Then the indicators occupy the same rows as in the saved panel
+
+AC-IND-023
+Given seven indicators
+When the last is moved to first and the panel is saved
+Then this takes four actions including Customize and Save
+And changing a small tile to wide takes three actions including Customize and Save
+
+AC-IND-024
+Given a tile is moved or resized
+Then focus stays on that tile and its position is announced
+And its controls name the indicator
+
+AC-IND-025
+Given a new or edited draft indicator
+Then its real calculated value appears before the panel is saved
 ```
 
 ## Out of scope

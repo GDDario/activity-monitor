@@ -160,6 +160,29 @@ include Number.
 - [x] Add the tile to the fit matrix.
 - [x] Pass the quality gates.
 
+## Task 9: Customize on the panel grid
+
+**What to build:** A full-window editor using the saved panel grid, live draft
+values and accessible tile controls. New panels retain their dialog.
+**Files likely affected:** `app/lib/ui/indicators/`, `app/test/indicators/`,
+localizations and the design reference.
+**Acceptance criteria:** AC-IND-012, 013, 014, 019, 022, 023, 024 and 025.
+**Dependencies:** Tasks 4 and 5
+
+- [x] Test matching rows at 840, 1280 and 1920 pixels with mixed tile sizes.
+- [x] Test move-to-first and size action counts, focus, announcements and names.
+- [x] Test new and edited readings, activity updates and stale result rejection.
+- [x] Test the 24-indicator limit, save, discard, conflict and system Back.
+- [x] Test the fit matrix in both languages and themes, including 320 pixels with
+      doubled text, and preserve the existing editor and keyboard coverage.
+- [x] Calculate draft readings from the shared use case when the panel refreshes;
+      keep prior readings on failure and avoid recalculation for order and size.
+- [x] Open existing panels on a full-window route with pinned actions, notices,
+      matching grid width and a separate add row; retain the New panel dialog.
+- [x] Provide accessible movement, size, edit and removal controls with focus
+      restoration and position announcements.
+- [x] Run the quality gates and check the implementation against the specification.
+
 ## Review checkpoint
 
 Before relying on the numbers, use the Overview panel for a few days beside Progress

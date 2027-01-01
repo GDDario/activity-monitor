@@ -60,10 +60,26 @@ void main() {
     final semantics = tester.ensureSemantics();
     final app = await _open(tester);
     await _tap(tester, find.text('Customize'));
-    await _tap(tester, find.byTooltip('Move down').first);
+    await _tap(tester, find.byTooltip('Move Completed tasks later'));
     app.panels.failure = 'storageUnavailable';
     await _tap(tester, find.widgetWithText(FilledButton, 'Save panel'));
     _expectAnnounced(tester, 'Could not save the change. Try again.');
+    semantics.dispose();
+  });
+
+  testWidgets('tile menu actions name the indicator to screen readers', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await _open(tester);
+    await _tap(tester, find.text('Customize'));
+    await _tap(tester, find.byTooltip('Options for Completed tasks'));
+    expect(find.text('Move to last'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Move Completed tasks to last'),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel('Remove Completed tasks'), findsOneWidget);
     semantics.dispose();
   });
 

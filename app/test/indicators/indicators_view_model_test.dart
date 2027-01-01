@@ -176,6 +176,51 @@ void main() {
     expect(model.calculatedAt, calculated);
   });
 
+  test('a late draft reading cannot overwrite a changed period', () async {
+    final original = panel('a');
+    final late = Completer<List<IndicatorReading>>();
+    final started = Completer<IndicatorCalculation>();
+    calculate = (input) {
+      started.complete(input);
+      return late.future;
+    };
+    final editor = model.editPanel(original);
+    addTearDown(editor.dispose);
+    unawaited(editor.refresh());
+    final old = await started.future;
+    calculate = (input) async => calculateIndicators(input);
+    editor.setPeriod(IndicatorPeriod.year);
+    await pumpEventQueue();
+    final current = editor.readings[original.indicators.single.id];
+    expect(current?.span.period, IndicatorPeriod.year);
+    late.complete(calculateIndicators(old));
+    await pumpEventQueue();
+    expect(editor.readings[original.indicators.single.id], same(current));
+  });
+
+  test('moving and resizing a draft do not recalculate its readings', () async {
+    var calls = 0;
+    calculate = (input) async {
+      calls++;
+      return calculateIndicators(input);
+    };
+    final draft = model.editPanel(panel('a'));
+    addTearDown(draft.dispose);
+    await draft.refresh();
+    final before = calls;
+    final reading = draft.readings.values.single;
+    draft.setWide(draft.indicators.single.id, true);
+    draft.move(0, 0);
+    await pumpEventQueue();
+    expect(calls, before);
+    expect(draft.readings.values.single, same(reading));
+    final previous = draft.readings;
+    draft.remove(draft.indicators.single.id);
+    expect(draft.readings, isEmpty);
+    expect(previous, hasLength(1));
+    expect(calls, before);
+  });
+
   testWidgets('the panel recalculates when the next day begins', (
     tester,
   ) async {

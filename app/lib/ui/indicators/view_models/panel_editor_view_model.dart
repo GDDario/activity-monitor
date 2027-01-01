@@ -1,19 +1,36 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import 'package:app/data/repositories/indicator_repository.dart';
 import 'package:app/domain/models/indicator.dart';
 import 'package:app/domain/models/panel_template.dart';
+import 'package:app/domain/use_cases/load_indicators.dart';
+import 'package:app/domain/use_cases/measure_indicators.dart';
 
 class PanelEditorViewModel extends ChangeNotifier {
-  PanelEditorViewModel(this._repository, IndicatorPanel original)
-    : id = original.id {
+  PanelEditorViewModel(
+    this._repository,
+    IndicatorPanel original, {
+    this.loader,
+    IndicatorPeriod? viewed,
+    List<IndicatorReading> readings = const [],
+  }) : id = original.id,
+       _viewed = viewed ?? original.period,
+       _readings = Map.unmodifiable({
+         for (final reading in readings) reading.indicator.id: reading,
+       }) {
     _fill(original);
   }
 
-  PanelEditorViewModel.create(this._repository, this.id);
+  PanelEditorViewModel.create(this._repository, this.id)
+    : loader = null,
+      _viewed = IndicatorPeriod.week,
+      _readings = const {};
 
   final IndicatorRepository _repository;
   final String id;
+  final LoadIndicators? loader;
   IndicatorPanel? _original;
   PanelTemplate? _template;
   PanelTemplate? _initialTemplate;
@@ -25,6 +42,10 @@ class PanelEditorViewModel extends ChangeNotifier {
   bool _disposed = false;
   String? _failure, _reloadFailure;
   bool _nameInvalid = false;
+  IndicatorPeriod _viewed;
+  Map<String, IndicatorReading> _readings;
+  int _readingSequence = 0;
+  bool _readingsUnavailable = false;
 
   bool get creating => _original == null;
   PanelTemplate? get template => _template;
@@ -36,6 +57,9 @@ class PanelEditorViewModel extends ChangeNotifier {
   String? get failure => _failure;
   String? get reloadFailure => _reloadFailure;
   bool get nameInvalid => _nameInvalid;
+  IndicatorPeriod get viewed => _viewed;
+  Map<String, IndicatorReading> get readings => _readings;
+  bool get readingsUnavailable => _readingsUnavailable;
   bool get needsReload => _failure == 'conflict' || _failure == 'notFound';
   bool get dirty => switch (_original) {
     final original? =>
@@ -44,6 +68,26 @@ class PanelEditorViewModel extends ChangeNotifier {
           !listEquals(indicators, original.indicators),
     null => _nameEdited || _template != _initialTemplate,
   };
+
+  Future<void> refresh() async {
+    final loader = this.loader;
+    if (loader == null || _disposed) return;
+    final sequence = ++_readingSequence;
+    try {
+      final result = await loader.execute(indicators, _viewed);
+      if (_disposed || sequence != _readingSequence) return;
+      final ids = indicators.map((item) => item.id).toSet();
+      _readings = Map.unmodifiable({
+        for (final reading in result.readings)
+          if (ids.contains(reading.indicator.id)) reading.indicator.id: reading,
+      });
+      _readingsUnavailable = false;
+    } catch (_) {
+      if (_disposed || sequence != _readingSequence) return;
+      _readingsUnavailable = true;
+    }
+    _notify();
+  }
 
   void chooseTemplate(
     PanelTemplate? template,
@@ -74,6 +118,8 @@ class PanelEditorViewModel extends ChangeNotifier {
   void setPeriod(IndicatorPeriod period) {
     if (_busy) return;
     _period = period;
+    _viewed = period;
+    unawaited(refresh());
     _notify();
   }
 
@@ -88,12 +134,37 @@ class PanelEditorViewModel extends ChangeNotifier {
       next[index] = indicator;
     }
     _indicators = List.unmodifiable(next);
+    _readings = Map.unmodifiable(Map.of(_readings)..remove(indicator.id));
+    unawaited(refresh());
+    _notify();
+  }
+
+  void setWide(String id, bool wide) {
+    if (_busy) return;
+    final index = indicators.indexWhere((item) => item.id == id);
+    if (index < 0) return;
+    final item = indicators[index];
+    if (item.wide == wide || requiresWideIndicator(item.view)) return;
+    final next = [...indicators];
+    next[index] = Indicator(
+      id: item.id,
+      measure: item.measure,
+      source: item.source,
+      view: item.view,
+      period: item.period,
+      wide: wide,
+      name: item.name,
+      fieldTypeId: item.fieldTypeId,
+      fieldId: item.fieldId,
+    );
+    _indicators = List.unmodifiable(next);
     _notify();
   }
 
   void remove(String id) {
     if (_busy) return;
     _indicators = List.unmodifiable(indicators.where((item) => item.id != id));
+    _readings = Map.unmodifiable(Map.of(_readings)..remove(id));
     _notify();
   }
 
@@ -148,6 +219,8 @@ class PanelEditorViewModel extends ChangeNotifier {
         return false;
       }
       _fill(latest);
+      _viewed = latest.period;
+      unawaited(refresh());
       return true;
     } catch (_) {
       _reloadFailure = 'storageUnavailable';

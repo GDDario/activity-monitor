@@ -8,6 +8,7 @@ import 'package:app/ui/indicators/indicator_strings.dart';
 import 'package:app/ui/indicators/view_models/indicators_view_model.dart';
 import 'package:app/ui/indicators/view_models/panel_editor_view_model.dart';
 import 'package:app/ui/indicators/views/indicator_editor_sheet.dart';
+import 'package:app/ui/indicators/views/panel_customize_view.dart';
 import 'package:app/ui/indicators/views/panel_editor_sheet.dart';
 
 Future<void> openNewIndicatorPanel(
@@ -45,25 +46,43 @@ Future<void> openCustomizeIndicatorPanel(
   IndicatorPanel panel,
 ) async {
   final model = panels.editPanel(panel);
-  final viewed = panels.viewedPeriodFor(panel);
+  var calculatedAt = panels.calculatedAt;
+  var unavailable = panels.unavailable;
+  void updateReadings() {
+    final updated = panels.calculatedAt;
+    final failed = panels.unavailable;
+    if (updated != calculatedAt || failed && !unavailable) {
+      unawaited(model.refresh());
+    }
+    calculatedAt = updated;
+    unavailable = failed;
+  }
+
+  panels.addListener(updateReadings);
+  unawaited(model.refresh());
   try {
-    await showDialog<IndicatorPanel>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => PanelEditorSheet(
-        model: model,
-        newId: panels.newId,
-        loadChoices: panels.loadEditorChoices,
-        openIndicator: (dialog, period, original) => _openIndicator(
-          dialog,
-          panels,
-          period: period,
-          viewed: viewed,
-          original: original,
+    final focus = FocusManager.instance.primaryFocus;
+    await Navigator.of(context, rootNavigator: true).push<IndicatorPanel>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => PanelCustomizeView(
+          model: model,
+          loadChoices: panels.loadEditorChoices,
+          openIndicator: (dialog, period, original) => _openIndicator(
+            dialog,
+            panels,
+            period: period,
+            viewed: model.viewed,
+            original: original,
+          ),
         ),
       ),
     );
+    if (context.mounted && (focus?.context?.mounted ?? false)) {
+      focus!.requestFocus();
+    }
   } finally {
+    panels.removeListener(updateReadings);
     model.dispose();
   }
 }
