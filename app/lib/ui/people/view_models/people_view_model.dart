@@ -143,6 +143,7 @@ class PersonEditorState {
 }
 
 class PersonEditorViewModel extends ChangeNotifier {
+  Person? savedPerson;
   PersonEditorViewModel(this.repository, PersonDraft draft)
     : _state = PersonEditorState(draft: draft);
   final PeopleRepository repository;
@@ -190,6 +191,7 @@ class PersonEditorViewModel extends ChangeNotifier {
       result = const PeopleResult.error(PeopleFailure.storageUnavailable);
     }
     if (_disposed) return false;
+    savedPerson = result.value;
     _state = PersonEditorState(
       draft: state.draft,
       saved: result.isSuccess,

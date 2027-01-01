@@ -1,12 +1,16 @@
+import '../../core/widgets/loaders.dart';
+
 import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:app/domain/models/task.dart';
+import 'package:app/domain/models/person.dart';
 import 'package:app/domain/use_cases/build_people_directory.dart';
 import 'package:app/ui/people/people_localizations.dart';
 import 'package:app/ui/tasks/view_models/task_editor_view_model.dart';
 
 class TaskCompanionSelector extends StatefulWidget {
-  const TaskCompanionSelector({super.key, required this.model});
+  const TaskCompanionSelector({super.key, required this.model, this.create});
+  final Future<Person?> Function()? create;
   final TaskEditorViewModel model;
   @override
   State<TaskCompanionSelector> createState() => _TaskCompanionSelectorState();
@@ -14,6 +18,19 @@ class TaskCompanionSelector extends StatefulWidget {
 
 class _TaskCompanionSelectorState extends State<TaskCompanionSelector> {
   String query = '';
+  bool creating = false;
+  Future<void> createPerson() async {
+    setState(() => creating = true);
+    try {
+      final person = await widget.create!();
+      if (!mounted || person == null) return;
+      setState(() => query = '');
+      await widget.model.includePerson(person);
+    } finally {
+      if (mounted) setState(() => creating = false);
+    }
+  }
+
   bool expanded = false;
   @override
   Widget build(BuildContext context) {
@@ -74,65 +91,89 @@ class _TaskCompanionSelectorState extends State<TaskCompanionSelector> {
             l.text('taskWide'),
             style: Theme.of(context).textTheme.bodySmall,
           ),
-          if (model.peopleLoading)
-            const LinearProgressIndicator()
-          else if (model.peopleFailure != null) ...[
-            Text(l.text('unavailable')),
-            TextButton(
-              onPressed: model.refreshPeople,
-              child: Text(l.text('reload')),
-            ),
-            if (selected.isNotEmpty)
-              Text(
-                '${l.text('selected')}: ${selected.map((p) => p.name).join(', ')}',
+          if (widget.create != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                icon: const Icon(Icons.person_add_outlined),
+                label: Text(l.text('create')),
+                onPressed: creating || model.peopleLoading || !model.canEdit
+                    ? null
+                    : createPerson,
               ),
-          ] else if (model.people.isEmpty)
-            Text(l.text('noPeople'))
-          else ...[
-            const SizedBox(height: 12),
-            TextField(
-              decoration: InputDecoration(
-                labelText: l.text('selectPeople'),
-                prefixIcon: const Icon(Icons.search),
-              ),
-              onChanged: (v) => setState(() => query = v),
             ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+          LoadingRegion(
+            loading: model.peopleLoading,
+            label: l.text('loadingPeople'),
+            placeholder: const LoadingRows(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final p in model.people.where(
-                  (p) =>
-                      peopleSearchKey(p.name).contains(peopleSearchKey(query)),
-                ))
-                  FilterChip(
-                    key: ValueKey('companion-${p.id}'),
-                    label: Text(p.name),
-                    materialTapTargetSize: MaterialTapTargetSize.padded,
-                    labelStyle: TextStyle(
-                      color: selected.any((s) => s.id == p.id)
-                          ? ActivityPalette.of(context).onPrimary
-                          : Theme.of(context).colorScheme.primary,
-                    ),
-                    selectedColor: Theme.of(context).colorScheme.primary,
-                    checkmarkColor: ActivityPalette.of(context).onPrimary,
-                    selected: selected.any((s) => s.id == p.id),
-                    onSelected: !model.canEdit
-                        ? null
-                        : (on) {
-                            final next = selected
-                                .where((s) => s.id != p.id)
-                                .toList();
-                            if (on) next.add(TaskParticipant(p.id, p.name));
-                            model.change(
-                              model.state.draft.copyWith(participants: next),
-                            );
-                          },
+                if (model.peopleFailure != null) ...[
+                  Text(l.text('unavailable')),
+                  TextButton(
+                    onPressed: model.refreshPeople,
+                    child: Text(l.text('reload')),
                   ),
+                  if (selected.isNotEmpty)
+                    Text(
+                      '${l.text('selected')}: ${selected.map((p) => p.name).join(', ')}',
+                    ),
+                ] else if (model.people.isEmpty)
+                  Text(l.text('noPeople'))
+                else ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    decoration: InputDecoration(
+                      labelText: l.text('selectPeople'),
+                      prefixIcon: const Icon(Icons.search),
+                    ),
+                    onChanged: (v) => setState(() => query = v),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final p in model.people.where(
+                        (p) =>
+                            peopleSearchKey(p.name)
+                                .contains(peopleSearchKey(query)),
+                      ))
+                        FilterChip(
+                          key: ValueKey('companion-${p.id}'),
+                          label: Text(p.name),
+                          materialTapTargetSize: MaterialTapTargetSize.padded,
+                          labelStyle: TextStyle(
+                            color: selected.any((s) => s.id == p.id)
+                                ? ActivityPalette.of(context).onPrimary
+                                : Theme.of(context).colorScheme.primary,
+                          ),
+                          selectedColor: Theme.of(context).colorScheme.primary,
+                          checkmarkColor: ActivityPalette.of(context).onPrimary,
+                          selected: selected.any((s) => s.id == p.id),
+                          onSelected: !model.canEdit
+                              ? null
+                              : (on) {
+                                  final next = selected
+                                      .where((s) => s.id != p.id)
+                                      .toList();
+                                  if (on) {
+                                    next.add(TaskParticipant(p.id, p.name));
+                                  }
+                                  model.change(
+                                    model.state.draft.copyWith(
+                                      participants: next,
+                                    ),
+                                  );
+                                },
+                        ),
+                    ],
+                  ),
+                ],
               ],
             ),
-          ],
+          ),
         ],
       ],
     );

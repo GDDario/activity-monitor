@@ -1,3 +1,6 @@
+import 'package:app/app/dependencies/app_dependencies.dart';
+import 'package:app/domain/models/calendar_data.dart';
+
 import 'helpers/profile_ready.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -80,7 +83,12 @@ void main() {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(
       ProviderScope(
-        overrides: profileReadyOverrides(),
+        overrides: [
+          ...profileReadyOverrides(),
+          calendarDataProvider.overrideWith(
+            (_) async => const CalendarData([], []),
+          ),
+        ],
         child: const ActivityMonitorApp(),
       ),
     );

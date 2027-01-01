@@ -5,6 +5,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest.dart' as zones;
 import 'package:timezone/timezone.dart' as tz;
+import 'package:app/data/services/notification_text.dart';
 import 'package:app/domain/models/task_reminder.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 
@@ -26,8 +27,11 @@ abstract class LocalNotificationService {
 }
 
 class NativeLocalNotificationService implements LocalNotificationService {
-  NativeLocalNotificationService({FlutterLocalNotificationsPlugin? plugin})
-    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+  NativeLocalNotificationService({
+    FlutterLocalNotificationsPlugin? plugin,
+    this.onBackgroundAction,
+  }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+  final DidReceiveBackgroundNotificationResponseCallback? onBackgroundAction;
   final FlutterLocalNotificationsPlugin _plugin;
   final _taps = StreamController<String>.broadcast();
   Future<void>? _ready;
@@ -49,6 +53,7 @@ class NativeLocalNotificationService implements LocalNotificationService {
           requestSoundPermission: false,
         ),
       ),
+      onDidReceiveBackgroundNotificationResponse: onBackgroundAction,
       onDidReceiveNotificationResponse: (response) {
         final payload = response.payload;
         if (payload != null) _taps.add(payload);
@@ -87,7 +92,11 @@ class NativeLocalNotificationService implements LocalNotificationService {
       rethrow;
     }
     final zone = await FlutterTimezone.getLocalTimezone();
-    tz.setLocalLocation(tz.getLocation(zone.identifier));
+    // Android's default GMT alias is absent from the bundled IANA subset.
+    tz.setLocalLocation(switch (zone.identifier) {
+      'GMT' || 'Etc/GMT' || 'UTC' || 'Etc/UTC' => tz.UTC,
+      _ => tz.getLocation(zone.identifier),
+    });
     final android = _plugin
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
@@ -144,10 +153,8 @@ class NativeLocalNotificationService implements LocalNotificationService {
     required bool precise,
   }) async {
     final start = tz.TZDateTime.from(reminder.startAt, tz.local);
-    final date =
-        '${start.year}-${start.month.toString().padLeft(2, '0')}-${start.day.toString().padLeft(2, '0')}';
-    final time =
-        '${start.hour.toString().padLeft(2, '0')}:${start.minute.toString().padLeft(2, '0')}';
+    final date = notificationDate(start, pt: pt);
+    final time = notificationTime(start, pt: pt);
     await _plugin.zonedSchedule(
       id: id,
       title: reminder.title,

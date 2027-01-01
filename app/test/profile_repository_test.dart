@@ -107,7 +107,7 @@ void main() {
     expect(result['failure'], 'storageUnavailable');
     expect((await repo.load()).value!.name.value, 'Robin');
     final db = sqlite3.open(path);
-    expect(db.select('PRAGMA user_version').single.values.single, 2);
+    expect(db.select('PRAGMA user_version').single.values.single, 3);
     db.close();
   });
   test(

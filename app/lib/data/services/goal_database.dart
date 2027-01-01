@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'package:app/data/services/database/database_request.dart';
+import 'package:app/data/services/database/task_database_operations.dart';
 
 /// Goal rows in the application database, read and written in a worker.
 ///
@@ -29,6 +30,7 @@ Map<String, Object?> _worker(Map<String, Object?> r) =>
         case 'load':
           result = {'goals': _load(db, r)};
         case 'save':
+          _saveNewTasks(db, r['newTasks'] as List? ?? const []);
           _save(db, r);
         case 'delete':
           _expectRevision(db, r['id'] as String, r['expected'] as int);
@@ -38,6 +40,22 @@ Map<String, Object?> _worker(Map<String, Object?> r) =>
       }
       return result;
     });
+
+/// Creates the tasks drafted with a goal in the goal's own transaction, so
+/// that neither is stored without the other.
+void _saveNewTasks(Database db, List<Object?> tasks) {
+  try {
+    for (final task in tasks) {
+      commitTaskSave(
+        db,
+        Map<String, Object?>.from(task as Map),
+        manageTransaction: false,
+      );
+    }
+  } on TaskDatabaseConflict catch (e) {
+    throw DatabaseRejection(e.code, e.fields);
+  }
+}
 
 /// Goals oldest first, narrowed by `id` or linked `taskId` when given.
 List<Map<String, Object?>> _load(Database db, Map<String, Object?> r) {

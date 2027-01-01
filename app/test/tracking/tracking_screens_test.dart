@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:app/data/repositories/tracking_repository.dart';
 import 'package:app/data/services/tracking_database.dart';
 import 'package:app/domain/models/task_tracking.dart';
+import 'package:app/domain/use_cases/tracking_metrics.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/time_segment.dart';
 import 'package:app/ui/core/theme/activity_theme.dart';
@@ -234,6 +235,46 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
+  testWidgets(
+    'type manager separates available and hidden types at large text',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final repo = _Repository();
+      addTearDown(repo.dispose);
+      final model =
+          TrackingViewModel(repo, newId: () => 'new', clock: DateTime.now)
+            ..types = [
+              generalTaskType(),
+              TaskType(id: 'custom', name: 'Weekend reading', icon: 'book'),
+              builtinTaskTypes()
+                  .firstWhere((t) => t.icon == 'study')
+                  .copyWith(hidden: true),
+            ];
+      addTearDown(model.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ActivityTheme.dark(),
+          locale: const Locale('pt', 'BR'),
+          supportedLocales: const [Locale('pt', 'BR')],
+          localizationsDelegates: _delegates,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2)),
+            child: child!,
+          ),
+          home: TypeManagerView(model: model),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Personalizados (1)'), findsOneWidget);
+      expect(find.text('Padrão (1)'), findsOneWidget);
+      expect(find.text('Ocultos (1)'), findsOneWidget);
+      expect(find.text('Mostrar'), findsOneWidget);
+      expect(find.text('Editar'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
   testWidgets('type manager renders immutable defaults and custom creation', (
     tester,
   ) async {
@@ -264,6 +305,56 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
   });
+  test('a custom duration without a unit is measured in seconds', () {
+    TrackingField field(FieldKind kind, [String unit = '']) => TrackingField(
+      id: 'practice',
+      label: 'Practice',
+      kind: kind,
+      scope: FieldScope.log,
+      unit: unit,
+    );
+    expect(field(FieldKind.duration).measuredUnit, 'seconds');
+    expect(field(FieldKind.duration, 'min').measuredUnit, 'min');
+    expect(field(FieldKind.number).measuredUnit, isEmpty);
+
+    final type = TaskType(
+      id: 'guitar',
+      name: 'Guitar',
+      icon: 'music',
+      fields: [field(FieldKind.duration)],
+    );
+    expect(trackingMetricName(type, type.fields.single).unit, 'seconds');
+  });
+  testWidgets('saving an incomplete type or field marks what is missing', (
+    tester,
+  ) async {
+    final repo = _Repository();
+    addTearDown(repo.dispose);
+    final model = TrackingViewModel(
+      repo,
+      newId: () => 'new',
+      clock: DateTime.now,
+    )..types = builtinTaskTypes();
+    addTearDown(model.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ActivityTheme.light(),
+        home: TypeManagerView(model: model),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create type'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('This field is required.'), findsOneWidget);
+    await tester.tap(find.text('Add field'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save').last);
+    await tester.pumpAndSettle();
+    expect(find.text('This field is required.').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   group('log editor view', () {
     setUpAll(_loadAppFonts);
     final boundary = GlobalKey();
@@ -285,6 +376,7 @@ void main() {
       bool compact = true,
       TaskType? type,
       List<TimeSegment> stored = const [],
+      num storedDuration = 1800,
     }) async {
       tester.view.physicalSize = compact
           ? const Size(320, 640)
@@ -317,7 +409,7 @@ void main() {
                 taskId: 'task',
                 recordedAt: stored.first.start,
                 type: type,
-                values: const {'duration': 1800},
+                values: {'duration': storedDuration},
                 segments: stored,
               ),
       );
@@ -356,6 +448,25 @@ void main() {
         });
 
     Finder durationInput() => find.byType(TextFormField).first;
+
+    testWidgets(
+      'duration display truncates while unchanged save preserves precision',
+      (tester) async {
+        final (model, repository) = await show(
+          tester,
+          compact: false,
+          stored: [segment(at(14), at(15))],
+          storedDuration: 1800.75,
+        );
+        expect(
+          tester.widget<TextFormField>(durationInput()).initialValue,
+          '1800',
+        );
+        expect(await model.save(), isTrue);
+        expect(repository.saved.single.values['duration'], 1800.75);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
 
     Future<void> reveal(WidgetTester tester, Finder finder) async {
       await tester.ensureVisible(finder);
@@ -557,5 +668,51 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
       });
     }
+  });
+
+  testWidgets('compact details read durations in hours and minutes', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final study = builtinTaskTypes().firstWhere((t) => t.icon == 'study');
+    final duration = study.fields.firstWhere(
+      (f) => f.kind == FieldKind.duration,
+    );
+    final repo = _Repository();
+    addTearDown(repo.dispose);
+    final model = TrackingViewModel(
+      repo,
+      newId: () => 'new',
+      clock: () => DateTime(2026, 11, 19, 12),
+    );
+    addTearDown(model.dispose);
+    model.detail = TrackingDetail(
+      id: 'study',
+      title: 'Study Dart',
+      revision: 0,
+      setup: TrackingSetup(type: study, values: const {}),
+      logs: [
+        ActivityLog(
+          id: 'log',
+          taskId: 'study',
+          recordedAt: DateTime(2026, 11, 18, 10),
+          type: study,
+          values: {duration.id: 120.04},
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ActivityTheme.light(),
+        home: TaskTrackingView(model: model),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Duration: 2 min'), findsOneWidget);
+    expect(find.text('2 min'), findsWidgets);
+    expect(find.textContaining('120'), findsNothing);
   });
 }

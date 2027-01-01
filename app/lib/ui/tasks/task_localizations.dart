@@ -49,6 +49,7 @@ class TaskLocalizations {
     'createTask': 'Create task',
     'newTask': 'New task',
     'editTask': 'Edit task',
+    'addToGoal': 'Add to goal',
     'saveChanges': 'Save changes',
     'cancel': 'Cancel',
     'discard': 'Discard',
@@ -65,6 +66,7 @@ class TaskLocalizations {
     'medium': 'Medium',
     'high': 'High',
     'scheduling': 'Scheduling & cadence',
+    'invalidWindow': 'End time must be after start time.',
     'date': 'Scheduled date',
     'startsOn': 'Starts on',
     'dailyFrom': 'Repeats every day from this date.',
@@ -159,12 +161,14 @@ class TaskLocalizations {
     'notesHeading': 'Notes',
     'subtasksHeading': 'Subtasks',
     'reloading': 'Reloading…',
+    'opening': 'Opening task…',
   };
 
   static const _pt = {
     'createTask': 'Criar tarefa',
     'newTask': 'Nova tarefa',
     'editTask': 'Editar tarefa',
+    'addToGoal': 'Adicionar à meta',
     'saveChanges': 'Salvar alterações',
     'cancel': 'Cancelar',
     'discard': 'Descartar',
@@ -181,6 +185,7 @@ class TaskLocalizations {
     'medium': 'Média',
     'high': 'Alta',
     'scheduling': 'Agendamento e frequência',
+    'invalidWindow': 'O horário final deve ser posterior ao inicial.',
     'date': 'Data agendada',
     'startsOn': 'Começa em',
     'dailyFrom': 'Repete todos os dias a partir desta data.',
@@ -275,6 +280,7 @@ class TaskLocalizations {
     'notesHeading': 'Notas',
     'subtasksHeading': 'Subtarefas',
     'reloading': 'Recarregando…',
+    'opening': 'Abrindo tarefa…',
   };
 }
 

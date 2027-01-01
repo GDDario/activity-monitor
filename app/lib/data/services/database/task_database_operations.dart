@@ -235,7 +235,8 @@ List<TaskRow> readCompletedOccurrences(
 );
 
 class TaskDatabaseConflict implements Exception {
-  const TaskDatabaseConflict(this.code);
+  const TaskDatabaseConflict(this.code, [this.fields = const {}]);
+  final Map<String, String> fields;
   final String code;
 }
 
@@ -350,8 +351,12 @@ void _writeOccurrence(
   );
 }
 
-Map<String, Object?> commitTaskSave(Database db, Map<String, Object?> request) {
-  db.execute('BEGIN IMMEDIATE');
+Map<String, Object?> commitTaskSave(
+  Database db,
+  Map<String, Object?> request, {
+  bool manageTransaction = true,
+}) {
+  if (manageTransaction) db.execute('BEGIN IMMEDIATE');
   try {
     final task = Map<String, Object?>.from(request['task'] as Map);
     final occurrence = Map<String, Object?>.from(request['occurrence'] as Map);
@@ -367,7 +372,11 @@ Map<String, Object?> commitTaskSave(Database db, Map<String, Object?> request) {
           taskId: taskId,
         );
       } on TrackingStorageConflict catch (failure) {
-        throw TaskDatabaseConflict(failure.code);
+        throw TaskDatabaseConflict(failure.code, {
+          for (final entry in failure.fields.entries)
+            'tracking.${entry.key == 'currentPage' ? 'totalPages' : entry.key}':
+                entry.value,
+        });
       }
     } else {
       // Historical migration tests and old-schema tooling keep their original contract.
@@ -417,8 +426,9 @@ Map<String, Object?> commitTaskSave(Database db, Map<String, Object?> request) {
         subtasks.where((s) => (s as Map)['active'] == 1).length > 50) {
       throw const TaskDatabaseConflict('validation');
     }
+    final weekdays = (request['weekdays'] as List).cast<int>();
     db.execute('DELETE FROM task_weekdays WHERE task_id=?', [taskId]);
-    for (final day in request['weekdays'] as List) {
+    for (final day in weekdays) {
       db.execute('INSERT INTO task_weekdays(task_id,weekday) VALUES (?,?)', [
         taskId,
         day,
@@ -426,7 +436,7 @@ Map<String, Object?> commitTaskSave(Database db, Map<String, Object?> request) {
     }
     if (task['cadence'] == 'weekly' &&
         task['recurrence_enabled'] == 1 &&
-        (request['weekdays'] as List).isEmpty) {
+        weekdays.isEmpty) {
       throw const TaskDatabaseConflict('validation');
     }
     db.execute('DELETE FROM task_schedule_history WHERE task_id=?', [taskId]);
@@ -475,10 +485,10 @@ Map<String, Object?> commitTaskSave(Database db, Map<String, Object?> request) {
         [id, taskId, request['today']],
       );
       if (deleted.isEmpty) throw const TaskDatabaseConflict('staleRevision');
-      db.execute('DELETE FROM task_occurrences WHERE id=? AND task_id=?', [
+      deleteOccurrencesWithFocus(db, 'id=? AND task_id=?', [
         id,
         taskId,
-      ]);
+      ], stoppedAt: hasTracking ? request['now'] as int? : null);
     }
     for (final item in request['reconciled'] as List) {
       final o = Map<String, Object?>.from(item as Map);
@@ -491,6 +501,51 @@ Map<String, Object?> commitTaskSave(Database db, Map<String, Object?> request) {
         throw const TaskDatabaseConflict('staleRevision');
       }
       _writeOccurrence(db, o, const []);
+    }
+    // A generator can insert old-rule slots without changing the task revision.
+    // Reconcile those slots under this lock before filling the requested range.
+    final known = (request['knownFuture'] as List?)?.toSet();
+    if (known != null) {
+      known.add(occurrenceId);
+      final schedule = domain_mapping.taskScheduleFromRow(
+        task,
+        weekdayMask: weekdays.fold<int>(
+          0,
+          (mask, day) => mask | (1 << (day - 1)),
+        ),
+      );
+      final timing = {
+        'start_minute': task['start_minute'],
+        'end_minute': task['end_minute'],
+        'reminder_minutes_before': task['reminder_minutes_before'],
+      };
+      final pending = db.select(
+        'SELECT id, scheduled_date, start_minute, end_minute, reminder_minutes_before, revision '
+        'FROM task_occurrences WHERE task_id=? AND scheduled_date>? AND completed=0 '
+        'AND deleted_at_utc IS NULL AND is_schedule_exception=0',
+        [taskId, request['today']],
+      );
+      for (final slot in pending) {
+        final id = slot['id'];
+        if (known.contains(id)) continue;
+        if (!schedule.recurrenceEnabled ||
+            !schedule.matches(
+              LocalDate.parse(slot['scheduled_date'] as String),
+            )) {
+          deleteOccurrencesWithFocus(db, 'id=? AND task_id=?', [
+            id,
+            taskId,
+          ], stoppedAt: hasTracking ? request['now'] as int? : null);
+        } else if (timing.entries.any((e) => slot[e.key] != e.value)) {
+          _update(
+            db,
+            'task_occurrences',
+            {...timing, 'revision': (slot['revision'] as int) + 1},
+            'id=? AND task_id=?',
+            [id, taskId],
+          );
+        }
+      }
     }
     for (final item in request['generated'] as List) {
       final o = Map<String, Object?>.from(item as Map);
@@ -509,10 +564,10 @@ Map<String, Object?> commitTaskSave(Database db, Map<String, Object?> request) {
     for (final date in dates) {
       LocalDate.parse(date);
     }
-    db.execute('COMMIT');
+    if (manageTransaction) db.execute('COMMIT');
     return {'aggregate': graph, 'dates': dates.toList(), 'changed': true};
   } catch (_) {
-    db.execute('ROLLBACK');
+    if (manageTransaction) db.execute('ROLLBACK');
     rethrow;
   }
 }

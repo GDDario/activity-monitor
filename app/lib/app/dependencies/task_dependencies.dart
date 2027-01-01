@@ -42,10 +42,20 @@ final taskRepositoryProvider = FutureProvider<TaskRepository>((ref) async {
   ref.onDispose(() => unawaited(repo.dispose()));
   return repo;
 });
+final linkedTaskChangesProvider = Provider((ref) {
+  final changes = StreamController<TaskChange>.broadcast();
+  ref.onDispose(() => unawaited(changes.close()));
+  return changes;
+});
+
 final taskChangesProvider = StreamProvider<TaskChange>((ref) async* {
   final repository = await ref.watch(taskRepositoryProvider.future);
   final tracking = await ref.watch(trackingRepositoryProvider.future);
   final controller = StreamController<TaskChange>();
+  final linked = ref
+      .watch(linkedTaskChangesProvider)
+      .stream
+      .listen(controller.add);
   final first = repository.changes.listen(
     controller.add,
     onError: controller.addError,
@@ -60,6 +70,7 @@ final taskChangesProvider = StreamProvider<TaskChange>((ref) async* {
     ),
   );
   ref.onDispose(() {
+    unawaited(linked.cancel());
     unawaited(first.cancel());
     unawaited(second.cancel());
     unawaited(controller.close());

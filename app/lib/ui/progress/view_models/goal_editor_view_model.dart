@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:app/domain/models/task.dart';
 
 import 'package:app/data/repositories/goal_repository.dart';
 import 'package:app/data/repositories/tracking_repository.dart';
@@ -157,6 +158,28 @@ class GoalEditorViewModel extends ChangeNotifier {
   /// The target entries as loaded, to tell whether the target was changed.
   (String, String, String) _loadedTarget = ('', '', '');
   List<TrackedTask> _tasks = const [];
+  final _pending = <TaskId, TaskDraft>{};
+  bool isPending(TaskId id) => _pending.containsKey(id);
+  TrackedTask _tracked(TaskDraft draft) => (
+    id: draft.taskId.value,
+    title: draft.title.trim(),
+    setup: draft.tracking,
+  );
+  void stageTask(TaskDraft draft) {
+    if (_stored || _saving || !canEdit || !draft.isNew) return;
+    _pending[draft.taskId] = draft;
+    _tasks = [..._tasks, _tracked(draft)];
+    _metrics = {
+      ..._metrics,
+      draft.taskId: goalMetricChoices(draft.tracking, const []),
+    };
+    if (_option(_tracked(draft)).enabled) {
+      toggleTask(draft.taskId, true);
+    } else {
+      _change(_draft);
+    }
+  }
+
   Map<TaskId, List<TrackingMetric>> _metrics = const {};
 
   /// The types a new task can have, with the units each provides.
@@ -264,13 +287,13 @@ class GoalEditorViewModel extends ChangeNotifier {
     final logs = await tracking.loadLogs({
       for (final t in tasks) t.id,
     }, startOfDay: startOfDay);
-    _tasks = tasks;
+    _tasks = [...tasks, ..._pending.values.map(_tracked)];
     _typeUnits = {
       for (final type in types)
         if (!type.hidden) type: goalTypeUnits(type),
     };
     _metrics = {
-      for (final task in tasks)
+      for (final task in _tasks)
         TaskId(task.id): goalMetricChoices(task.setup, [
           for (final log in logs)
             if (log.taskId == task.id) log,
@@ -445,7 +468,14 @@ class GoalEditorViewModel extends ChangeNotifier {
       final goal = _build().goal;
       _showErrors = goal == null;
       if (goal != null) {
-        await goals.saveGoal(goal, expected: _original?.revision);
+        await goals.saveGoal(
+          goal,
+          expected: _original?.revision,
+          newTasks: [
+            for (final entry in _pending.entries)
+              if (_draft.links.containsKey(entry.key)) entry.value,
+          ],
+        );
         saved = true;
         _dirty = false;
       }

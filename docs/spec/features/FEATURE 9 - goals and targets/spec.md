@@ -80,7 +80,7 @@ updated to point here:
    exactly one migration and one database version, which produces every
    structure previously created by versions 1–9, plus session time data
    (REQ-GOL-005) and goal storage. This feature MUST NOT add a second
-   migration (G16; G27 as revised on 2026-12-05).
+   migration (G16; G27 as revised on 2026-12-05). The consolidated baseline remains version 1. Feature 7 (#41) adds the first post-baseline migration to protect focus actions, without rewriting the baseline.
 2. **REQ-GOL-002 — Empty start:** A new installation MUST start with no
    example calendar entries or other sample records (G29).
 3. **REQ-GOL-003 — Pre-baseline databases:** A database created by a
@@ -487,3 +487,9 @@ minimum/standard/stretch targets, daily goals, export, notifications about
 goals, per-participant attribution, and time-zone storage. _(The dashboard and the
 comparison with a previous period are now specified in
 [FEATURE 12](../FEATURE%2012%20-%20indicators/spec.md).)_
+
+## New tasks in goal creation (#28)
+
+A new goal MUST allow one or more tasks to be drafted using the task editor, including when no tasks exist. Use the goal start date initially. Automatically select compatible drafts and show normal compatibility guidance for other tasks. Clearly identify unsaved drafts. Only selected drafts MUST persist, atomically with the goal, its targets and links. Dismissing either form MUST leave no orphan tasks. A failed save MUST preserve drafts for retry and publish no activity changes. Existing goal editing and selecting existing tasks MUST continue to work.
+
+Goal loading uses calm content-shaped placeholders, with one accessible loading label. Refreshing keeps existing goal content visible with a quiet thread. Determinate goal progress remains visible as progress.

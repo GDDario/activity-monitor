@@ -8,12 +8,13 @@ import 'package:app/app/dependencies/task_dependencies.dart';
 import 'package:app/domain/models/person.dart';
 import 'package:app/domain/models/task.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/ui/core/widgets/named_values.dart';
 import 'package:app/ui/core/widgets/segmented_toggle.dart';
 import 'package:app/ui/focus/views/open_focus.dart';
 import 'package:app/ui/people/people_localizations.dart';
 import 'package:app/ui/people/view_models/people_view_model.dart';
-import 'package:app/ui/people/views/people_view.dart';
+import 'package:app/ui/people/views/person_editor_sheet.dart';
 import 'package:app/ui/people/widgets/people_table.dart';
 import 'package:app/ui/people/widgets/person_initials.dart';
 import 'package:app/ui/tasks/task_localizations.dart';
@@ -122,12 +123,22 @@ class PersonDetailContent extends ConsumerWidget {
             _orderChips(context),
             const SizedBox(height: 16),
           ],
-          if (s.loading)
-            const Center(child: CircularProgressIndicator())
-          else if (s.failure != null) ...[
+          LoadingRegion(
+            loading: s.loading && page == null,
+            label: l.text('loadingHistory'),
+            placeholder: const LoadingRows(),
+            child: const SizedBox.shrink(),
+          ),
+          if (s.failure != null) ...[
             Text(l.text('unavailable')),
             TextButton(onPressed: model.load, child: Text(l.text('retry'))),
           ] else if (page != null) ...[
+            LoadingRegion(
+              loading: s.loading,
+              label: l.text('loadingHistory'),
+              placeholder: const QuietThread(),
+              child: const SizedBox.shrink(),
+            ),
             // The pane says the range beside its heading.
             if (!pane || page.total == 0) Text(l.range(page.page, page.total)),
             for (final entry in page.entries)
@@ -281,7 +292,7 @@ class PersonDetailContent extends ConsumerWidget {
     const SizedBox(height: 16),
     Text(
       PeopleLocalizations.of(context)
-          .date(entry.occurrence.effectiveDate.toString()),
+          .date(context, entry.occurrence.effectiveDate.toString()),
     ),
     const SizedBox(height: 4),
     TaskCard(

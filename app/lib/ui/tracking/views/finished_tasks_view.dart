@@ -489,7 +489,7 @@ class _FinishedPaneState extends ConsumerState<_FinishedPane> {
     final unit = setup.type.fields
         .where((f) => f.id == mainMetricId(setup))
         .firstOrNull
-        ?.unit;
+        ?.measuredUnit;
     String value(double v) => trackingValueText(l, v, unit: unit);
     return '${value(done)} / ${value(total)}';
   }
@@ -515,7 +515,7 @@ class _FinishedPaneState extends ConsumerState<_FinishedPane> {
                   (f) => log.values.containsKey(f.id),
                 ))
                   Text(
-                    '${l.field(field, builtin: log.type.builtin)}: ${trackingValueText(l, log.values[field.id], builtin: log.type.builtin && field.kind == FieldKind.choice, unit: field.unit)}',
+                    '${l.field(field, builtin: log.type.builtin)}: ${trackingValueText(l, log.values[field.id], builtin: log.type.builtin && field.kind == FieldKind.choice, unit: field.measuredUnit)}',
                     style: TextStyle(color: palette.mutedInk),
                   ),
               ],

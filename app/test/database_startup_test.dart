@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -10,7 +11,9 @@ import 'helpers/profile_ready.dart';
 import 'package:app/app/activity_monitor_app.dart';
 import 'package:app/app/runtime_profile.dart';
 import 'package:app/app/dependencies/app_dependencies.dart';
+import 'package:app/app/dependencies/task_dependencies.dart';
 import 'package:app/data/services/database/app_database.dart';
+import 'package:app/domain/models/task_result.dart';
 
 void main() {
   test(
@@ -34,8 +37,8 @@ void main() {
       expect(await File(path).exists(), isTrue);
       final db = sqlite3.open(path);
       addTearDown(db.close);
-      expect(db.select('PRAGMA user_version').single.values.single, 2);
-      expect(db.select('SELECT * FROM migrations').length, 2);
+      expect(db.select('PRAGMA user_version').single.values.single, 3);
+      expect(db.select('SELECT * FROM migrations').length, 3);
       expect(db.select('SELECT * FROM tasks'), isEmpty);
     },
   );
@@ -97,8 +100,12 @@ void main() {
         directory
             .listSync(recursive: true)
             .whereType<File>()
-            .map((file) => file.path),
-        unorderedEquals([development.path, if (hasRelease) releaseFile.path]),
+            // Windows lists them with its own separator.
+            .map((file) => file.path.replaceAll(r'\', '/')),
+        unorderedEquals([
+          for (final file in [development, if (hasRelease) releaseFile])
+            file.path.replaceAll(r'\', '/'),
+        ]),
       );
       expect(development.readAsStringSync(), corrupt);
       if (hasRelease) expect(releaseFile.readAsBytesSync(), release);
@@ -133,6 +140,30 @@ void main() {
       );
     },
   );
+
+  test('calendar loading waits for a write on another connection', () async {
+    final root = Directory('../.scratches')..createSync(recursive: true);
+    final directory = root.createTempSync('calendar-lock-');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final path = '${directory.path}/activity_monitor.db';
+    initializeDatabaseAtPath(path);
+    final writer = sqlite3.open(path);
+    addTearDown(writer.close);
+    writer.execute('BEGIN EXCLUSIVE');
+    final container = ProviderContainer(
+      overrides: [
+        ...profileReadyOverrides(),
+        databaseInitializationProvider.overrideWith((ref) async => path),
+        ensureTaskRangeProvider.overrideWithValue(
+          (range) async => const TaskSuccess([]),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    Timer(const Duration(milliseconds: 700), () => writer.execute('COMMIT'));
+    final data = await container.read(calendarDataProvider.future);
+    expect(data.entries, isEmpty);
+  });
 
   test('calendar loading propagates database initialization failure', () async {
     final container = ProviderContainer(

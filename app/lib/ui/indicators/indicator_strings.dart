@@ -514,6 +514,15 @@ class IndicatorStrings {
     },
   };
 
+  /// What a goal's current period reached, without its target.
+  String? goalActual(GoalStanding standing) {
+    final actual = standing.progress.current?.actual;
+    if (actual == null) return null;
+    return standing.goal.measure.kind == GoalMeasureKind.time
+        ? duration(actual)
+        : number(actual);
+  }
+
   String goalAmount(GoalStanding standing) {
     final current = standing.progress.current;
     if (current == null) return progress.noCurrentPeriod;

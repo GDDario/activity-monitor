@@ -14,6 +14,7 @@ import 'package:app/domain/value_objects/goal_id.dart';
 import 'package:app/domain/value_objects/task_id.dart';
 import 'package:app/ui/core/theme/activity_dimensions.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/ui/progress/progress_strings.dart';
 import 'package:app/ui/progress/view_models/goal_detail_view_model.dart';
 import 'package:app/ui/progress/views/goal_editor_sheet.dart';
@@ -120,7 +121,14 @@ class GoalDetailContent extends StatelessWidget {
   final bool pane;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LoadingRegion(
+    loading: model.standing == null && !model.gone && !model.unavailable,
+    label: ProgressStrings.of(context).loading,
+    placeholder: const LoadingCard(),
+    child: _content(context),
+  );
+
+  Widget _content(BuildContext context) {
     final strings = ProgressStrings.of(context);
     final standing = model.standing;
     if (model.gone) return _Notice(strings.goalGone);
@@ -132,9 +140,7 @@ class GoalDetailContent extends StatelessWidget {
           onAction: model.load,
         );
       }
-      return Center(
-        child: CircularProgressIndicator(semanticsLabel: strings.loading),
-      );
+      return const SizedBox.shrink();
     }
     final goal = standing.goal;
     final progress = standing.progress;
@@ -287,6 +293,12 @@ class GoalDetailContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: ActivitySpace.md,
       children: [
+        LoadingRegion(
+          loading: model.loading,
+          label: strings.loading,
+          placeholder: const QuietThread(),
+          child: const SizedBox.shrink(),
+        ),
         ...notices,
         if (goal.description case final text? when text.isNotEmpty) Text(text),
         _Heading(strings.currentPeriod),

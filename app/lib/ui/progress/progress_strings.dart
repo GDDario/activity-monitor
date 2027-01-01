@@ -183,6 +183,16 @@ class ProgressStrings {
 
   // Editor.
   String get editGoal => tr('Edit goal', 'Editar meta');
+  String get createTask => tr('Create a task', 'Criar uma tarefa');
+  String get timeNeedsDuration => tr(
+    'For time goals, choose a task type with Duration.',
+    'Para metas de tempo, escolha um tipo de tarefa com Duração.',
+  );
+  String get newWithGoal => tr(
+    'New task · saved with this goal only if selected',
+    'Nova tarefa · salva com a meta somente se selecionada',
+  );
+  String get saving => tr('Saving…', 'Salvando…');
   String get save => tr('Save', 'Salvar');
   String get close => tr('Close', 'Fechar');
   String get reload => tr('Reload', 'Recarregar');

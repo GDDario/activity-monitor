@@ -95,7 +95,8 @@ in this specification, rather than only basic fields in the task editor.)
    Numeric fields MUST support charts over time. Numeric values and targets
    MUST be finite. (CF06, approved: Signed decimal values are supported for
    generic numbers; units are display labels of at most 32 characters and are
-   never automatically converted. Domain-specific counts and durations have
+   never automatically converted. A duration without a unit is in seconds.
+   Domain-specific counts and durations have
    their own nonnegative or positive constraints.)
 9. **REQ-CFL-009 — Structured fields:** Custom types MUST also support reusable
    exercise-set, episode-list, and checklist fields with predefined controls.
@@ -114,7 +115,8 @@ in this specification, rather than only basic fields in the task editor.)
     MUST use the new type. Incompatible metrics MUST remain separate.
     (CF08, approved: Switching types does not copy values by matching labels;
     previous setup values remain readable as history and new setup values are
-    entered explicitly.)
+    entered explicitly. Types picked before saving leave no previous setup;
+    returning to the saved type restores its values.)
 
 ### Task detail and activity logs
 
@@ -178,6 +180,12 @@ in this specification, rather than only basic fields in the task editor.)
     calories or one-repetition maximum is inferred.)
 20. **REQ-CFL-020 — Study and work:** Study and Work tasks MUST support session
     duration and notes.
+
+    Task details MUST show durations in hours and minutes, or in seconds under
+    a minute, in metrics, targets, chart values and history.
+    In Record progress, displayed duration values MUST be truncated to whole
+    seconds. Opening and saving without editing the duration MUST preserve the
+    stored value and its precision.
 21. **REQ-CFL-021 — Cleaning:** Cleaning tasks MUST support an item checklist,
     session duration, and notes. (CF14, approved: Checklist definitions belong
     to setup; each session begins with unchecked items. Session checklist
@@ -237,6 +245,24 @@ in this specification, rather than only basic fields in the task editor.)
     invitations, authentication, or synchronized metrics. [ASSUMPTION CF18:
     Logs measure activity for the local task, with no per-participant attribution
     or permissions until a separate collaboration feature defines them.]
+
+29. **REQ-CFL-029 — Type selector (2026-12-27):** The task editor MUST offer the
+    types as a tree. A heading (REQ-CFL-002, REQ-CFL-006) is a row that expands
+    and collapses and MUST NOT be selectable; types without a heading are rows at
+    the first level, and both levels keep the catalog order. On opening, only
+    the heading of the current type is expanded. Every type MUST show its icon,
+    and the current one MUST be marked by more than color. Hidden types MUST NOT
+    be listed unless the task already uses them.
+30. **REQ-CFL-030 — Create from the selector (2026-12-27):** The selector MUST
+    end with a Create task type option that stays visible while the types
+    scroll. It MUST open only the form of a new type, over the task editor. Once
+    saved, the new type MUST be chosen for the task as if picked from the
+    selector, including the confirmation for a saved task, and the rest of the
+    draft, including the finish date, MUST be kept. If the types cannot be loaded
+    after saving, the editor MUST say so and choose the new type once they load.
+    Canceling MUST change nothing. The task editor MUST NOT
+    offer the type manager; editing, hiding, and restoring types stay in Task
+    types.
 
 Interface revision (2026-12-03): Task types and Finished tasks open from the
 navigation drawer; task detail layout follows Tasks REQ-TSK-029.
@@ -339,6 +365,18 @@ and 017), and task details are a page (REQ-DSK-015).)_
     enlarged text, keyboard navigation, and a screen reader, then forms, errors,
     progress values, and actions remain accessible without overflow or
     chart-only information.
+20. **AC-CFL-020:** Given a General task, when opening the type selector, then
+    Read and Exercise are collapsed headings; when Read is expanded and Book
+    chosen, then the task uses Book, and reopening shows Read expanded with Book
+    marked. The same MUST be possible with the keyboard alone.
+21. **AC-CFL-021:** Given a task draft with a title, when Create task type is
+    chosen and a type is saved, then the selector closes, the draft uses the new
+    type and keeps its title; when the form is canceled, then the type is
+    unchanged. No button in the task editor opens the type manager.
+    Given a finish date, when the type changes, then the date is kept.
+22. **AC-CFL-022:** Given a saved task, when a type is created from the selector
+    and the change confirmation is declined, then the type exists and the task
+    keeps its previous one.
 
 ## Review boundary
 
@@ -346,3 +384,11 @@ CF01–CF18 were accepted with specification approval. The plan and task checkli
 record implementation and validation of the approved behavior.
 Custom-type deletion, external catalogs, cross-task dashboards, online accounts,
 and remote synchronization are outside this proposed scope.
+
+## Task setup refinements (#32, #33, #37)
+
+On phones the task type menu MUST separate choices and mark the selected type. The optional desired finish date is independent of the scheduled date. Its clear action MUST stay on the same row even when the label wraps. Whole numeric values MUST display without trailing decimal zeros. Fractional input MUST retain precision.
+
+## Task types screen (#40)
+
+The manager MUST group available custom and built-in types separately from hidden types, with localized headings and counts. Each item MUST show its icon, title and field count, retain any group label and expose only permitted actions. Keep creation visible and support large text on compact screens.

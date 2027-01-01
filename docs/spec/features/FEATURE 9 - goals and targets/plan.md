@@ -189,11 +189,13 @@ Pure use-case functions (`lib/domain/use_cases/`):
     duration greater than the total segment span.
   - New `loadLogs(Set<String> taskIds, {LocalDateRange? range})` → logs with
     segments (range filter on session start or any segment overlapping).
-  - New `appendFocusSegment({taskId, logId, TimeSegment segment})` → upsert
-    of log `logId` (creating it with the task's Duration field if absent) and
-    the segment, **idempotent by segment start**, adding its seconds to the
-    Duration value. Failures: `notFound`, `noDurationField`, `conflict`,
-    `storageUnavailable`.
+  - New `appendFocusSegment({taskId, logId, TimeSegment segment, session?})`
+    → upsert of log `logId` (creating it with the task's Duration field if
+    absent) and the segment, adding its seconds to the Duration value, and
+    saving the focus `session` in the same transaction. A segment starting
+    where a stored one ends extends it; **idempotent** for a stored start and
+    for the end part of a stored segment. Failures: `notFound`,
+    `noDurationField`, `conflict`, `storageUnavailable`.
   - Removed: `saveTimer`, `clearTimer`, timer fields in `TrackingDetail`.
 - `FocusRepository` / `FocusDatabase`: persist `logId`, `runningSince`, and an
   optional occurrence.
@@ -212,11 +214,12 @@ Pure use-case functions (`lib/domain/use_cases/`):
 
 - `RecordFocusTime(focusRepository, trackingRepository, clock)` — called by
   `FocusViewModel` on pause, finish, skip, restart, phase change, end, leave,
-  and app resume (`restart` and `select` also return the stopped segment). Takes
-  the stopped segment from `FocusSession`, calls `appendFocusSegment` (skip if
-  the task has no Duration field), then saves the session with
-  `runningSince = null`. If the session write fails after the segment is
-  stored, retrying is safe because the append is idempotent.
+  and the first load of a process, not on each app resume (`restart` and
+  `select` also return the stopped segment). Takes the stopped segment from
+  `FocusSession` and calls `appendFocusSegment` with the session, or only saves
+  the session if there is no segment or no Duration field. A checkpoint on
+  leave or first load keeps the session running and moves `runningSince`
+  forward. A failed write stores neither the time nor the session.
 - `LoadGoalProgress(goalRepository, trackingRepository, taskRepository,
   clock)` — `execute(goalId)` and `executeAll()` → `GoalProgress` values.
   Loads linked tasks' logs (full history for `metric` goals, because page

@@ -556,7 +556,7 @@ void main() {
         [
           (_book.id, 'currentPage', 'Pages read', 'pages'),
           (_book.id, 'rereadPages', 'Reread pages', ''),
-          (custom.id, 'other-time', 'other-time', ''),
+          (custom.id, 'other-time', 'other-time', 'seconds'),
           (custom.id, 'decimal', 'decimal', ''),
           (custom.id, 'episodes', 'episodes', ''),
           (custom.id, 'checklist', 'checklist', ''),

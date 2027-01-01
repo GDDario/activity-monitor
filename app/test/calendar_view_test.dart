@@ -396,6 +396,8 @@ void main() {
   testWidgets('month heading precedes both navigation controls', (
     tester,
   ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -417,6 +419,11 @@ void main() {
               true,
     );
     expect(heading, findsOneWidget);
+    expect(
+      tester.getTopLeft(heading).dx -
+          tester.getTopLeft(find.byType(Card).first).dx,
+      greaterThanOrEqualTo(12),
+    );
     final text = tester.widget<Text>(heading);
     expect(text.textSpan?.style?.fontFamily, 'Newsreader');
     expect(text.textSpan?.style?.color, ActivityColors.primary);
@@ -434,7 +441,14 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: CalendarView())),
+      ProviderScope(
+        overrides: [
+          calendarDataProvider.overrideWith(
+            (_) async => const CalendarData([], []),
+          ),
+        ],
+        child: const MaterialApp(home: CalendarView()),
+      ),
     );
     expect(find.text('Month'), findsOneWidget);
     expect(find.text('Week'), findsOneWidget);
@@ -1115,4 +1129,45 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('compact failure can be retried and counts read in singular', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(600, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final day = DateTime(2024, 1, 15);
+    var fails = true;
+    final model = CalendarViewModel(day, () async {
+      if (fails) throw StateError('locked');
+      return CalendarData([
+        for (final done in [false, true])
+          CalendarEntry(
+            id: '$done',
+            title: 'Entry $done',
+            date: day,
+            cadence: CalendarCadence.daily,
+            participantIds: const [],
+            isDone: done,
+          ),
+      ], const []);
+    });
+    addTearDown(model.dispose);
+    await model.load();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [calendarViewModelProvider.overrideWith((ref) => model)],
+        child: const MaterialApp(
+          locale: Locale('pt', 'BR'),
+          supportedLocales: [Locale('en', 'US'), Locale('pt', 'BR')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: CalendarView(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    fails = false;
+    await tester.tap(find.text('Tentar novamente'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 pendente · 1 concluída'), findsOneWidget);
+  });
 }

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:app/domain/models/task.dart';
 import 'package:app/domain/models/task_result.dart';
+import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/occurrence_id.dart';
 import 'package:app/domain/value_objects/task_id.dart';
@@ -61,6 +62,23 @@ void main() {
     return result;
   }
 
+  test('removing a metric clears invalid target input', () {
+    final editor = model();
+    editor.selectMainMetric('pages');
+    editor.changeTrackingTarget('invalid');
+    expect(editor.canSave, isFalse);
+    editor.selectMainMetric(null);
+    expect(editor.canSave, isTrue);
+  });
+  test('validation from storage reaches the setup field', () async {
+    final editor = model(
+      save: (_) async => TaskError(
+        TaskFailure.validation({'tracking.totalPages': 'invalidSequence'}),
+      ),
+    );
+    expect(await editor.save(), isFalse);
+    expect(editor.firstInvalidField, 'tracking.totalPages');
+  });
   test(
     'a failed save retains the full draft and stable identities for retry',
     () async {
@@ -409,4 +427,44 @@ void main() {
       expect(editor.state.overlaps, isTrue);
     },
   );
+
+  group('types picked before saving', () {
+    final types = builtinTaskTypes();
+    TaskType type(String icon) => types.firstWhere((t) => t.icon == icon);
+
+    test('leave no previous setup on a new task', () {
+      final editor = model();
+      editor.selectType(type('book'));
+      editor.selectType(type('study'));
+      expect(editor.state.draft.tracking.type.icon, 'study');
+      expect(editor.state.draft.tracking.history, isEmpty);
+    });
+
+    test('keep only the saved setup of an existing task', () {
+      final finish = LocalDate(2026, 12, 9);
+      final saved = TrackingSetup(
+        type: type('book'),
+        values: {'totalPages': 300},
+      );
+      draft = TaskDraft.fromAggregate(aggregate()).copyWith(tracking: saved);
+      final editor = model();
+      editor.selectType(type('tv'));
+      editor.change(
+        editor.state.draft.copyWith(
+          tracking: editor.state.draft.tracking.copyWith(finishDate: finish),
+        ),
+      );
+      editor.selectType(type('study'));
+      final changed = editor.state.draft.tracking;
+      expect(changed.history.single.type.icon, 'book');
+      expect(changed.history.single.values, {'totalPages': 300});
+      expect(changed.finishDate, finish);
+
+      editor.selectType(type('book'));
+      final restored = editor.state.draft.tracking;
+      expect(restored.history, isEmpty);
+      expect(restored.values, {'totalPages': 300});
+      expect(restored.finishDate, finish);
+    });
+  });
 }

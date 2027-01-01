@@ -15,6 +15,7 @@ import 'package:app/ui/tasks/view_models/task_editor_view_model.dart';
 import 'package:app/ui/tasks/views/task_editor_sheet.dart';
 import 'package:app/ui/tracking/view_models/tracking_view_model.dart';
 import 'package:app/ui/tracking/views/task_tracking_view.dart';
+import 'package:app/ui/tracking/widgets/task_type_select.dart';
 import 'package:app/ui/tracking/widgets/tracking_surface.dart';
 
 import '../helpers/fake_goal_sources.dart';
@@ -227,10 +228,16 @@ void main() {
       tester,
       (context, _) => TaskEditorSheet.show(context, model),
     );
-    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('Book').last);
-    await tester.pumpAndSettle();
+    for (final finder in [
+      find.byType(TaskTypeSelect),
+      find.text('Read'),
+      find.text('Book'),
+    ]) {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
 
     _expectQuestion(
       tester,

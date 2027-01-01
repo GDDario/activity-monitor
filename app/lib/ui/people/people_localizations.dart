@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 
 class PeopleLocalizations {
   const PeopleLocalizations(this.locale);
@@ -28,9 +28,8 @@ class PeopleLocalizations {
   String range(int page, int total) => total == 0
       ? text('noHistory')
       : '${page * 20 + 1}–${((page + 1) * 20).clamp(0, total)} ${pt ? 'de' : 'of'} $total';
-  String date(String date) => pt
-      ? '${date.substring(8, 10)}/${date.substring(5, 7)}/${date.substring(0, 4)}'
-      : date;
+  String date(BuildContext context, String date) =>
+      MaterialLocalizations.of(context).formatShortDate(DateTime.parse(date));
   static const _en = {
     'dynamicFact': 'Work dynamic today',
     'personColumn': 'Person',
@@ -43,6 +42,7 @@ class PeopleLocalizations {
     'details': 'Person details',
     'order': 'Order',
     'people': 'People',
+    'loadingHistory': 'Loading shared activities',
     'directory': 'Shared rhythms',
     'new': 'New Person',
     'create': 'Create Person',
@@ -73,6 +73,7 @@ class PeopleLocalizations {
     'name': 'Full name',
     'role': 'Role (optional)',
     'categories': 'Category tags',
+    'saving': 'Saving…',
     'save': 'Save person',
     'cancel': 'Cancel',
     'close': 'Close',
@@ -109,6 +110,7 @@ class PeopleLocalizations {
     'details': 'Detalhes da pessoa',
     'order': 'Ordem',
     'people': 'Pessoas',
+    'loadingHistory': 'Carregando atividades compartilhadas',
     'directory': 'Ritmos compartilhados',
     'new': 'Nova pessoa',
     'create': 'Criar pessoa',
@@ -139,6 +141,7 @@ class PeopleLocalizations {
     'name': 'Nome completo',
     'role': 'Função (opcional)',
     'categories': 'Categorias',
+    'saving': 'Salvando…',
     'save': 'Salvar pessoa',
     'cancel': 'Cancelar',
     'close': 'Fechar',

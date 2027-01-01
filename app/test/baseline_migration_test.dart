@@ -194,7 +194,7 @@ void main() {
     ]) {
       expect(db.select('SELECT * FROM $table'), isEmpty, reason: table);
     }
-    expect(db.select('SELECT * FROM migrations'), hasLength(2));
+    expect(db.select('SELECT * FROM migrations'), hasLength(3));
     // Required rows are not examples: they stay as an upgrade left them.
     expect(db.select('SELECT slot, enabled FROM notification_settings'), [
       {'slot': 1, 'enabled': 0},

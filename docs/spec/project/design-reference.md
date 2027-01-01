@@ -122,6 +122,9 @@ The Progress destination and goal screens apply the system above. Screenshots in
 - **Calm wording:** a missed period is "Needs attention", an exceeded goal is "Exceeded", empty states invite ("Set your first goal", "Create a goal whenever you are ready for the next one"), and failures are plain ("Goals are unavailable right now.") with Try again. No streak pressure or urgency.
 - **Layouts:** lists and details use the full width on compact screens and remain readable at wide sizes. They are checked at 320px with doubled text, in light and dark themes, in English and Portuguese.
 
+- **Loading:** nothing for the first 300 ms, then a calm shape of the content, a quiet thread over content already shown, or a labelled ring, for at least 500 ms (`ui/core/widgets/loaders.dart`). Buttons keep their size while busy. Reduced motion keeps them still.
+- **Focus indicator:** on compact windows one bar above every destination shows the session, its remaining time and start or pause.
+
 ## 9. Wide Layout (as built)
 
 Windows at least 840 logical pixels wide are arranged for a pointer and a keyboard; narrower ones keep the phone layout. The behavior is specified in `docs/spec/features/FEATURE 11 - desktop layout/`.
@@ -148,3 +151,18 @@ Panels follow "management at a glance": few numbers, large, and readable from a 
 - **Display mode:** the panel alone, with larger figures, the date and the time of the last update. Nothing can be edited there.
 - **Calm wording:** "Nothing planned in this period.", "No active goals yet." and a plain sentence for a source that no longer exists, instead of zeros or errors.
 - **Large text on small screens:** below 360px wide, dialog titles grow at most 1.7 times so that long words stay whole; the rest of the text follows the system size.
+
+## 11. Task type selector
+
+The task editor chooses a type from a tree. The behavior is specified in `docs/spec/features/FEATURE 8 - task custom fields/` (REQ-CFL-029 and 030).
+
+- **Closed field:** the same height, border and label as the other fields, with the type's icon, its name, the heading in muted text ("Gym · Exercise"), and a chevron that turns when open.
+- **Panel:** a surface as wide as the field, 12px corners, a hairline border and a light shadow, directly under the field or above it when there is no room below. It is at most 360px tall and scrolls inside.
+- **Heading row:** a chevron and the heading in muted, medium-weight text. It expands and collapses, and never looks selected.
+- **Type row:** icon and name, at least 48px tall on compact windows and 40px on wide ones. Types under a heading are indented beside a hairline guide. Long names wrap.
+- **Current type:** tinted background, heavier weight and a check at the end.
+- **Create task type:** after a hairline, a plus icon and the label in the primary color, always visible at the bottom of the panel.
+- **Back:** the system Back closes only the panel.
+- **More below:** while the types do not all fit, the scrollbar thumb stays visible, on every platform.
+- **Large text on small screens:** below 360px wide, the closed field and the panel grow at most 1.7 times so that words stay whole.
+- **Motion:** none; rows appear and disappear at once.

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/app/dependencies/notification_dependencies.dart';
 import 'package:app/domain/models/task_reminder.dart';
 import 'package:app/ui/core/layout/window_layout.dart';
@@ -86,29 +87,32 @@ class _NotificationLoader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = NotificationLocalizations.of(context);
-    return ref
-        .watch(notificationViewModelProvider)
-        .when(
-          data: (m) => NotificationPanel(model: m),
-          loading: () => Padding(
-            padding: const EdgeInsets.all(32),
-            child: Text(l.text('loading')),
+    final state = ref.watch(notificationViewModelProvider);
+    return LoadingRegion(
+      loading: state.isLoading && !state.hasValue,
+      label: l.text('loading'),
+      placeholder: Padding(
+        padding: const EdgeInsets.all(32),
+        child: LoadingStatus(text: l.text('loading')),
+      ),
+      child: state.when(
+        data: (m) => NotificationPanel(model: m),
+        loading: () => const SizedBox.shrink(),
+        error: (_, _) => Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(l.text('unavailable')),
+              TextButton(
+                onPressed: () => ref.invalidate(notificationViewModelProvider),
+                child: Text(l.text('retry')),
+              ),
+            ],
           ),
-          error: (_, _) => Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(l.text('unavailable')),
-                TextButton(
-                  onPressed: () =>
-                      ref.invalidate(notificationViewModelProvider),
-                  child: Text(l.text('retry')),
-                ),
-              ],
-            ),
-          ),
-        );
+        ),
+      ),
+    );
   }
 }
 
@@ -183,16 +187,13 @@ class NotificationPanel extends StatelessWidget {
                       : model.enable,
                 ),
                 const SizedBox(height: 16),
-                if (model.busy)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: LinearProgressIndicator(
-                      semanticsLabel: l.text('loading'),
-                    ),
-                  ),
-                if (s == null)
-                  Text(l.text('loading'))
-                else ...[
+                LoadingRegion(
+                  loading: model.busy || s == null,
+                  label: l.text('loading'),
+                  placeholder: LoadingStatus(text: l.text('loading')),
+                  child: const SizedBox.shrink(),
+                ),
+                if (s != null) ...[
                   Semantics(
                     liveRegion: true,
                     child: Text(l.status(s.availability)),

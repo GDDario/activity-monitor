@@ -134,7 +134,9 @@ notification delivery are outside this feature. Custom cadence is not offered.
    enabling it MUST reveal editable start/end times and duration. A window
    MUST end after it starts. Disabling it MUST save no time window or reminder.
    Windows are within one local calendar day; overnight windows
-   are rejected with field guidance. Past dates are permitted.
+   are rejected with field guidance. Choosing a start at or after the end MUST
+   move the end, keeping the duration as far as the day allows.
+   Past dates are permitted.
    The date's label MUST say what it does _(2026-12-27)_: the scheduled date of
    a one-time task; the day a new daily or weekly task starts repeating, with a
    sentence saying so; and, when editing a repeating task, the date of this
@@ -150,8 +152,11 @@ notification delivery are outside this feature. Custom cadence is not offered.
    Calm Chime is not a sound selector.
 9. **REQ-TSK-009 — Cadence:** The editor MUST support one-time, daily, and
    weekly cadence. Weekly MUST reveal weekday selection and require at least
-   one day. Daily MUST reveal streak tracking and an optional morning,
-   afternoon, or evening preference. Daily means every calendar
+   one day. Daily MUST reveal streak tracking and show its date as
+   the start of the repetition (REQ-TSK-007), and keep shared
+   start editing for existing schedules. The editor MUST offer specific
+   time windows without a preferred period picker. Preserve existing daily
+   period values when editing unrelated fields (#31, #39). Daily means every calendar
    day; weekly means every week on the selected weekdays; new weekly tasks
    initially select the scheduled date's weekday. Day-period preferences are
    labels and do not infer a time window. The chosen start date is a lower
@@ -215,6 +220,8 @@ notification delivery are outside this feature. Custom cadence is not offered.
     Only the latest undoable action has an active banner; replacing it ends
     the previous window. Windows pause while the banner has keyboard or
     assistive-technology focus and respect accessible timeout extensions.
+    The message MUST close with its recovery window. A message without Undo
+    closes after five seconds and a failure after ten.
 18. **REQ-TSK-018 — Editor states:** The editor MUST implement populated edit,
     empty create, validation/error, and saving states. Labels MUST stay
     visible when fields contain text. Invalid fields MUST expose inline
@@ -862,8 +869,9 @@ section at the end of the task editor.
    _(Wide windows ([FEATURE
    11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): the timer sits beside
    the task and its steps (REQ-DSK-023).)_
-7. **REQ-FOC-007 — In focus:** While a session exists, Today MUST show an In
-   Focus card with its task and remaining time that reopens the session.
+7. **REQ-FOC-007 — In focus:** While a session exists, the application MUST show
+   its task and remaining time and reopen it. _(Today's card is superseded by the
+   shared focus indicator (#29).)_
    _(Wide windows ([FEATURE
    11](../FEATURE%2011%20-%20desktop%20layout/spec.md)): the sidebar shows the
    session and Today does not repeat it (REQ-DSK-005).)_
@@ -899,3 +907,36 @@ _(The exclusion of automatically recording focused time is superseded by
   [FEATURE 9](../FEATURE%209%20-%20goals%20and%20targets/spec.md) REQ-GOL-007.)_
 - **AC-FOC-006:** Given a new or existing task, when the editor opens, then
   Companions is last and folded; expanding shows the selector and keeps choices.
+## Subtask editor usability (#35)
+
+At 320 logical pixels, each checklist title MUST have at least 180 logical
+pixels of typing width. Entries MUST have at least 12 logical pixels of
+separation. Completion, drag, accessible ordering and removal MUST remain available.
+
+
+## Editor spacing and validation (#34, #38)
+
+Section and subsection headings MUST have at least 12 logical pixels before controls. Hidden target inputs MUST NOT leave stale validation errors when switching type or removing the metric. Save failures MUST preserve field details, reveal invalid setup fields, and explain conflicts with recorded progress even when the conflicting log field is outside the editor.
+
+## Task card insets (#30)
+
+All badge backgrounds, including wrapped tags, MUST maintain at least 16 logical pixels on both horizontal edges of the task card. Long labels MUST remain readable on compact phones.
+
+## Companion creation (#36)
+
+The folded Companions section in new and existing tasks MUST offer the People creation form even when the directory is empty. Saving a person persists them separately and selects their identity without changing other draft fields or earlier selections. Cancelling MUST leave the draft and directory unchanged.
+
+## Shared focus indicator (#29)
+
+Every main destination MUST show the current session above its content, including paused and ready states. The indicator MUST display task title, phase and remaining time and expose start, pause, resume and return to Focus. Use the single persisted session. Ending a session MUST remove the indicator. It MUST stay reachable while scrolling, without covering content or being repeated on Today. On wide windows it is the focus card in the sidebar (REQ-DSK-005), with the same start, pause and resume control.
+
+A command given for a session that another one has replaced MUST NOT change the new session. Saving the time so far MUST NOT invalidate an action already shown in a notification.
+
+## Focus screen layout
+
+The Pomodoro layout MUST center vertically in the safe area when there are no visible subtasks and the content fits. The screen MUST remain scrollable when space is limited and keep the top-aligned layout when subtasks are visible.
+
+When returning to Focus while a persisted session is being restored, show an empty timer track after 300 ms with one localized loading status. The countdown MUST show only after the session has been restored.
+
+The task editor MUST place the date after the cadence frequency choices.
+

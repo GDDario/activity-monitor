@@ -105,7 +105,7 @@ void main() {
     expect(editor.result()!.view, IndicatorView.number);
   });
 
-  test('One goal only offers a goal source and progress', () async {
+  test('One goal starts as progress with a goal source', () async {
     await editor.load();
     editor.setMeasure(editor.measures.last);
     final saved = editor.result()!;
@@ -113,6 +113,17 @@ void main() {
       (saved.source.kind, saved.view, saved.period),
       (IndicatorSourceKind.goal, IndicatorView.progress, null),
     );
+  });
+
+  test('One goal can be shown as a number and keeps it', () async {
+    await editor.load();
+    editor.setMeasure(editor.measures.last);
+    expect(editor.views, {IndicatorView.number, IndicatorView.progress});
+    editor.setView(IndicatorView.number);
+    final saved = editor.result()!;
+    expect(saved.view, IndicatorView.number);
+    editor.reset(saved);
+    expect(editor.view, IndicatorView.number);
   });
 
   test('the preview uses the panel viewed period', () async {

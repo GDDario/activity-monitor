@@ -57,7 +57,13 @@ class LocalTaskRepository implements TaskRepository {
             error: operation,
           );
         }
-        return TaskError(TaskFailure(code));
+        return TaskError(
+          TaskFailure(
+            code,
+            fields:
+                (result['fields'] as Map?)?.cast<String, String>() ?? const {},
+          ),
+        );
       }
       return TaskSuccess(map(result));
     } catch (error) {
@@ -190,70 +196,28 @@ class LocalTaskRepository implements TaskRepository {
   Set<LocalDate> _dates(Map<String, Object?> r) =>
       (r['dates'] as List).map((d) => LocalDate.parse(d as String)).toSet();
   @override
-  Future<TaskResult<TaskSaveResult>> saveTask(PreparedTaskSave p) => _run(
-    'save',
-    {
-      'task': _taskRow(p.aggregate.task),
-      'occurrence': _occurrenceRow(p.aggregate.occurrence),
-      'expected': p.expected == null ? null : _expect(p.expected!),
-      'states': _states(p.aggregate.occurrence),
-      'weekdays': [
-        for (var day = 1; day <= 7; day++)
-          if (p.aggregate.task.schedule.weeklyDays?.contains(day) ?? false) day,
-      ],
-      'history': p.aggregate.history
-          .map((h) => _historyRow(p.aggregate.task.id, h))
-          .toList(),
-      'participants': p.aggregate.task.participants
-          .map((p) => p.id)
-          .toSet()
-          .toList(),
-      'tags': p.aggregate.task.tags
-          .map(
-            (t) => <String, Object?>{
-              'id': t.id.value,
-              'name': t.name.value,
-              'normalized_name': t.name.key,
-            },
-          )
-          .toList(),
-      'subtasks': p.aggregate.task.subtasks
-          .map(
-            (s) => <String, Object?>{
-              'id': s.id.value,
-              'title': s.title.value,
-              'position': s.position,
-              'active': s.active ? 1 : 0,
-            },
-          )
-          .toList(),
-      'today': p.today.toString(),
-      'reconciled': p.reconciled.map(_occurrenceRow).toList(),
-      'removed': p.removed.map((id) => id.value).toList(),
-      'generated': p.generated.map(_occurrenceRow).toList(),
-    },
-    (r) {
-      final aggregate = taskAggregateFromRow(
-        Map<String, Object?>.from(r['aggregate'] as Map),
-      );
-      final dates = _dates(r);
-      final receipt = TaskMutationReceipt(
-        taskId: aggregate.task.id,
-        occurrenceId: aggregate.occurrence.id,
-        taskRevision: aggregate.task.revision,
-        occurrenceRevision: aggregate.occurrence.revision,
-        affectedDates: dates,
-      );
-      _emit(
-        {aggregate.task.id},
-        dates,
-        shared:
-            p.expected == null ||
-            aggregate.task.revision != p.expected!.taskRevision,
-      );
-      return TaskSaveResult(aggregate, receipt);
-    },
-  );
+  Future<TaskResult<TaskSaveResult>> saveTask(PreparedTaskSave p) =>
+      _run('save', encodeTaskSave(p), (r) {
+        final aggregate = taskAggregateFromRow(
+          Map<String, Object?>.from(r['aggregate'] as Map),
+        );
+        final dates = _dates(r);
+        final receipt = TaskMutationReceipt(
+          taskId: aggregate.task.id,
+          occurrenceId: aggregate.occurrence.id,
+          taskRevision: aggregate.task.revision,
+          occurrenceRevision: aggregate.occurrence.revision,
+          affectedDates: dates,
+        );
+        _emit(
+          {aggregate.task.id},
+          dates,
+          shared:
+              p.expected == null ||
+              aggregate.task.revision != p.expected!.taskRevision,
+        );
+        return TaskSaveResult(aggregate, receipt);
+      });
   @override
   Future<TaskResult<bool>> ensureOccurrences(
     List<TaskOccurrence> candidates,
@@ -403,3 +367,46 @@ List<Map<String, Object?>> _states(TaskOccurrence o) => o.subtaskStates.entries
       },
     )
     .toList();
+
+Map<String, Object?> encodeTaskSave(PreparedTaskSave p) => {
+  'task': _taskRow(p.aggregate.task),
+  'occurrence': _occurrenceRow(p.aggregate.occurrence),
+  'expected': p.expected == null ? null : _expect(p.expected!),
+  'states': _states(p.aggregate.occurrence),
+  'weekdays': [
+    for (var day = 1; day <= 7; day++)
+      if (p.aggregate.task.schedule.weeklyDays?.contains(day) ?? false) day,
+  ],
+  'history': p.aggregate.history
+      .map((h) => _historyRow(p.aggregate.task.id, h))
+      .toList(),
+  'participants': p.aggregate.task.participants
+      .map((p) => p.id)
+      .toSet()
+      .toList(),
+  'tags': p.aggregate.task.tags
+      .map(
+        (t) => <String, Object?>{
+          'id': t.id.value,
+          'name': t.name.value,
+          'normalized_name': t.name.key,
+        },
+      )
+      .toList(),
+  'subtasks': p.aggregate.task.subtasks
+      .map(
+        (s) => <String, Object?>{
+          'id': s.id.value,
+          'title': s.title.value,
+          'position': s.position,
+          'active': s.active ? 1 : 0,
+        },
+      )
+      .toList(),
+  'today': p.today.toString(),
+  'now': p.now.millisecondsSinceEpoch,
+  'reconciled': p.reconciled.map(_occurrenceRow).toList(),
+  'removed': p.removed.map((id) => id.value).toList(),
+  'generated': p.generated.map(_occurrenceRow).toList(),
+  'knownFuture': p.knownFuture?.map((id) => id.value).toList(),
+};

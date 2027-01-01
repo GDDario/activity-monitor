@@ -4,6 +4,7 @@ import 'package:app/domain/models/daily_overview.dart';
 import 'package:app/domain/models/task.dart';
 import 'package:app/ui/core/layout/window_layout.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/ui/core/widgets/split_view.dart';
 import 'package:app/ui/dashboard/home_localizations.dart';
 import 'package:app/ui/dashboard/view_models/today_view_model.dart';
@@ -104,7 +105,12 @@ class DesktopToday extends StatelessWidget {
         ),
         gap,
         if (overview == null && state.isLoading)
-          const Center(child: CircularProgressIndicator())
+          LoadingRegion(
+            loading: true,
+            label: home.text('loadingToday'),
+            placeholder: const LoadingRows(),
+            child: const SizedBox.shrink(),
+          )
         else if (state.failure case final failure?) ...[
           Text(l.failure(failure)),
           Align(

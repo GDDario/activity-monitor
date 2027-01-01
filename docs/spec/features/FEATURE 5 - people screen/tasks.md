@@ -212,3 +212,12 @@ The People-only branch was reconstructed before committing, excluding Profile,
 its migration, preferences, dependencies and theme changes. Fresh format, analysis
 and full-suite results are in `.scratches/branch-organization/people-*.log`.
 The user's preexisting lockfile edits remain unstaged.
+## People loading presentation
+
+- [x] Test retained directory content during refresh.
+- [x] Add a dedicated test for retained history content during refresh.
+- [x] Apply shared loading regions and verify directory and history tests.
+
+## Localized dates (#43)
+
+- [x] Test and localize the last activity date and the shared activity dates.

@@ -86,6 +86,10 @@ class TrackingField {
   final List<String> choices;
   final List<Object?> template;
   final String? sourceId;
+
+  /// What values are measured in: [unit], or seconds for a duration without one.
+  String get measuredUnit =>
+      kind == FieldKind.duration && unit.isEmpty ? 'seconds' : unit;
   bool get numeric => kind == FieldKind.number || kind == FieldKind.duration;
   String? validate(Object? value) {
     if (value == null ||
@@ -334,6 +338,8 @@ class TrackingSetup {
       ? copyWith(type: next)
       : TrackingSetup(
           type: next,
+          // The finish date is the task's, not the type's.
+          finishDate: finishDate,
           closures: closures,
           history: [
             ...history,

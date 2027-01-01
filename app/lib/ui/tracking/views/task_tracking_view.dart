@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:app/ui/core/layout/window_layout.dart';
 import 'package:app/ui/core/widgets/confirmation_dialog.dart';
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/domain/models/task.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/tracking_metrics.dart';
@@ -370,7 +371,12 @@ class _TaskTrackingViewState extends State<TaskTrackingView> {
   }
 
   List<Widget> _status(BuildContext context, TrackingStrings l) => [
-    if (model.busy) const LinearProgressIndicator(),
+    LoadingRegion(
+      loading: model.busy,
+      label: l.tr('Loading…', 'Carregando…'),
+      placeholder: const QuietThread(),
+      child: const SizedBox.shrink(),
+    ),
     if (model.failure != null) ...[
       Text(l.error(model.failure)),
       TextButton(
@@ -439,8 +445,7 @@ class _TaskTrackingViewState extends State<TaskTrackingView> {
     bool large = false,
   }) {
     final theme = Theme.of(context).textTheme;
-    // The page reads durations as hours and minutes; the dialog keeps units.
-    final unit = large ? _mainMetric?.unit : null;
+    final unit = _mainMetric?.unit;
     String value(double v) => trackingValueText(l, v, unit: unit);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -507,7 +512,7 @@ class _TaskTrackingViewState extends State<TaskTrackingView> {
               nameWidth: 108,
               values: [
                 (l.text('type'), l.type(setup.type)),
-                ..._setupValues(l, setup, readable: true),
+                ..._setupValues(l, setup),
                 if (main != null)
                   (
                     l.text('mainMetric'),
@@ -516,7 +521,7 @@ class _TaskTrackingViewState extends State<TaskTrackingView> {
                 if (setup.target case final target?)
                   (
                     l.text('target'),
-                    trackingValueText(l, target, unit: main?.unit),
+                    trackingValueText(l, target, unit: main?.measuredUnit),
                   ),
                 if (setup.finishDate case final date?)
                   (l.text('finishDate'), _day(context, date)),
@@ -532,8 +537,7 @@ class _TaskTrackingViewState extends State<TaskTrackingView> {
                   (tasks.text('reminder'), tasks.reminder(reminder)),
               ],
             ),
-            if (setup.history.isNotEmpty)
-              _previousSetups(l, setup, readable: true),
+            if (setup.history.isNotEmpty) _previousSetups(l, setup),
           ],
         ),
         if (widget.goals case final goals?)
@@ -549,44 +553,34 @@ class _TaskTrackingViewState extends State<TaskTrackingView> {
     );
   }
 
-  List<(String, String)> _setupValues(
-    TrackingStrings l,
-    TrackingSetup setup, {
-    bool readable = false,
-  }) => [
-    for (final f in setup.type.fields.where(
-      (f) => f.scope == FieldScope.setup && setup.values.containsKey(f.id),
-    ))
-      (
-        l.field(f, builtin: setup.type.builtin),
-        trackingValueText(
-          l,
-          setup.values[f.id],
-          builtin: setup.type.builtin && f.kind == FieldKind.choice,
-          unit: readable ? f.unit : null,
-        ),
-      ),
-  ];
+  List<(String, String)> _setupValues(TrackingStrings l, TrackingSetup setup) =>
+      [
+        for (final f in setup.type.fields.where(
+          (f) => f.scope == FieldScope.setup && setup.values.containsKey(f.id),
+        ))
+          (
+            l.field(f, builtin: setup.type.builtin),
+            trackingValueText(
+              l,
+              setup.values[f.id],
+              builtin: setup.type.builtin && f.kind == FieldKind.choice,
+              unit: f.measuredUnit,
+            ),
+          ),
+      ];
 
   Widget _previousSetups(
     TrackingStrings l,
-    TrackingSetup setup, {
-    bool readable = false,
-  }) => ExpansionTile(
+    TrackingSetup setup,
+  ) => ExpansionTile(
     title: Text(l.tr('Previous setup values', 'Configurações anteriores')),
     children: [
       for (final h in setup.history)
         ListTile(
           title: Text(l.type(h.type)),
           subtitle: Text(
-            [
-              for (final (name, value) in _setupValues(
-                l,
-                h,
-                readable: readable,
-              ))
-                '$name: $value',
-            ].join('\n'),
+            [for (final (name, value) in _setupValues(l, h)) '$name: $value']
+                .join('\n'),
           ),
         ),
     ],
@@ -612,7 +606,7 @@ class _TaskTrackingViewState extends State<TaskTrackingView> {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              '${l.field(f, builtin: log.type.builtin)}: ${trackingValueText(l, log.values[f.id], builtin: log.type.builtin && f.kind == FieldKind.choice)}',
+              '${l.field(f, builtin: log.type.builtin)}: ${trackingValueText(l, log.values[f.id], builtin: log.type.builtin && f.kind == FieldKind.choice, unit: f.measuredUnit)}',
             ),
           ),
         Wrap(
@@ -809,9 +803,8 @@ class _TaskTrackingViewState extends State<TaskTrackingView> {
         ? l.text(m.label)
         : m.label;
     final unit = m.builtin ? l.text(m.unit) : m.unit;
-    String amount(double v) => large && isDurationUnit(m.unit)
-        ? l.duration(v)
-        : '${l.number(v)} $unit';
+    String amount(double v) =>
+        isDurationUnit(m.unit) ? l.duration(v) : '${l.number(v)} $unit';
     final summary = DropdownButtonFormField<MetricSummary>(
       initialValue: mode,
       isExpanded: true,
@@ -880,7 +873,7 @@ class _TaskTrackingViewState extends State<TaskTrackingView> {
                         .formatMediumDate(p.at.toLocal()),
                   ),
                   trailing: Text(
-                    large && isDurationUnit(m.unit)
+                    isDurationUnit(m.unit)
                         ? l.duration(p.value)
                         : l.number(p.value),
                   ),

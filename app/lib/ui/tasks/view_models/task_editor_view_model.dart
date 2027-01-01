@@ -109,6 +109,7 @@ class TaskEditorViewModel extends ChangeNotifier {
   }
 
   void selectMainMetric(String? id) {
+    if (id == null) _inputErrors.remove('trackingTarget');
     final current = state.draft.tracking;
     change(
       state.draft.copyWith(
@@ -145,11 +146,45 @@ class TaskEditorViewModel extends ChangeNotifier {
     );
   }
 
+  String? _createdType;
+
+  /// Keeps the type just created until it can be chosen; null lets it go.
+  void awaitType(String? id) => _createdType = id;
+
+  /// The type to choose now: the one awaited, once the types hold it. It is
+  /// given once, and not at all after another type was picked.
+  TaskType? takeAwaitedType() {
+    if (!canEdit || typesFailure != null) return null;
+    final type = types.where((t) => t.id == _createdType).firstOrNull;
+    if (type != null) _createdType = null;
+    return type;
+  }
+
+  /// The setup before the first type change of this edit.
+  TrackingSetup? _replaced;
+
+  /// The draft's setup with [next] as its type. Only a saved setup becomes a
+  /// previous one, not the types tried on the way.
+  TrackingSetup _withType(TaskType next) {
+    final current = state.draft.tracking;
+    if (next.id == current.type.id) return current.changeType(next);
+    if (state.draft.isNew) {
+      return TrackingSetup(type: next, finishDate: current.finishDate);
+    }
+    final replaced = _replaced ??= current;
+    return replaced
+        .changeType(next)
+        .copyWith(
+          finishDate: current.finishDate,
+          clearDate: current.finishDate == null,
+        );
+  }
+
   void selectType(TaskType type) {
     if (!canEdit) return;
-    change(
-      state.draft.copyWith(tracking: state.draft.tracking.changeType(type)),
-    );
+    _createdType = null;
+    _inputErrors.remove('trackingTarget');
+    change(state.draft.copyWith(tracking: _withType(type)));
     _bindTracking();
     notifyListeners();
   }
@@ -158,6 +193,20 @@ class TaskEditorViewModel extends ChangeNotifier {
   List<Person> get people => state.peopleChoices.people;
   bool get peopleLoading => state.peopleChoices.loading;
   PeopleFailure? get peopleFailure => state.peopleChoices.failure;
+  Future<void> includePerson(Person person) async {
+    if (!canEdit) return;
+    final draft = state.draft;
+    final selected = draft.participants ?? const <TaskParticipant>[];
+    if (!selected.any((p) => p.id == person.id)) {
+      change(
+        draft.copyWith(
+          participants: [...selected, TaskParticipant(person.id, person.name)],
+        ),
+      );
+    }
+    await refreshPeople();
+  }
+
   Future<void> refreshPeople() async {
     if (loadPeople == null || _disposed || peopleLoading) return;
     _set(
@@ -229,7 +278,11 @@ class TaskEditorViewModel extends ChangeNotifier {
       showErrors: showErrors ?? _state.showErrors,
       failure: failure,
       overlaps: keepOverlap ? (overlaps ?? _state.overlaps) : overlaps,
-      fieldErrors: {..._validate(nextDraft), ..._inputErrors},
+      fieldErrors: {
+        ..._validate(nextDraft),
+        ..._inputErrors,
+        ...?failure?.fields,
+      },
     );
     notifyListeners();
   }
@@ -238,6 +291,7 @@ class TaskEditorViewModel extends ChangeNotifier {
     final load = _load;
     if (load == null || _state.isSaving || _disposed) return;
     final sequence = ++_loadSequence;
+    _replaced = null;
     _advisoryTimer?.cancel();
     _advisorySequence++;
     _set(
@@ -286,6 +340,12 @@ class TaskEditorViewModel extends ChangeNotifier {
 
   void change(TaskDraft draft) {
     if (!canEdit) return;
+    if (draft.cadence == TaskCadence.oneTime ||
+        !draft.hasOccurrenceOverride ||
+        draft.occurrenceTimeWindow == null) {
+      _inputErrors.remove('occurrenceTimeWindow');
+    }
+    if (draft.timeWindow == null) _inputErrors.remove('timeWindow');
     _set(draft: draft, dirty: true);
     if (_checkOverlap == null) return;
     _advisoryTimer?.cancel();

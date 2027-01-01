@@ -54,7 +54,7 @@ bool _tracksCurrentPage(TaskType type, TrackingField field) =>
   TrackingField field,
 ) => _tracksCurrentPage(type, field)
     ? (label: 'Pages read', unit: 'pages')
-    : (label: field.label, unit: field.unit);
+    : (label: field.label, unit: field.measuredUnit);
 
 bool trackingMetricIsWhole(TrackingField field) =>
     field.whole ||
@@ -137,7 +137,7 @@ List<TrackingMetric> trackingMetrics(
     definitions[id] = f;
     builtins[id] = currentBuiltin;
     labels[id] = label ?? f.label;
-    units[id] = unit ?? f.unit;
+    units[id] = unit ?? f.measuredUnit;
     (points[id] ??= []).add(MetricPoint(at, value.toDouble()));
   }
 
@@ -211,7 +211,7 @@ List<TrackingMetric> trackingMetrics(
         id: e.key,
         builtin: builtins[e.key] ?? false,
         label: labels[e.key] ?? e.value.label,
-        unit: units[e.key] ?? e.value.unit,
+        unit: units[e.key] ?? e.value.measuredUnit,
         summary: e.key.endsWith(':weight')
             ? MetricSummary.highest
             : e.value.summary,

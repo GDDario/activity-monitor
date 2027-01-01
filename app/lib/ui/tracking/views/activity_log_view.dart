@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:app/ui/core/widgets/loaders.dart';
 import 'package:app/ui/tracking/tracking_strings.dart';
 import 'package:app/ui/tracking/view_models/log_editor_model.dart';
 import 'package:app/ui/tracking/widgets/tracking_fields_form.dart';
@@ -48,20 +49,18 @@ class _ActivityLogViewState extends State<ActivityLogView> {
         maxWidth: 560,
         footer: FilledButton(
           onPressed: model.busy ? null : save,
-          child: model.busy
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Text(l.text('save')),
+          child: BusyLabel(
+            busy: model.busy,
+            label: l.text('save'),
+            busyLabel: l.text('saving'),
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _SessionTimeInput(model: model, errorKey: _timeError),
             const SizedBox(height: 16),
-            TrackingFieldsForm(model: model),
+            TrackingFieldsForm(model: model, truncateDurationDisplay: true),
           ],
         ),
       );

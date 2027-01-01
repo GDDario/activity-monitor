@@ -227,7 +227,9 @@ class TodayViewModel extends ChangeNotifier {
     final now = clock().toLocal();
     final requested = scope ?? _state.scope;
     final data =
-        !_state.isLoading && _state.failure == null && _loadedDay == today
+        (!_state.isLoading || _state.overview != null) &&
+            _state.failure == null &&
+            _loadedDay == today
         ? _overview.execute(entries: _state.entries, now: now, scope: requested)
         : null;
     final shownData =
@@ -266,6 +268,7 @@ class TodayViewModel extends ChangeNotifier {
       now: clock().toLocal(),
       entries: _state.entries,
       scope: _state.scope,
+      overview: _loadedDay == date ? _state.overview : null,
       streaks: _state.streaks,
     );
     notifyListeners();
@@ -339,15 +342,16 @@ class TodayViewModel extends ChangeNotifier {
   void _scheduleMinute() {
     _minuteTimer?.cancel();
     if (_disposed || !_resumed) return;
-    final now = clock().toLocal();
-    final next = DateTime(
-      now.year,
-      now.month,
-      now.day,
-      now.hour,
-      now.minute + 1,
+    // Not up to a civil time: when daylight saving ends, the next local minute
+    // names two instants. Zone offsets are whole minutes, so what has passed of
+    // this one is the same in any zone.
+    final now = clock();
+    final passed = Duration(
+      seconds: now.second,
+      milliseconds: now.millisecond,
+      microseconds: now.microsecond,
     );
-    _minuteTimer = Timer(next.difference(now), refreshForClock);
+    _minuteTimer = Timer(const Duration(minutes: 1) - passed, refreshForClock);
   }
 
   @override

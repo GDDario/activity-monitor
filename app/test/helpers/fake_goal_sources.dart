@@ -35,8 +35,13 @@ class FakeGoals extends Fake implements GoalRepository {
   final List<(Goal, int?)> saves = [];
 
   /// Keeps one revision per identity, like the stored repository.
+  final created = <TaskDraft>[];
   @override
-  Future<void> saveGoal(Goal goal, {int? expected}) async {
+  Future<void> saveGoal(
+    Goal goal, {
+    int? expected,
+    List<TaskDraft> newTasks = const [],
+  }) async {
     if (saveFailure case final failure?) throw failure;
     final at = goals.indexWhere((g) => g.id == goal.id);
     if (expected == null ? at >= 0 : at < 0) {
@@ -45,6 +50,7 @@ class FakeGoals extends Fake implements GoalRepository {
     if (expected != null && goals[at].revision != expected) {
       throw const GoalFailure('conflict');
     }
+    created.addAll(newTasks);
     saves.add((goal, expected));
     final stored = revised(goal, expected == null ? 0 : expected + 1);
     at < 0 ? goals.add(stored) : goals[at] = stored;

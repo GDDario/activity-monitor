@@ -456,3 +456,16 @@ before Task 3 removes the old migrations.
 
 14. Assumption: In goals, a unit the user wrote with the same text as a built-in one (`pages`, `seconds`) is also translated, because a goal stores only the text (REQ-GOL-048, Task 30). — Impact: LOW
     Assumption answer: Pending.
+
+## Goal creation with new tasks (#28)
+
+- [x] Cover nested creation, selection, cancellation and storage rollback.
+- [x] Reuse task preparation and storage in a single transaction with goal links.
+- [x] Keep selected drafts through validation and retry. Publish changes after commit.
+- [x] Verify the nested editor and existing goal tests.
+
+## Goal loading presentation
+
+- [x] Test delayed goal placeholders.
+- [x] Add a dedicated test that goal content remains visible during refresh.
+- [x] Apply shared loading regions to goal list, details and task goal section; verify existing progress displays.
