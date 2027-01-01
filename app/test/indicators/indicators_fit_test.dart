@@ -71,6 +71,13 @@ final _everyKind = [
       period: period,
     ),
   _indicator('ranking', IndicatorMeasure.trackedTime, IndicatorView.ranking),
+  for (final period in IndicatorPeriod.values.skip(1))
+    _indicator(
+      'rate bars by ${period.name}',
+      IndicatorMeasure.completionRate,
+      IndicatorView.overTime,
+      period: period,
+    ),
   _indicator('rate', IndicatorMeasure.completionRate, IndicatorView.progress),
   _indicator('reached', IndicatorMeasure.goalsReached, IndicatorView.progress),
   _indicator(
@@ -143,7 +150,8 @@ IndicatorReading? _reading(IndicatorCalculation input, Indicator indicator) {
   IndicatorReading reading({
     double? value,
     double? whole,
-    List<double> parts = const [],
+    List<double?> parts = const [],
+    List<double> partWholes = const [],
     List<IndicatorEntry> entries = const [],
     IndicatorStatus status = IndicatorStatus.ready,
     GoalStanding? goal,
@@ -154,6 +162,7 @@ IndicatorReading? _reading(IndicatorCalculation input, Indicator indicator) {
     previous: value,
     whole: whole,
     parts: parts,
+    partWholes: partWholes,
     entries: entries,
     status: status,
     goal: goal,
@@ -193,6 +202,19 @@ IndicatorReading? _reading(IndicatorCalculation input, Indicator indicator) {
     'nothing planned' => reading(status: IndicatorStatus.nothingPlanned),
     'no goals' => reading(status: IndicatorStatus.noGoals),
     'missing source' => reading(status: IndicatorStatus.sourceMissing),
+    final id when id.startsWith('rate bars') => reading(
+      value: 1,
+      whole: 24000,
+      // Nothing planned, zero, half and all, in turn.
+      parts: List.generate(
+        span.parts.length,
+        (i) => [null, .0, .5, 1.0][i % 4],
+      ),
+      partWholes: List.generate(
+        span.parts.length,
+        (i) => i % 4 == 0 ? 0 : 24000,
+      ),
+    ),
     final id when id.startsWith('bars') => reading(
       value: 4452000,
       parts: List.generate(span.parts.length, (i) => 15600.0 * (i % 5)),

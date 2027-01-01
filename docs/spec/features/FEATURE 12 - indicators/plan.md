@@ -66,8 +66,8 @@ New identifiers are UUID v7 from the injected generator.
 same lock wait, and only result codes in failures.
 
 `IndicatorReading` holds the span used, `value`, `previous`, `whole` (what a rate or
-goals reached is out of), `parts`, `entries` (ranking or goals), `unit`,
-`wholeNumber`, and a status: `ready`, `nothingPlanned`, `noGoals`, `sourceMissing`.
+goals reached is out of), `parts` with `partWholes`, `entries` (ranking or goals),
+`unit`, `wholeNumber`, and a status: `ready`, `nothingPlanned`, `noGoals`, `sourceMissing`.
 Values are numbers; formatting belongs to the UI's strings.
 
 ### Calculation
@@ -86,7 +86,9 @@ measures need, over the union of their current and previous spans:
 - **Completed tasks:** slots, by effective date.
 - **Planned:** slots not deleted whose effective date is elapsed, plus the
   occurrences `expandTaskOccurrences` gives for `loadScheduleSnapshot(range)`
-  without the slots that exist. Nothing is written.
+  without the slots that exist. Nothing is written. Over the period counts the
+  elapsed part once by day and adds the days of each part; a part without plans,
+  including one after the calculation date, has no rate.
 - **Goals:** `LoadGoalProgress.executeAll(includeArchived: true)`, only when a goal
   measure is present, and `execute(id)` for an archived goal that is shown. Past
   calculations pass the as-of date and indicate that its day has ended, so the

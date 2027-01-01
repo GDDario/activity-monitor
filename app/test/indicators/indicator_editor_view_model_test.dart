@@ -105,6 +105,21 @@ void main() {
     expect(editor.result()!.view, IndicatorView.number);
   });
 
+  test('a completion rate is offered over the period, not a day', () async {
+    await editor.load();
+    editor.setMeasure(
+      editor.measures.singleWhere(
+        (m) => m.measure == IndicatorMeasure.completionRate,
+      ),
+    );
+    editor.setView(IndicatorView.overTime);
+    final saved = editor.result()!;
+    expect((saved.view, saved.wide), (IndicatorView.overTime, true));
+    editor.setPeriod(IndicatorPeriod.day);
+    expect(editor.views, {IndicatorView.number, IndicatorView.progress});
+    expect(editor.view, IndicatorView.number);
+  });
+
   test('One goal starts as progress with a goal source', () async {
     await editor.load();
     editor.setMeasure(editor.measures.last);

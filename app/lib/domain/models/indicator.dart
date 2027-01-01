@@ -42,16 +42,17 @@ bool requiresWideIndicator(IndicatorView view) => switch (view) {
 
 Set<IndicatorView> viewsFor(IndicatorMeasure measure, IndicatorSource source) {
   final views = {IndicatorView.number};
-  if ({
+  final additive = {
     IndicatorMeasure.completedTasks,
     IndicatorMeasure.trackedTime,
     IndicatorMeasure.sessions,
     IndicatorMeasure.field,
-  }.contains(measure)) {
+  }.contains(measure);
+  if (additive || measure == IndicatorMeasure.completionRate) {
     views.add(IndicatorView.overTime);
-    if (source.kind != IndicatorSourceKind.task) {
-      views.add(IndicatorView.ranking);
-    }
+  }
+  if (additive && source.kind != IndicatorSourceKind.task) {
+    views.add(IndicatorView.ranking);
   }
   if ({
     IndicatorMeasure.completionRate,

@@ -322,7 +322,7 @@ class _TileText {
         reading.whole != null &&
         reading.value != null) {
       final whole = reading.whole!;
-      return strings.planned((reading.value! * whole).round(), whole);
+      return strings.rateCounts(reading.value!, whole);
     }
     return null;
   }
@@ -344,10 +344,7 @@ class _TileText {
     }
     return measure == IndicatorMeasure.completionRate
         ? (reading.span.isClosedPast
-              ? strings.wholeComparison(
-                  strings.tr('Nothing planned', 'Nada planejado'),
-                  period,
-                )
+              ? strings.wholeComparison(strings.nonePlanned, period)
               : strings.noComparison(period))
         : null;
   }

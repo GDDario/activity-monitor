@@ -227,6 +227,23 @@ accessible feedback, including across panel switches.
 - [x] Implement revision-checked restoration and accessible localized feedback.
 - [x] Run formatting, analysis and tests; validate the acceptance criteria.
 
+## Task 14: Completion rate over the period
+
+**What to build:** Show the completion rate as one bar per part of the period.
+**Acceptance criteria:** AC-IND-050 to 052.
+**Dependencies:** Tasks 3 to 5 and 11
+
+- [x] Test that Over the period is offered for a completion rate, not for a day,
+      and that it is saved and reopened without a migration.
+- [x] Test the rate and counts of each part for a week, a quarter and a year, with
+      nothing planned, 0%, the current day, later days and a past period.
+- [x] Test the fixed scale, missing bars, the zero mark, and each part's text in
+      both languages.
+- [x] Add the chart to the fit matrix in both languages and themes.
+- [x] Count the occurrences once by day and show the parts in the chart.
+- [x] Update the plan and design reference.
+- [x] Run formatting, analysis and tests; validate the acceptance criteria.
+
 ## Review checkpoint
 
 Before relying on the numbers, use the Overview panel for a few days beside Progress

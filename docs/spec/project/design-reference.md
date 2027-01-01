@@ -154,7 +154,7 @@ Panels follow "management at a glance": few numbers, large, and readable from a 
   the insertion position while the page scrolls near its edges. New panel remains
   a dialog.
 - **Comparison:** the value at the same point of the previous period, in words ("16 at this point last week"). A closed past period compares with the whole preceding period ("16 in the week before"). No arrows, no red or green, no judgment.
-- **Charts:** one series in the application's green, so no legend. Bars are at most 36px wide with 4px rounded tops on a hairline. Only the largest and the current part carry a number; every part has a tooltip. A recorded zero is a thin neutral mark, and days still to come are empty.
+- **Charts:** one series in the application's green, so no legend. Bars are at most 36px wide with 4px rounded tops on a hairline. Only the largest and the current part carry a number; every part has a tooltip. A recorded zero is a thin neutral mark, and days still to come are empty. A completion rate has a fixed scale from 0% to 100%, and a part with nothing planned is empty too; its text says which of the two it is.
 - **Ranking and progress:** labeled 8px bars with the value in text. Progress is a ring, or a bar when the tile is narrower than 240px.
 - **Text equivalent:** each tile is announced with its name, value, period and comparison, and a chart as one image with all its values.
 - **Past periods:** the dates sit between Previous and Next; Back to now appears while viewing the past. Dates announce changes, controls keep keyboard focus and wrap at narrow widths. Customization and previews use current values.

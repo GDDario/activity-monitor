@@ -8,6 +8,7 @@ import 'package:app/domain/use_cases/goal_progress.dart';
 import 'package:app/domain/use_cases/measure_indicators.dart';
 import 'package:app/domain/value_objects/indicator_span.dart';
 import 'package:app/domain/value_objects/local_date.dart';
+import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/core/theme/activity_theme.dart';
 import 'package:app/ui/indicators/indicator_strings.dart';
 import 'package:app/ui/indicators/widgets/indicator_tile.dart';
@@ -28,7 +29,8 @@ IndicatorReading _reading({
   double? value,
   double? previous,
   double? whole,
-  List<double> parts = const [],
+  List<double?> parts = const [],
+  List<double> partWholes = const [],
   List<IndicatorEntry> entries = const [],
   IndicatorStatus status = IndicatorStatus.ready,
   GoalStanding? goal,
@@ -52,6 +54,7 @@ IndicatorReading _reading({
   previous: previous,
   whole: whole,
   parts: parts,
+  partWholes: partWholes,
   entries: entries,
   status: status,
   goal: goal,
@@ -829,6 +832,101 @@ void main() {
     );
     expect(find.text('99%'), findsOneWidget);
     expect(find.text('29% at this point last week'), findsOneWidget);
+  });
+
+  IndicatorReading rateBars({IndicatorPeriod period = IndicatorPeriod.week}) =>
+      _reading(
+        measure: IndicatorMeasure.completionRate,
+        view: IndicatorView.overTime,
+        period: period,
+        // Tuesday: Sunday had no plans and the later days are still to come.
+        today: LocalDate(2026, 12, 22),
+        value: 2 / 8,
+        whole: 8,
+        parts: period == IndicatorPeriod.day
+            ? const []
+            : [null, .5, 0, null, null, null, null],
+        partWholes: period == IndicatorPeriod.day
+            ? const []
+            : [0, 4, 4, 0, 0, 0, 0],
+      );
+
+  Finder barOf(int index) => find.descendant(
+    of: find.byType(Tooltip).at(index),
+    matching: find.byType(DecoratedBox),
+  );
+
+  testWidgets('completion rate bars have a fixed scale to 100%', (
+    tester,
+  ) async {
+    await _pump(tester, rateBars());
+    expect(tester.getSize(barOf(1)).height, 64);
+    expect(find.text('25%'), findsOneWidget);
+    expect(find.text('2 of 8 planned'), findsOneWidget);
+    // The largest and the current part carry their rate.
+    expect(find.text('50%'), findsOneWidget);
+    expect(find.text('0%'), findsOneWidget);
+  });
+
+  testWidgets('a rate at zero differs from nothing planned and later days', (
+    tester,
+  ) async {
+    await _pump(tester, rateBars());
+    expect(barOf(0), findsNothing);
+    expect(barOf(3), findsNothing);
+    expect(tester.getSize(barOf(2)).height, 2);
+    final mark = tester.widget<DecoratedBox>(barOf(2)).decoration;
+    expect(
+      (mark as BoxDecoration).color,
+      ActivityPalette.of(tester.element(barOf(2))).outline,
+    );
+  });
+
+  for (final (pt, messages) in [
+    (
+      false,
+      [
+        'Sunday, December 20, 2026: Nothing planned',
+        'Monday, December 21, 2026: 50%, 2 of 4 planned',
+        'Tuesday, December 22, 2026: 0%, 0 of 4 planned',
+        'Wednesday, December 23, 2026: Upcoming',
+      ],
+    ),
+    (
+      true,
+      [
+        'domingo, 20 de dezembro de 2026: Nada planejado',
+        'segunda-feira, 21 de dezembro de 2026: 50%, 2 de 4 planejadas',
+        'terça-feira, 22 de dezembro de 2026: 0%, 0 de 4 planejadas',
+        'quarta-feira, 23 de dezembro de 2026: Ainda por vir',
+      ],
+    ),
+  ]) {
+    testWidgets('each part of a completion rate is described ($pt)', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _pump(tester, rateBars(), pt: pt);
+      for (final (index, message) in messages.indexed) {
+        expect(
+          tester.widget<Tooltip>(find.byType(Tooltip).at(index)).message,
+          message,
+        );
+      }
+      expect(
+        find.bySemanticsLabel(RegExp(RegExp.escape(messages.join('; ')))),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+  }
+
+  testWidgets('a completion rate viewed by day is only its number', (
+    tester,
+  ) async {
+    await _pump(tester, rateBars(period: IndicatorPeriod.day));
+    expect(find.byType(Tooltip), findsNothing);
+    expect(find.text('25%'), findsOneWidget);
   });
 
   testWidgets('no time reads as zero minutes', (tester) async {
