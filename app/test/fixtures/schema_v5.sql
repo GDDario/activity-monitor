@@ -1,5 +1,17 @@
+-- index goal_breaks_open_pause
+CREATE UNIQUE INDEX goal_breaks_open_pause ON goal_breaks(goal_id) WHERE kind = 'pause' AND until_date IS NULL;
+
+-- index goal_tasks_by_task
+CREATE INDEX goal_tasks_by_task ON goal_tasks(task_id, goal_id);
+
+-- index task_activity_logs_by_start
+CREATE INDEX task_activity_logs_by_start ON task_activity_logs(recorded_at, id);
+
 -- index task_activity_logs_by_task
 CREATE INDEX task_activity_logs_by_task ON task_activity_logs(task_id, recorded_at, id);
+
+-- index task_activity_segments_by_start
+CREATE INDEX task_activity_segments_by_start ON task_activity_segments(started_at_utc);
 
 -- index task_occurrence_subtasks_subtask
 CREATE INDEX task_occurrence_subtasks_subtask ON task_occurrence_subtasks(task_id, subtask_id);
@@ -28,11 +40,100 @@ CREATE TABLE calendar_participants(
 CREATE TABLE focus_session(
   singleton INTEGER PRIMARY KEY CHECK(singleton=1),
   task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-  occurrence_id TEXT NOT NULL REFERENCES task_occurrences(id) ON DELETE CASCADE,
+  occurrence_id TEXT REFERENCES task_occurrences(id) ON DELETE CASCADE,
+  log_id TEXT NOT NULL,
   phase TEXT NOT NULL CHECK(phase IN('focus', 'shortBreak', 'longBreak')),
   interval_number INTEGER NOT NULL CHECK(interval_number BETWEEN 1 AND 4),
   remaining_ms INTEGER NOT NULL CHECK(remaining_ms>=0),
-  ends_at_ms INTEGER
+  ends_at_ms INTEGER,
+  running_since_ms INTEGER,
+  revision INTEGER NOT NULL DEFAULT 0 CHECK(revision >= 0)
+);
+
+-- table goal_breaks
+CREATE TABLE goal_breaks(
+  id TEXT PRIMARY KEY NOT NULL,
+  goal_id TEXT NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK(kind IN('break', 'pause')),
+  from_date TEXT NOT NULL CHECK(instr(from_date, char(0)) = 0 AND length(from_date) = 10 AND from_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND substr(from_date, 6, 2) BETWEEN '01' AND '12' AND substr(from_date, 9, 2) BETWEEN '01' AND '31'),
+  until_date TEXT CHECK(until_date IS NULL OR(instr(until_date, char(0)) = 0 AND length(until_date) = 10 AND until_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND substr(until_date, 6, 2) BETWEEN '01' AND '12' AND substr(until_date, 9, 2) BETWEEN '01' AND '31')),
+  CHECK(until_date IS NULL OR until_date >= from_date),
+  CHECK(kind = 'pause' OR until_date IS NOT NULL)
+);
+
+-- table goal_targets
+CREATE TABLE goal_targets(
+  goal_id TEXT NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
+  effective_from TEXT NOT NULL CHECK(instr(effective_from, char(0)) = 0 AND length(effective_from) = 10 AND effective_from GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND substr(effective_from, 6, 2) BETWEEN '01' AND '12' AND substr(effective_from, 9, 2) BETWEEN '01' AND '31'),
+  target REAL NOT NULL CHECK(typeof(target) = 'real' AND target > 0 AND target < 9e999),
+  PRIMARY KEY(goal_id, effective_from)
+);
+
+-- table goal_tasks
+CREATE TABLE goal_tasks(
+  goal_id TEXT NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
+  task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  metric_id TEXT CHECK(metric_id IS NULL OR length(trim(metric_id, char(9, 10, 11, 12, 13, 32, 133, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288, 65279))) > 0),
+  PRIMARY KEY(goal_id, task_id)
+);
+
+-- table goals
+CREATE TABLE goals(
+  id TEXT PRIMARY KEY NOT NULL,
+  title TEXT NOT NULL CHECK(instr(title, char(0)) = 0 AND length(title) <= 200 AND length(trim(title, char(9, 10, 11, 12, 13, 32, 133, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288, 65279))) > 0),
+  description TEXT CHECK(description IS NULL OR(instr(description, char(0)) = 0 AND length(description) <= 10000)),
+  measure TEXT NOT NULL CHECK(measure IN('time', 'sessions', 'activeDays', 'occurrences', 'metric', 'completionRate', 'level', 'finishedTasks')),
+  unit TEXT CHECK(unit IS NULL OR(instr(unit, char(0)) = 0 AND length(unit) <= 32)),
+  cadence TEXT NOT NULL CHECK(cadence IN('week', 'month', 'quarter', 'year', 'fixed')),
+  start_date TEXT NOT NULL CHECK(instr(start_date, char(0)) = 0 AND length(start_date) = 10 AND start_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND substr(start_date, 6, 2) BETWEEN '01' AND '12' AND substr(start_date, 9, 2) BETWEEN '01' AND '31'),
+  end_date TEXT CHECK(end_date IS NULL OR(instr(end_date, char(0)) = 0 AND length(end_date) = 10 AND end_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND substr(end_date, 6, 2) BETWEEN '01' AND '12' AND substr(end_date, 9, 2) BETWEEN '01' AND '31')),
+  state TEXT NOT NULL CHECK(state IN('active', 'paused', 'archived')),
+  archived_on TEXT CHECK(archived_on IS NULL OR(instr(archived_on, char(0)) = 0 AND length(archived_on) = 10 AND archived_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND substr(archived_on, 6, 2) BETWEEN '01' AND '12' AND substr(archived_on, 9, 2) BETWEEN '01' AND '31')),
+  revision INTEGER NOT NULL DEFAULT 0 CHECK(typeof(revision) = 'integer' AND revision >= 0),
+  created_at_utc TEXT NOT NULL,
+  direction TEXT NOT NULL DEFAULT 'atLeast' CHECK(direction IN('atLeast', 'atMost')),
+  reading TEXT CHECK(reading IN('latest', 'best')),
+  source_type_id TEXT,
+  source_field_id TEXT,
+  CHECK((measure IN('metric', 'level')) =(unit IS NOT NULL)),
+  CHECK((measure = 'level') =(reading IS NOT NULL)),
+  CHECK(measure NOT IN('completionRate', 'finishedTasks') OR direction = 'atLeast'),
+  CHECK(source_type_id IS NULL OR(length(trim(source_type_id, char(9, 10, 11, 12, 13, 32, 133, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288, 65279))) > 0 AND measure != 'level')),
+  CHECK((source_type_id IS NOT NULL AND measure = 'metric') =(source_field_id IS NOT NULL)),
+  CHECK(source_field_id IS NULL OR length(trim(source_field_id, char(9, 10, 11, 12, 13, 32, 133, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288, 65279))) > 0),
+  CHECK(end_date IS NULL OR(cadence = 'fixed' AND end_date > start_date))
+);
+
+-- table indicator_panels
+CREATE TABLE indicator_panels(
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL CHECK(instr(name, char(0)) = 0 AND length(name) <= 60 AND length(trim(name, char(9, 10, 11, 12, 13, 32, 133, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288, 65279))) > 0),
+  period TEXT NOT NULL CHECK(period IN('day', 'week', 'month', 'quarter', 'year')),
+  position INTEGER NOT NULL CHECK(typeof(position) = 'integer' AND position >= 0),
+  revision INTEGER NOT NULL CHECK(typeof(revision) = 'integer' AND revision >= 0),
+  created_at_utc TEXT NOT NULL
+);
+
+-- table indicators
+CREATE TABLE indicators(
+  id TEXT PRIMARY KEY NOT NULL,
+  panel_id TEXT NOT NULL REFERENCES indicator_panels(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL CHECK(typeof(position) = 'integer' AND position >= 0),
+  measure TEXT NOT NULL CHECK(measure IN('completedTasks', 'completionRate', 'trackedTime', 'sessions', 'activeDays', 'field', 'goalsReached', 'goal', 'openTasks', 'overdueTasks')),
+  source_kind TEXT NOT NULL CHECK(source_kind IN('everything', 'type', 'task', 'goal', 'tag')),
+  source_id TEXT,
+  field_type_id TEXT,
+  field_id TEXT,
+  view TEXT NOT NULL CHECK(view IN('number', 'overTime', 'ranking', 'progress', 'list')),
+  period TEXT CHECK(period IS NULL OR period IN('day', 'week', 'month', 'quarter', 'year')),
+  wide INTEGER NOT NULL CHECK(wide IN(0, 1)),
+  name TEXT CHECK(name IS NULL OR(instr(name, char(0)) = 0 AND length(name) <= 60 AND length(trim(name, char(9, 10, 11, 12, 13, 32, 133, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288, 65279))) > 0)),
+  UNIQUE(panel_id, position),
+  CHECK((source_kind = 'everything') =(source_id IS NULL)),
+  CHECK((measure = 'field') =(field_type_id IS NOT NULL)),
+  CHECK((measure = 'field') =(field_id IS NOT NULL)),
+  CHECK((measure = 'goal') =(source_kind = 'goal')),
+  CHECK(source_kind != 'tag' OR measure NOT IN('field', 'goal', 'goalsReached'))
 );
 
 -- table local_profile
@@ -93,6 +194,15 @@ CREATE TABLE task_activity_logs(
   recorded_at TEXT NOT NULL,
   revision INTEGER NOT NULL CHECK(revision>=0),
   payload TEXT NOT NULL CHECK(json_valid(payload))
+);
+
+-- table task_activity_segments
+CREATE TABLE task_activity_segments(
+  log_id TEXT NOT NULL REFERENCES task_activity_logs(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL CHECK(position >= 0),
+  started_at_utc TEXT NOT NULL,
+  ended_at_utc TEXT NOT NULL CHECK(ended_at_utc > started_at_utc),
+  PRIMARY KEY(log_id, position)
 );
 
 -- table task_occurrence_subtasks
@@ -169,14 +279,6 @@ CREATE TABLE task_tags(
   task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
   tag_id TEXT NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
   PRIMARY KEY(task_id, tag_id)
-);
-
--- table task_tracking_timer
-CREATE TABLE task_tracking_timer(
-  singleton INTEGER PRIMARY KEY CHECK(singleton=1),
-  task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-  revision INTEGER NOT NULL CHECK(revision>=0),
-  payload TEXT NOT NULL CHECK(json_valid(payload))
 );
 
 -- table task_types

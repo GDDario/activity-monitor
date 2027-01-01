@@ -549,6 +549,26 @@ measure explanations, a summary and options disclosed on request.
 - [x] Add both languages and fit the new states.
 - [x] Run formatting, analysis and tests; verify acceptance criteria.
 
+## Task 39: One migration again
+
+**What to build:** Replace migrations 0001–0005 with one,
+`Migration0001InitialSchema`, at version 1, decided by the user on 2027-01-01.
+Databases from before it are not upgraded.
+**Acceptance criteria:** REQ-GOL-001–003, AC-GOL-001 and AC-GOL-002.
+**Dependencies:** Task 32
+
+- [x] Record the schema the five migrations build in `app/test/fixtures/schema_v5.sql`.
+- [x] Test that one migration builds that schema, with one history row; confirm it fails.
+- [x] Test that version-1, 2 and 5 databases with the earlier history are rejected
+      and byte-identical afterwards; confirm it fails.
+- [x] Write the migration, remove the five, and verify.
+- [x] Remove upgrade tests: `goal_kinds_migration_test.dart`, the focus revision
+      upgrade, and the indicator upgrades. Their constraint checks now run on a new
+      database, and the rollback check uses an injected second migration.
+- [x] Update the conventions, architecture and the specifications of features 7, 9
+      and 12.
+- [x] Run formatting, analysis and the full test suite.
+
 **Review checkpoint:** Before handing these tasks to an agent, confirm the
 assumptions below and check that Task 1's schema fixture will be generated
 before Task 3 removes the old migrations.

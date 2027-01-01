@@ -7,10 +7,14 @@ import 'package:app/data/services/database/migrations/text_constraints.dart';
 import 'package:app/data/services/tracking_codec.dart';
 import 'package:app/domain/models/task_tracking.dart';
 
-/// The first schema version: everything the pre-release migrations built,
-/// without sample records.
-class Migration0001Baseline extends DatabaseMigration {
-  const Migration0001Baseline() : super(1, _apply, name: '0001_baseline');
+/// The whole schema, without sample records.
+///
+/// It replaces the five earlier migrations under a name of its own, so a
+/// database that only has the first of them, `0001_baseline`, is not taken for
+/// a current one.
+class Migration0001InitialSchema extends DatabaseMigration {
+  const Migration0001InitialSchema()
+    : super(1, _apply, name: '0001_initial_schema');
 
   static void _apply(Database db) {
     _createPeopleTables(db);
@@ -20,6 +24,7 @@ class Migration0001Baseline extends DatabaseMigration {
     _createTrackingTables(db);
     _createFocusTable(db);
     _createGoalTables(db);
+    _createIndicatorTables(db);
   }
 
   static String _date(String name) =>
@@ -224,7 +229,8 @@ class Migration0001Baseline extends DatabaseMigration {
       interval_number INTEGER NOT NULL CHECK(interval_number BETWEEN 1 AND 4),
       remaining_ms INTEGER NOT NULL CHECK(remaining_ms>=0),
       ends_at_ms INTEGER,
-      running_since_ms INTEGER
+      running_since_ms INTEGER,
+      revision INTEGER NOT NULL DEFAULT 0 CHECK(revision >= 0)
     )''');
   }
 
@@ -233,7 +239,7 @@ class Migration0001Baseline extends DatabaseMigration {
       id TEXT PRIMARY KEY NOT NULL,
       title TEXT NOT NULL CHECK (${boundedTextCheck('title', 200)}),
       description TEXT CHECK (description IS NULL OR (${boundedTextCheck('description', 10000, blank: true)})),
-      measure TEXT NOT NULL CHECK (measure IN ('time', 'sessions', 'activeDays', 'occurrences', 'metric')),
+      measure TEXT NOT NULL CHECK (measure IN ('time', 'sessions', 'activeDays', 'occurrences', 'metric', 'completionRate', 'level', 'finishedTasks')),
       unit TEXT CHECK (unit IS NULL OR (${boundedTextCheck('unit', 32, blank: true)})),
       cadence TEXT NOT NULL CHECK (cadence IN ('week', 'month', 'quarter', 'year', 'fixed')),
       start_date TEXT NOT NULL CHECK (${_date('start_date')}),
@@ -242,7 +248,16 @@ class Migration0001Baseline extends DatabaseMigration {
       archived_on TEXT CHECK (archived_on IS NULL OR (${_date('archived_on')})),
       revision INTEGER NOT NULL DEFAULT 0 CHECK (typeof(revision) = 'integer' AND revision >= 0),
       created_at_utc TEXT NOT NULL,
-      CHECK ((measure = 'metric') = (unit IS NOT NULL)),
+      direction TEXT NOT NULL DEFAULT 'atLeast' CHECK (direction IN ('atLeast', 'atMost')),
+      reading TEXT CHECK (reading IN ('latest', 'best')),
+      source_type_id TEXT,
+      source_field_id TEXT,
+      CHECK ((measure IN ('metric', 'level')) = (unit IS NOT NULL)),
+      CHECK ((measure = 'level') = (reading IS NOT NULL)),
+      CHECK (measure NOT IN ('completionRate', 'finishedTasks') OR direction = 'atLeast'),
+      CHECK (source_type_id IS NULL OR (length(trim(source_type_id, $sqlWhitespace)) > 0 AND measure != 'level')),
+      CHECK ((source_type_id IS NOT NULL AND measure = 'metric') = (source_field_id IS NOT NULL)),
+      CHECK (source_field_id IS NULL OR length(trim(source_field_id, $sqlWhitespace)) > 0),
       CHECK (end_date IS NULL OR (cadence = 'fixed' AND end_date > start_date))
     )''');
     // Whether a metric is required depends on the goal's measure, which only
@@ -275,6 +290,43 @@ class Migration0001Baseline extends DatabaseMigration {
     db.execute(
       "CREATE UNIQUE INDEX goal_breaks_open_pause ON goal_breaks(goal_id) WHERE kind = 'pause' AND until_date IS NULL",
     );
+  }
+
+  static const _periods = "('day', 'week', 'month', 'quarter', 'year')";
+
+  static void _createIndicatorTables(Database db) {
+    db.execute('''CREATE TABLE indicator_panels (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL CHECK (${boundedTextCheck('name', 60)}),
+      period TEXT NOT NULL CHECK (period IN $_periods),
+      position INTEGER NOT NULL CHECK (typeof(position) = 'integer' AND position >= 0),
+      revision INTEGER NOT NULL CHECK (typeof(revision) = 'integer' AND revision >= 0),
+      created_at_utc TEXT NOT NULL
+    )''');
+    // Source ids survive removal of the activity they point to.
+    db.execute('''CREATE TABLE indicators (
+      id TEXT PRIMARY KEY NOT NULL,
+      panel_id TEXT NOT NULL REFERENCES indicator_panels(id) ON DELETE CASCADE,
+      position INTEGER NOT NULL CHECK (typeof(position) = 'integer' AND position >= 0),
+      measure TEXT NOT NULL CHECK (measure IN (
+        'completedTasks', 'completionRate', 'trackedTime', 'sessions',
+        'activeDays', 'field', 'goalsReached', 'goal', 'openTasks', 'overdueTasks'
+      )),
+      source_kind TEXT NOT NULL CHECK (source_kind IN ('everything', 'type', 'task', 'goal', 'tag')),
+      source_id TEXT,
+      field_type_id TEXT,
+      field_id TEXT,
+      view TEXT NOT NULL CHECK (view IN ('number', 'overTime', 'ranking', 'progress', 'list')),
+      period TEXT CHECK (period IS NULL OR period IN $_periods),
+      wide INTEGER NOT NULL CHECK (wide IN (0, 1)),
+      name TEXT CHECK (name IS NULL OR (${boundedTextCheck('name', 60)})),
+      UNIQUE (panel_id, position),
+      CHECK ((source_kind = 'everything') = (source_id IS NULL)),
+      CHECK ((measure = 'field') = (field_type_id IS NOT NULL)),
+      CHECK ((measure = 'field') = (field_id IS NOT NULL)),
+      CHECK ((measure = 'goal') = (source_kind = 'goal')),
+      CHECK (source_kind != 'tag' OR measure NOT IN ('field', 'goal', 'goalsReached'))
+    )''');
   }
 }
 
