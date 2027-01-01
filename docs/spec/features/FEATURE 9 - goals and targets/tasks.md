@@ -449,3 +449,8 @@ before Task 3 removes the old migrations.
 - [x] Test delayed goal placeholders.
 - [x] Add a dedicated test that goal content remains visible during refresh.
 - [x] Apply shared loading regions to goal list, details and task goal section; verify existing progress displays.
+
+## Open issue gaps (#28, #33)
+
+- [x] Test and keep the goal end date's clear action on the same row.
+- [x] Test that cancelling either form leaves no goal or task behind.

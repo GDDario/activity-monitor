@@ -246,13 +246,14 @@ class _Form extends StatelessWidget {
       ),
       if (draft.cadence == GoalCadence.fixed) ...[
         if (draft.endDate case final end?)
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Row(
             children: [
-              _DateButton(
-                label: strings.endDate(end),
-                date: end,
-                onPicked: model.setEndDate,
+              Flexible(
+                child: _DateButton(
+                  label: strings.endDate(end),
+                  date: end,
+                  onPicked: model.setEndDate,
+                ),
               ),
               IconButton(
                 tooltip: strings.removeEndDate,

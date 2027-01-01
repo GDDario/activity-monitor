@@ -15,7 +15,55 @@ import 'package:app/ui/tasks/view_models/task_editor_view_model.dart';
 import 'package:app/ui/tasks/views/task_editor_sheet.dart';
 import 'package:app/ui/tasks/widgets/task_companion_selector.dart';
 
+import 'helpers/task_action_fixture.dart';
+
 void main() {
+  testWidgets('a companion created while editing keeps the draft', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = FakePeopleRepository(PeopleSnapshot(people: []));
+    addTearDown(repo.dispose);
+    final model = TaskEditorViewModel(
+      draft: editDraft(),
+      newId: () => 'test',
+      validate: validateTaskDraft,
+      save: (_) async => throw StateError('unused'),
+      loadPeople: () async => PeopleResult.success(repo.snapshot),
+    );
+    addTearDown(model.dispose);
+    model.change(model.state.draft.copyWith(title: 'Edited', notes: 'Kept'));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [peopleRepositoryProvider.overrideWith((ref) async => repo)],
+        child: MaterialApp(
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: Scaffold(body: TaskEditorSheet(model: model)),
+        ),
+      ),
+    );
+    await tester.ensureVisible(find.text('Companions'));
+    await tester.tap(find.text('Companions'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Create Person'));
+    await tester.tap(find.text('Create Person'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('person-name')), 'Bia');
+    await tester.ensureVisible(find.text('Save person'));
+    await tester.tap(find.text('Save person'));
+    await tester.pumpAndSettle();
+
+    expect(model.state.draft.isNew, isFalse);
+    expect(model.state.draft.title, 'Edited');
+    expect(model.state.draft.notes, 'Kept');
+    expect(model.state.draft.participants!.map((p) => p.id), [
+      'person',
+      repo.snapshot.people.single.id,
+    ]);
+    await tester.pumpWidget(const SizedBox());
+  });
   testWidgets('Companions is the last editor section and starts folded', (
     tester,
   ) async {
@@ -92,4 +140,12 @@ void main() {
     ]);
     expect(find.widgetWithText(FilterChip, 'Ana'), findsNWidgets(2));
   });
+}
+
+TaskDraft editDraft() {
+  final fixture = TaskActionFixture();
+  addTearDown(fixture.repository.dispose);
+  return TaskDraft.fromAggregate(
+    fixture.repository.aggregate(fixture.occurrence),
+  );
 }

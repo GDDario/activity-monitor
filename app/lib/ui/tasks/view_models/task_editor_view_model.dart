@@ -6,6 +6,7 @@ import 'package:app/domain/models/person.dart';
 import 'package:app/domain/models/task.dart';
 import 'package:app/domain/models/task_result.dart';
 import 'package:app/domain/models/task_tracking.dart';
+import 'package:app/domain/use_cases/tracking_metrics.dart';
 import 'package:app/domain/value_objects/occurrence_id.dart';
 import 'package:app/domain/value_objects/subtask_id.dart';
 import 'package:app/domain/value_objects/tag_id.dart';
@@ -60,6 +61,7 @@ class TaskEditorViewModel extends ChangeNotifier {
     this.loadPeople,
     this.loadTypes,
   }) : _validate = validate,
+       _savedValues = draft.tracking.values,
        _state = TaskEditorState(draft: draft, fieldErrors: validate(draft));
 
   final Future<List<TaskType>> Function()? loadTypes;
@@ -160,6 +162,32 @@ class TaskEditorViewModel extends ChangeNotifier {
     return type;
   }
 
+  /// The setup values as stored, for a task that already exists.
+  Map<String, Object?> _savedValues;
+
+  /// [setup] with the saved values in place of the ones that cannot be saved,
+  /// which would stay out of sight as a previous setup.
+  TrackingSetup _savable(TrackingSetup setup) {
+    const prefix = 'tracking.';
+    final invalid = [
+      for (final field in state.fieldErrors.keys)
+        if (field.startsWith(prefix)) field.substring(prefix.length),
+    ];
+    if (invalid.isEmpty) return setup;
+    final carried = setup.copyWith(
+      values: {
+        for (final e in setup.values.entries)
+          if (!invalid.contains(e.key)) e.key: e.value,
+        for (final id in invalid)
+          if (_savedValues.containsKey(id)) id: _savedValues[id],
+      },
+    );
+    // Values can depend on each other, such as a start page and the total.
+    return validateTrackingHistory(carried, const []).isEmpty
+        ? carried
+        : setup.copyWith(values: _savedValues);
+  }
+
   /// The setup before the first type change of this edit.
   TrackingSetup? _replaced;
 
@@ -171,7 +199,7 @@ class TaskEditorViewModel extends ChangeNotifier {
     if (state.draft.isNew) {
       return TrackingSetup(type: next, finishDate: current.finishDate);
     }
-    final replaced = _replaced ??= current;
+    final replaced = _replaced ??= _savable(current);
     return replaced
         .changeType(next)
         .copyWith(
@@ -320,6 +348,7 @@ class TaskEditorViewModel extends ChangeNotifier {
       return;
     }
     _inputErrors.clear();
+    _savedValues = aggregate.task.tracking.values;
     _set(
       isLoading: false,
       isLoadFailed: false,

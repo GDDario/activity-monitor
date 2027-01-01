@@ -9,6 +9,8 @@ import 'package:app/ui/tasks/view_models/task_editor_view_model.dart';
 import 'package:app/ui/tasks/views/task_editor_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:app/domain/use_cases/save_task.dart';
+import 'package:app/ui/tasks/task_localizations.dart';
 
 void main() {
   testWidgets('dirty editor prompts before discarding', (tester) async {
@@ -237,6 +239,73 @@ void main() {
     );
     await tester.pumpWidget(const SizedBox());
     model.dispose();
+  });
+  testWidgets('a new task with only notes explains the missing title', (
+    tester,
+  ) async {
+    var id = 0;
+    final model = TaskEditorViewModel(
+      draft: TaskDraft.newTask(
+        date: LocalDate(2024, 1, 1),
+        newId: () => '${id++}',
+      ),
+      newId: () => '${id++}',
+      validate: validateTaskDraft,
+      save: (_) async => throw StateError('unused'),
+    );
+    addTearDown(model.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: TaskEditorSheet(model: model)),
+      ),
+    );
+    final error = find.text(
+      TaskLocalizations(const Locale('en')).text('titleRequired'),
+    );
+    expect(error, findsNothing);
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Description / Notes (optional)'),
+      'Only notes',
+    );
+    await tester.pump();
+
+    expect(error, findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets('a schedule error is revealed in a wide single column', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    var id = 0;
+    final model = TaskEditorViewModel(
+      draft: TaskDraft.newTask(
+        date: LocalDate(2024, 1, 1),
+        newId: () => '${id++}',
+      ).copyWith(title: 'Walk'),
+      newId: () => '${id++}',
+      validate: (_) => {},
+      save: (_) async =>
+          TaskError(TaskFailure.validation({'schedule': 'invalid'})),
+    );
+    addTearDown(model.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: TaskEditorSheet(model: model)),
+      ),
+    );
+    final cadence = find.text('Cadence frequency');
+    expect(tester.getTopLeft(cadence).dy, greaterThan(720));
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Create task'));
+    await tester.pumpAndSettle();
+
+    expect(tester.getTopLeft(cadence).dy, inInclusiveRange(0, 600));
+    await tester.pumpWidget(const SizedBox());
   });
   testWidgets('failed existing load shows unavailable and locks editing', (
     tester,
