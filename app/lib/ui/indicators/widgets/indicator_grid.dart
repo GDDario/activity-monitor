@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:app/ui/indicators/tile_layout.dart';
 
+const indicatorWidePadding = 32.0;
+const indicatorCompactPadding = 16.0;
+
 class IndicatorGrid extends StatelessWidget {
   const IndicatorGrid({super.key, required this.tiles, required this.compact})
     : _fillsViewport = false,

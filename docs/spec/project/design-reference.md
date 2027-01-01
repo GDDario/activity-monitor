@@ -144,6 +144,10 @@ Panels follow "management at a glance": few numbers, large, and readable from a 
 
 - **Tile:** a white card with a hairline border and 16px corners: a 13px name, a serif figure of about 42px, and one line of context in words. A pill names the period when the indicator has its own.
 - **Grid:** tiles fill rows in order, small ones in one column and wide ones in two, with at most four columns (two on compact windows). Tiles of a row share one height and an incomplete row grows, so there are no holes.
+- **Customize:** Edit an existing panel full-window on the same grid and tiles,
+  with name and default period above it and Add indicator last. Tile controls wrap
+  at narrow widths and retain 48px targets; movement keeps focus and announces the
+  position. New panel remains a dialog.
 - **Comparison:** the value at the same point of the previous period, in words ("16 at this point last week"). No arrows, no red or green, no judgment.
 - **Charts:** one series in the application's green, so no legend. Bars are at most 36px wide with 4px rounded tops on a hairline. Only the largest and the current part carry a number; every part has a tooltip. A recorded zero is a thin neutral mark, and days still to come are empty.
 - **Ranking and progress:** labeled 8px bars with the value in text. Progress is a ring, or a bar when the tile is narrower than 240px.

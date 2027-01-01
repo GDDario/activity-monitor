@@ -103,7 +103,9 @@ sum of the rest; ties by name.
   and resuming. Late results of a replaced selection are ignored.
   Changes that arrive together cause one reload.
 - **`PanelEditorViewModel`:** the draft of a panel, adding, replacing, moving and
-  removing indicators, dirty state, save, conflict, reload.
+  removing indicators, dirty state, save, conflict, reload and draft readings.
+  Customize refreshes those readings when the panel's calculation changes or
+  becomes unavailable, including activity changes, a new day and resuming.
   **`IndicatorEditorViewModel`:** the draft of one indicator, valid choices only,
   and its preview through `LoadIndicators`. Changing the measure keeps every other
   choice that is still valid.
@@ -116,9 +118,10 @@ sum of the rest; ties by name.
   the current part; each part has a tooltip. A tile narrower than 240 px shows
   Progress as a bar instead of a ring. Charts are one semantic image with every
   value in its label.
-- **Dialogs:** `EditorColumns` and `EditorDialogActions` on wide windows and the
-  existing compact editor frame otherwise. Order uses `ReorderableListView` plus
-  Move up and Move down buttons.
+- **Editors:** New panel and indicator editors use the existing dialog frame.
+  Customizing an existing panel uses a full-window route with the same grid and
+  calculated readings as the saved panel. Tile controls change the draft order and
+  size, and the add tile follows the grid on its own row.
 - **Display mode:** a full-window route above the shell, larger text scale, own
   Escape shortcut and close button, fed by the same `IndicatorsViewModel`.
 - **Strings:** `ui/indicators/indicator_strings.dart`, following `ProgressStrings`.

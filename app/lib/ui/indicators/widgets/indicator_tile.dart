@@ -26,6 +26,8 @@ class IndicatorTile extends StatelessWidget {
     this.onOpenProgress,
     this.preview = false,
     this.title,
+    this.footer,
+    this.menu,
     this.presentationScale = 1,
   });
 
@@ -36,6 +38,8 @@ class IndicatorTile extends StatelessWidget {
   final VoidCallback? onOpenProgress;
   final bool preview;
   final String? title;
+  final Widget? footer;
+  final Widget? menu;
   final double presentationScale;
 
   @override
@@ -56,42 +60,53 @@ class IndicatorTile extends StatelessWidget {
             final inset = (width < 150 ? 12 : 20) * presentationScale;
             final expandChart =
                 presentationScale > 1 && constraints.hasBoundedHeight;
+            final body = Padding(
+              padding: EdgeInsets.all(inset),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8 * presentationScale,
+                children: [
+                  ExcludeSemantics(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        right: actions == null && menu == null
+                            ? 0
+                            : (width < 200 ? 36 : 30),
+                      ),
+                      child: _TileTitle(title: title, pill: format.pill),
+                    ),
+                  ),
+                  if (reading.status != IndicatorStatus.ready)
+                    ..._state(strings, format)
+                  else
+                    ..._content(format, width: width, expandChart: expandChart),
+                  if (reading.fieldRemoved) ...[
+                    ExcludeSemantics(child: Text(strings.fieldRemoved)),
+                    if (actions != null) _sourceActions(strings),
+                  ],
+                ],
+              ),
+            );
             return Stack(
               children: [
-                Padding(
-                  padding: EdgeInsets.all(inset),
-                  child: Column(
+                if (footer case final footer?)
+                  Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 8 * presentationScale,
                     children: [
-                      ExcludeSemantics(
-                        child: Padding(
-                          padding: EdgeInsets.only(
-                            right: actions == null
-                                ? 0
-                                : (width < 200 ? 36 : 30),
-                          ),
-                          child: _TileTitle(title: title, pill: format.pill),
-                        ),
+                      body,
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+                        child: footer,
                       ),
-                      if (reading.status != IndicatorStatus.ready)
-                        ..._state(strings, format)
-                      else
-                        ..._content(
-                          format,
-                          width: width,
-                          expandChart: expandChart,
-                        ),
-                      if (reading.fieldRemoved) ...[
-                        ExcludeSemantics(child: Text(strings.fieldRemoved)),
-                        if (actions != null) _sourceActions(strings),
-                      ],
                     ],
-                  ),
-                ),
-                if (actions case final actions?)
-                  Positioned(top: 4, right: 4, child: _TileMenu(actions)),
+                  )
+                else
+                  body,
+                if (menu ?? (actions == null ? null : _TileMenu(actions!))
+                    case final tileMenu?)
+                  Positioned(top: 4, right: 4, child: tileMenu),
               ],
             );
           },

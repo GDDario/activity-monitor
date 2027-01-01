@@ -49,6 +49,26 @@ void main() {
     expect(editor.dirty, isFalse);
   });
 
+  test('size changes stay in the draft and preserve the indicator', () {
+    final item = original.indicators.firstWhere(
+      (indicator) => !requiresWideIndicator(indicator.view),
+    );
+    editor.setWide(item.id, !item.wide);
+    final changed = editor.indicators.firstWhere((i) => i.id == item.id);
+    expect(changed.wide, !item.wide);
+    expect(changed.measure, item.measure);
+    expect(repository.items.single, same(original));
+  });
+
+  test('a presentation that requires wide cannot be made small', () {
+    final item = original.indicators.firstWhere(
+      (indicator) => requiresWideIndicator(indicator.view),
+    );
+    editor.setWide(item.id, false);
+    expect(editor.indicators.firstWhere((i) => i.id == item.id), same(item));
+    expect(editor.dirty, isFalse);
+  });
+
   test('save persists the complete draft in order', () async {
     editor.move(0, 1);
     editor.remove(original.indicators.last.id);

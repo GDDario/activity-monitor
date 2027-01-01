@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:app/data/repositories/tracking_repository.dart';
 import 'package:app/domain/models/indicator.dart';
 import 'package:app/domain/models/task_tracking.dart';
+import 'package:app/domain/value_objects/local_date.dart';
+import 'package:app/ui/indicators/widgets/indicator_tile.dart';
 
 import '../desktop/wide_app.dart';
 import '../helpers/fake_goal_sources.dart';
@@ -62,30 +63,20 @@ void main() {
     expect(app.panels.items.last.indicators, isEmpty);
   });
 
-  testWidgets('Move up can be activated from the keyboard and saved', (
+  testWidgets('moving earlier with the keyboard saves the new order', (
     tester,
   ) async {
     final app = await _open(tester);
     await _tap(tester, find.text('Customize'));
-    final up = _inDialog(find.widgetWithIcon(IconButton, Icons.arrow_upward))
-        .at(1);
-    final down = _inDialog(find.byTooltip('Move down')).first;
-    await tester.ensureVisible(down);
-    final visited = <String>[];
-    for (var step = 0; step < 30; step++) {
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pumpAndSettle();
-      final focus = FocusManager.instance.primaryFocus?.context;
-      final button = focus?.findAncestorWidgetOfExactType<IconButton>();
-      if (button?.tooltip case final tooltip?) visited.add(tooltip);
-      if (button == tester.widget<IconButton>(up)) {
-        break;
-      }
-    }
-    expect(
-      visited,
-      containsAllInOrder(['Move down', 'Edit', 'Remove', 'Move up']),
-    );
+    final up = find.byTooltip('Move Completion rate earlier');
+    await tester.ensureVisible(up);
+    tester
+        .widget<IconButton>(
+          find.ancestor(of: up, matching: find.byType(IconButton)).first,
+        )
+        .focusNode!
+        .requestFocus();
+    await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     await _tap(tester, find.widgetWithText(FilledButton, 'Save panel'));
@@ -95,45 +86,213 @@ void main() {
     );
   });
 
-  testWidgets('dragging a handle changes the order saved by Customize', (
-    tester,
-  ) async {
+  for (final size in [const Size(1280, 720), const Size(390, 844)]) {
+    testWidgets('move to first saves the last tile at $size', (tester) async {
+      final app = await _open(tester, size: size);
+      if (size.width < 840) {
+        await _tap(tester, find.byTooltip('Panel options'));
+      }
+      await _tap(tester, find.text('Customize'));
+      await _tap(tester, find.byTooltip('Options for Goals reached'));
+      await _tap(tester, find.text('Move to first'));
+      await _tap(tester, find.widgetWithText(FilledButton, 'Save panel'));
+      expect(
+        app.panels.items.single.indicators.first.measure,
+        IndicatorMeasure.goalsReached,
+      );
+    });
+  }
+
+  testWidgets('a size change is saved in three actions', (tester) async {
     final app = await _open(tester);
     await _tap(tester, find.text('Customize'));
-    final handle = _inDialog(find.byTooltip('Drag to reorder')).first;
-    expect(handle.hitTestable(), findsOneWidget);
-    final drag = await tester.startGesture(
-      tester.getCenter(handle),
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pump(const Duration(milliseconds: 100));
-    await drag.moveBy(const Offset(0, 50));
-    await tester.pump();
-    await drag.up();
-    await tester.pumpAndSettle();
+    await _tap(tester, find.byTooltip('Make Completed tasks wide'));
+    expect(app.panels.items.single.indicators.first.wide, isFalse);
     await _tap(tester, find.widgetWithText(FilledButton, 'Save panel'));
+    expect(app.panels.items.single.indicators.first.wide, isTrue);
+  });
+
+  testWidgets('tile controls fit on one line and the menu is above them', (
+    tester,
+  ) async {
+    await _open(tester);
+    await _tap(tester, find.text('Customize'));
+    final controls = [
+      'Move Completed tasks earlier',
+      'Move Completed tasks later',
+      'Make Completed tasks wide',
+      'Edit Completed tasks',
+    ];
+    final top = tester.getTopLeft(find.byTooltip(controls.first)).dy;
+    for (final label in controls.skip(1)) {
+      expect(tester.getTopLeft(find.byTooltip(label)).dy, top);
+    }
     expect(
-      app.panels.items.single.indicators.first.measure,
-      IndicatorMeasure.completionRate,
+      tester.getTopLeft(find.byTooltip('Options for Completed tasks')).dy,
+      lessThan(top),
     );
   });
 
-  testWidgets('a compact touch drag reorders the panel', (tester) async {
-    final app = await _open(tester, size: const Size(390, 844));
-    await _tap(tester, find.byTooltip('Panel options'));
+  testWidgets('moving a tile keeps focus and announces its position', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await _open(tester);
     await _tap(tester, find.text('Customize'));
-    final handle = _inDialog(find.byTooltip('Drag to reorder')).first;
-    final drag = await tester.startGesture(tester.getCenter(handle));
-    await tester.pump(const Duration(milliseconds: 600));
-    await drag.moveBy(const Offset(0, 65));
+    final control = find.byTooltip('Move Completion rate earlier');
+    await tester.ensureVisible(control);
+    tester
+        .widget<IconButton>(
+          find.ancestor(of: control, matching: find.byType(IconButton)).first,
+        )
+        .focusNode!
+        .requestFocus();
     await tester.pump();
-    await drag.up();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    await _tap(tester, find.widgetWithText(FilledButton, 'Save panel'));
-    expect(
-      app.panels.items.single.indicators.first.measure,
-      IndicatorMeasure.completionRate,
+    final later = tester.widget<IconButton>(
+      find
+          .ancestor(
+            of: find.byTooltip('Move Completion rate later'),
+            matching: find.byType(IconButton),
+          )
+          .first,
     );
+    expect(later.focusNode!.hasFocus, isTrue);
+    expect(
+      tester.takeAnnouncements(),
+      contains(isAccessibilityAnnouncement('Position 1 of 7')),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('a new draft indicator shows its calculated value before save', (
+    tester,
+  ) async {
+    final app = WideApp()
+      ..indicatorCalculator = examplePanelReadings
+      ..panels.items.add(exampleOverview());
+    await app.pump(tester, size: const Size(1280, 720));
+    await app.go(tester, '/indicators');
+    await _tap(tester, find.text('Customize'));
+    await _tap(tester, find.text('Add indicator'));
+    await _tap(tester, find.widgetWithText(FilledButton, 'Add to panel'));
+    final tiles = tester.widgetList<IndicatorTile>(find.byType(IndicatorTile));
+    expect(tiles.last.reading.value, 18);
+    expect(app.panels.items.single.indicators, hasLength(7));
+  });
+
+  testWidgets('customizing opens with the values the panel already has', (
+    tester,
+  ) async {
+    var held = false;
+    final app = WideApp()
+      ..indicatorCalculator = (input) {
+        return held ? Completer<Never>().future : examplePanelReadings(input);
+      }
+      ..panels.items.add(exampleOverview());
+    await app.pump(tester);
+    await app.go(tester, '/indicators');
+    held = true;
+    await tester.tap(find.text('Customize'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(IndicatorTile), findsNWidgets(7));
+  });
+
+  testWidgets('an edited indicator shows its draft value before save', (
+    tester,
+  ) async {
+    final app = WideApp()
+      ..indicatorCalculator = examplePanelReadings
+      ..panels.items.add(exampleOverview());
+    await app.pump(tester);
+    await app.go(tester, '/indicators');
+    await _tap(tester, find.text('Customize'));
+    await _tap(tester, find.byTooltip('Edit Completed tasks'));
+    await tester.enterText(_inDialog(find.byType(TextFormField)), 'Done');
+    await _tap(tester, find.widgetWithText(FilledButton, 'Save indicator'));
+    final edited = tester.widget<IndicatorTile>(
+      find.byKey(const ValueKey('example-0')),
+    );
+    expect(edited.reading.value, 18);
+    expect(find.text('Done'), findsOneWidget);
+    expect(app.panels.items.single.indicators.first.name, isNull);
+  });
+
+  testWidgets('draft readings refresh when activity changes', (tester) async {
+    final tracking = FakeLogs()
+      ..taskTypes.add(studyType())
+      ..setups['study'] = TrackingSetup(type: studyType());
+    final app = WideApp()
+      ..tracking = tracking
+      ..panels.items.add(
+        IndicatorPanel(
+          id: 'activity',
+          name: 'Activity',
+          period: IndicatorPeriod.week,
+          indicators: [
+            Indicator(
+              id: 'sessions',
+              measure: IndicatorMeasure.sessions,
+              source: const IndicatorSource.everything(),
+              view: IndicatorView.number,
+            ),
+          ],
+        ),
+      );
+    await app.pump(tester);
+    await app.go(tester, '/indicators');
+    await _tap(tester, find.text('Customize'));
+    expect(
+      tester
+          .widget<IndicatorTile>(find.byType(IndicatorTile).first)
+          .reading
+          .value,
+      0,
+    );
+    tracking.logs.add(studyLog('new', LocalDate(2026, 11, 17)));
+    app.clockTime = DateTime(2026, 11, 17, 10, 1);
+    tracking.changed.add('activity');
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<IndicatorTile>(find.byType(IndicatorTile).first)
+          .reading
+          .value,
+      1,
+    );
+    await tracking.changed.close();
+  });
+
+  testWidgets('the add tile explains the limit and is disabled', (
+    tester,
+  ) async {
+    final items = [
+      for (var i = 0; i < 24; i++)
+        Indicator(
+          id: '$i',
+          measure: IndicatorMeasure.sessions,
+          source: const IndicatorSource.everything(),
+          view: IndicatorView.number,
+        ),
+    ];
+    final app = WideApp()
+      ..panels.items.add(
+        IndicatorPanel(
+          id: 'full',
+          name: 'Full',
+          period: IndicatorPeriod.week,
+          indicators: items,
+        ),
+      );
+    await app.pump(tester);
+    await app.go(tester, '/indicators');
+    await _tap(tester, find.text('Customize'));
+    final add = find.widgetWithText(TextButton, 'Add indicator');
+    await tester.ensureVisible(add);
+    expect(tester.widget<TextButton>(add).onPressed, isNull);
+    expect(find.text('A panel can have up to 24 indicators.'), findsOneWidget);
   });
 
   testWidgets('removing an indicator in Customize is staged until Save', (
@@ -141,8 +300,9 @@ void main() {
   ) async {
     final app = await _open(tester);
     await _tap(tester, find.text('Customize'));
-    await _tap(tester, _inDialog(find.byTooltip('Remove')).first);
-    expect(_inDialog(find.text('6 of 24')), findsOneWidget);
+    await _tap(tester, find.byTooltip('Options for Completed tasks'));
+    await _tap(tester, find.text('Remove'));
+    expect(find.byTooltip('Options for Completed tasks'), findsNothing);
     expect(app.panels.items.single.indicators, hasLength(7));
     await _tap(tester, find.widgetWithText(FilledButton, 'Save panel'));
     expect(app.panels.items.single.indicators, hasLength(6));
@@ -153,21 +313,49 @@ void main() {
   ) async {
     final app = await _open(tester);
     await _tap(tester, find.text('Customize'));
-    await tester.enterText(_inDialog(find.byType(TextFormField)), 'Draft');
+    await tester.enterText(find.byType(TextFormField), 'Draft');
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     await _tap(tester, find.text('Keep editing'));
-    expect(_inDialog(find.text('Draft')), findsOneWidget);
+    expect(find.text('Draft'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     await _tap(tester, find.text('Discard'));
     expect(app.panels.items.single.name, 'Overview');
   });
 
+  testWidgets('system Back asks before discarding a changed panel', (
+    tester,
+  ) async {
+    final app = await _open(tester);
+    await _tap(tester, find.text('Customize'));
+    await tester.enterText(find.byType(TextFormField), 'Draft');
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Discard unsaved changes?'), findsOneWidget);
+    await _tap(tester, find.text('Discard'));
+    expect(app.panels.items.single.name, 'Overview');
+  });
+
+  testWidgets('invalid name is scrolled into view when saving from the end', (
+    tester,
+  ) async {
+    await _open(tester);
+    await _tap(tester, find.text('Customize'));
+    await tester.enterText(find.byType(TextFormField), ' ');
+    await tester.ensureVisible(find.text('Add indicator'));
+    await tester.pumpAndSettle();
+    await _tap(tester, find.widgetWithText(FilledButton, 'Save panel'));
+    final error = find.text('Enter a name with up to 60 characters.');
+    expect(error, findsOneWidget);
+    expect(error.hitTestable(), findsOneWidget);
+  });
+
   testWidgets('a stale save keeps the order until Reload', (tester) async {
     final app = await _open(tester);
     await _tap(tester, find.text('Customize'));
-    await _tap(tester, _inDialog(find.byTooltip('Move down')).first);
+    await _tap(tester, find.byTooltip('Move Completed tasks later'));
     final panel = app.panels.items.single;
     app.panels.items[0] = IndicatorPanel(
       id: panel.id,
@@ -178,12 +366,14 @@ void main() {
     );
     app.panels.changed.add(panel.id);
     await _tap(tester, find.widgetWithText(FilledButton, 'Save panel'));
+    final first = tester.getTopLeft(find.text('Completion rate'));
+    final second = tester.getTopLeft(find.text('Completed tasks'));
     expect(
-      tester.getTopLeft(_inDialog(find.text('Completion rate'))).dy,
-      lessThan(tester.getTopLeft(_inDialog(find.text('Completed tasks'))).dy),
+      first.dy < second.dy || first.dy == second.dy && first.dx < second.dx,
+      isTrue,
     );
     await _tap(tester, find.text('Reload'));
-    expect(_inDialog(find.text('Elsewhere')), findsOneWidget);
+    expect(find.text('Elsewhere'), findsOneWidget);
   });
 
   testWidgets(
@@ -192,7 +382,7 @@ void main() {
       final app = await _open(tester);
       await _tap(tester, find.byKey(const ValueKey('indicator-period-month')));
       await _tap(tester, find.text('Customize'));
-      await _tap(tester, _inDialog(find.text('Add indicator')));
+      await _tap(tester, find.text('Add indicator'));
       expect(_inDialog(find.text('Preview')), findsOneWidget);
       expect(
         _inDialog(find.text('0 at this point last month')),
@@ -235,7 +425,7 @@ void main() {
           find.widgetWithText(FilledButton, 'Save panel').hitTestable(),
           findsOneWidget,
         );
-        await _tap(tester, _inDialog(find.text('Add indicator')));
+        await _tap(tester, find.text('Add indicator'));
         expect(
           find.widgetWithText(FilledButton, 'Add to panel').hitTestable(),
           findsOneWidget,
@@ -269,7 +459,7 @@ void main() {
         find.widgetWithText(FilledButton, 'Salvar painel').hitTestable(),
         findsOneWidget,
       );
-      await _tap(tester, _inDialog(find.text('Adicionar indicador')));
+      await _tap(tester, find.text('Adicionar indicador'));
       expect(
         find.widgetWithText(FilledButton, 'Adicionar ao painel').hitTestable(),
         findsOneWidget,
@@ -305,27 +495,26 @@ void main() {
   testWidgets('sources are not called missing while they load', (tester) async {
     final (_, tracking) = await openStudyPanel(tester);
     final gate = tracking.gate = Completer<void>();
-    await _tap(tester, find.text('Customize'));
-    expect(_inDialog(find.text('Number')), findsOneWidget);
-    expect(_inDialog(find.textContaining('Missing')), findsNothing);
+    await tester.tap(find.text('Customize'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.textContaining('Missing'), findsNothing);
     gate.complete();
     await tester.pumpAndSettle();
-    expect(_inDialog(find.text('Study · Number')), findsOneWidget);
+    expect(find.textContaining('Study'), findsWidgets);
   });
 
   testWidgets('sources that cannot be read offer to try again', (tester) async {
     final (_, tracking) = await openStudyPanel(tester);
     tracking.failure = const TrackingFailure('storageUnavailable');
     await _tap(tester, find.text('Customize'));
-    expect(_inDialog(find.textContaining('Missing')), findsNothing);
-    expect(
-      _inDialog(find.text('Indicators are unavailable right now.')),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Missing'), findsNothing);
+    expect(find.text('Indicators are unavailable right now.'), findsWidgets);
     tracking.failure = null;
-    await _tap(tester, _inDialog(find.text('Try again')));
-    expect(_inDialog(find.text('Study · Number')), findsOneWidget);
-    expect(_inDialog(find.text('Try again')), findsNothing);
+    await _tap(tester, find.text('Try again').last);
+    await _tap(tester, find.text('Try again').first);
+    expect(find.textContaining('Study'), findsWidgets);
+    expect(find.text('Try again'), findsNothing);
   });
 }
 
