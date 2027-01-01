@@ -8,6 +8,7 @@ import 'package:app/app/dependencies/task_dependencies.dart';
 import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/use_cases/goal_suggestions.dart';
 import 'package:app/domain/use_cases/goal_task_compatibility.dart';
+import 'package:app/domain/use_cases/measure_goal.dart';
 import 'package:app/domain/value_objects/goal_id.dart';
 import 'package:app/domain/value_objects/local_date.dart';
 import 'package:app/domain/value_objects/task_id.dart';
@@ -162,23 +163,43 @@ String _enteredTarget(GoalEditorViewModel model) {
 }
 
 /// The sentence summing up a new goal, once there is enough to say.
-String _summary(ProgressStrings strings, GoalEditorViewModel model) =>
-    strings.goalSummary(
-      model.draft.measure,
-      model.draft.unit,
-      _enteredTarget(model),
-      model.draft.cadence,
-      model.draft.links.length,
+String _summary(
+  ProgressStrings strings,
+  TrackingStrings tracking,
+  GoalEditorViewModel model,
+) {
+  final target = _enteredTarget(model);
+  final draft = model.draft;
+  if (!draft.byType) {
+    return strings.goalSummary(
+      draft.measure,
+      model.unit,
+      target,
+      draft.cadence,
+      draft.links.length,
       counted: model.counted,
     );
+  }
+  final type = model.sourceType;
+  return type == null
+      ? ''
+      : strings.goalSummaryOfType(
+          draft.measure,
+          model.unit,
+          target,
+          draft.cadence,
+          tracking.type(type),
+          counted: model.counted,
+        );
+}
 
 /// The title a new goal gets if the user leaves it blank.
 String _suggestedTitle(ProgressStrings strings, GoalEditorViewModel model) =>
-    model.draft.links.isEmpty
+    !model.hasSource
     ? ''
     : strings.goalQuantity(
         model.draft.measure,
-        model.draft.unit,
+        model.unit,
         _enteredTarget(model),
         model.draft.cadence,
         counted: model.counted,
@@ -218,8 +239,10 @@ class _Form extends StatelessWidget {
         ? 'failure'
         : [
             'tasks',
+            'source',
             'measure',
             'unit',
+            'field',
             'endDate',
             'target',
             'title',
@@ -248,7 +271,11 @@ class _Form extends StatelessWidget {
               : strings.reload,
           onAction: model.reload,
         ),
-      _TasksSection(model: model, problemOf: problemOf),
+      _SourceSection(model: model),
+      if (model.draft.byType)
+        _TypeSection(model: model, problemOf: problemOf)
+      else
+        _TasksSection(model: model, problemOf: problemOf),
       if (model.creating && model.suggestions.suggestions.isNotEmpty)
         _SuggestionsSection(model: model),
     ];
@@ -295,7 +322,9 @@ class _TitleSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = ProgressStrings.of(context);
-    final summary = model.creating ? _summary(strings, model) : '';
+    final summary = model.creating
+        ? _summary(strings, TrackingStrings.of(context), model)
+        : '';
     final suggested = model.creating ? _suggestedTitle(strings, model) : '';
     return _column([
       if (summary.isNotEmpty)
@@ -479,22 +508,61 @@ class _MeasureSection extends StatelessWidget {
       ),
       if (cleared || model.unitCleared)
         showErrors
-            ? _Error(strings.measureCleared, key: unusableKey)
-            : Semantics(liveRegion: true, child: Text(strings.measureCleared))
+            ? _Error(_cleared(strings), key: unusableKey)
+            : Semantics(liveRegion: true, child: Text(_cleared(strings)))
       else
         Text(strings.measureHelp(draft.measure)),
       if (!model.creating) Text(strings.measureFixed),
       if (!cleared && draft.measure == GoalMeasureKind.metric) ...[
-        GoalSelect<String>(
-          key: const ValueKey('unit'),
-          label: strings.unitLabel,
-          value: draft.unit,
-          options: strings.unitNames(model.units),
-          onChanged: model.creating ? model.setUnit : null,
-        ),
-        ...problemOf('unit'),
+        if (draft.byType) ...[
+          _FieldSelect(model: model),
+          ...problemOf('field'),
+        ] else ...[
+          GoalSelect<String>(
+            key: const ValueKey('unit'),
+            label: strings.unitLabel,
+            value: draft.unit,
+            options: strings.unitNames(model.units),
+            onChanged: model.creating ? model.setUnit : null,
+          ),
+          ...problemOf('unit'),
+        ],
       ],
     ]);
+  }
+
+  String _cleared(ProgressStrings strings) => model.draft.byType
+      ? strings.measureClearedForType
+      : strings.measureCleared;
+}
+
+/// The value of the chosen type that a number adds up, named with its unit.
+class _FieldSelect extends StatelessWidget {
+  const _FieldSelect({required this.model});
+  final GoalEditorViewModel model;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = ProgressStrings.of(context);
+    final tracking = TrackingStrings.of(context);
+    final chosen = model.draft.fieldId;
+    final options = <String, String>{
+      for (final field in model.sourceFields)
+        field.field.id: [
+          field.type.builtin ? tracking.text(field.label) : field.label,
+          if (field.unit.isNotEmpty) '(${strings.unitName(field.unit)})',
+        ].join(' '),
+    };
+    if (!model.creating && chosen != null) {
+      options.putIfAbsent(chosen, () => strings.retiredMetric);
+    }
+    return GoalSelect<String>(
+      key: const ValueKey('source-field'),
+      label: strings.metricLabel,
+      value: chosen,
+      options: options,
+      onChanged: model.creating ? model.setSourceField : null,
+    );
   }
 }
 
@@ -562,6 +630,7 @@ class _TargetSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = ProgressStrings.of(context);
     final draft = model.draft;
+    final unit = model.unit;
     return _column([
       _Heading(strings.targetHeading),
       if (draft.measure == GoalMeasureKind.time)
@@ -587,9 +656,9 @@ class _TargetSection extends StatelessWidget {
               draft.measure == GoalMeasureKind.completionRate,
           suffix: draft.measure == GoalMeasureKind.completionRate
               ? '%'
-              : draft.unit == null || draft.unit!.isEmpty
-              ? draft.unit
-              : strings.unitName(draft.unit),
+              : unit == null || unit.isEmpty
+              ? unit
+              : strings.unitName(unit),
           onChanged: model.setAmount,
         ),
       ...problemOf('target'),
@@ -612,6 +681,71 @@ class _TargetSection extends StatelessWidget {
             ),
           ),
       ],
+    ]);
+  }
+}
+
+/// Whether the goal counts chosen tasks or every task of a type.
+class _SourceSection extends StatelessWidget {
+  const _SourceSection({required this.model});
+  final GoalEditorViewModel model;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = ProgressStrings.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final byType in const [false, true])
+          Semantics(
+            inMutuallyExclusiveGroup: true,
+            checked: model.draft.byType == byType,
+            child: ListTile(
+              key: ValueKey(byType ? 'source-by-type' : 'source-chosen'),
+              contentPadding: EdgeInsets.zero,
+              enabled: model.creating,
+              selected: model.draft.byType == byType,
+              leading: Icon(
+                model.draft.byType == byType
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
+              ),
+              title: Text(
+                byType ? strings.everyTaskOfType : strings.chosenTasks,
+              ),
+              onTap: () => model.setByType(byType),
+            ),
+          ),
+        if (!model.creating) Text(strings.sourceFixed),
+      ],
+    );
+  }
+}
+
+class _TypeSection extends StatelessWidget {
+  const _TypeSection({required this.model, required this.problemOf});
+  final GoalEditorViewModel model;
+  final List<Widget> Function(String) problemOf;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = ProgressStrings.of(context);
+    final tracking = TrackingStrings.of(context);
+    return _column([
+      _Heading(strings.typeLabel),
+      GoalSelect<String>(
+        key: const ValueKey('source-type'),
+        label: strings.typeLabel,
+        value: model.draft.typeId,
+        options: {
+          for (final type in model.sourceTypes) type.id: tracking.type(type),
+        },
+        onChanged: model.creating ? model.setSourceType : null,
+      ),
+      if (!model.creating && model.sourceType == null)
+        Text(strings.sourceProblem(GoalSourceProblem.type)),
+      Text(strings.laterTasksCount),
+      ...problemOf('source'),
     ]);
   }
 }
@@ -716,10 +850,12 @@ class _SuggestionChoice extends StatelessWidget {
     final draft = model.draft;
     final selected =
         draft.measure == suggestion.measure &&
-        draft.unit == suggestion.unit &&
+        model.unit == suggestion.unit &&
         draft.cadence == suggestion.cadence &&
         suggestion.metrics.entries.every(
-          (entry) => draft.links[TaskId(entry.key)] == entry.value,
+          (entry) => draft.byType
+              ? draft.fieldId == entry.value
+              : draft.links[TaskId(entry.key)] == entry.value,
         );
     return ListTile(
       contentPadding: EdgeInsets.zero,

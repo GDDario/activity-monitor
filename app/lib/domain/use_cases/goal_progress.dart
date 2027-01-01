@@ -91,8 +91,23 @@ class GoalProgress {
     this.pacePerDay,
     this.pacePerWeek,
     List<GoalNotice> notices = const [],
+    this.sourceType,
+    this.sourceProblem,
+    this.sourceNotice,
+    Set<String> contributors = const {},
   }) : history = List.unmodifiable(history),
-       notices = List.unmodifiable(notices);
+       notices = List.unmodifiable(notices),
+       contributors = Set.unmodifiable(contributors);
+
+  /// The type a goal over a type counts; `null` if it no longer exists.
+  final TaskType? sourceType;
+  final GoalSourceProblem? sourceProblem;
+
+  /// What changed on the type since the goal was made.
+  final GoalNoticeKind? sourceNotice;
+
+  /// The tasks that counted within the span of a goal over a type.
+  final Set<String> contributors;
 
   /// The calendar period containing today, or the single period of a fixed
   /// goal, even after it ended. `null` before the first period begins.
@@ -151,7 +166,7 @@ class GoalTotal {
 
 /// The progress of [goal] as of [today] (REQ-GOL-034 to REQ-GOL-038).
 ///
-/// [activity] must cover the goal's linked tasks over its span; see
+/// [activity] must cover the tasks of [goalTaskIds] over its span; see
 /// [GoalActivity] for what else some goals need.
 GoalProgress goalProgress(
   Goal goal,
@@ -160,6 +175,7 @@ GoalProgress goalProgress(
   StartOfDay startOfDay = deviceStartOfDay,
   bool dayOver = false,
 }) {
+  final sourceProblem = goalSourceProblem(goal, activity);
   // An archived goal's history ends on the day it was archived (REQ-GOL-025).
   final archivedOn = goal.state == GoalState.archived ? goal.archivedOn : null;
   final archived = archivedOn != null && archivedOn.compareTo(today) < 0;
@@ -178,7 +194,7 @@ GoalProgress goalProgress(
     }
     final counts =
         goal.measure.kind == GoalMeasureKind.completionRate &&
-            goal.sourceTypeId == null
+            goalSourceReadable(goal, activity)
         ? goalOccurrenceCounts(goal, activity, measured)
         : null;
     final actual = _reaching(
@@ -197,7 +213,9 @@ GoalProgress goalProgress(
       isLevel: goal.measure.kind == GoalMeasureKind.level,
       planned: counts?.planned,
       completed: counts?.completed,
-      result: _result(goal, span, target, actual, closed: closed),
+      result: sourceProblem == null
+          ? _result(goal, span, target, actual, closed: closed)
+          : null,
     );
   }
 
@@ -268,7 +286,26 @@ GoalProgress goalProgress(
     }
   }
 
+  final sourceType = activity.types?[goal.sourceTypeId];
   return GoalProgress(
+    sourceType: sourceType,
+    sourceProblem: sourceProblem,
+    sourceNotice: sourceType == null || sourceProblem != null
+        ? null
+        : _sourceNotice(goal, sourceType),
+    contributors: goal.sourceTypeId == null || span == null
+        ? const {}
+        : goalContributors(
+            goal,
+            activity,
+            _contributionRange(
+              goal,
+              history.firstOrNull?.start ?? span.start,
+              today: today,
+              end: archived ? archivedOn : span.measured.end,
+            ),
+            startOfDay: startOfDay,
+          ),
     current: current,
     history: history,
     consistency: _consistency(history),
@@ -292,7 +329,9 @@ List<GoalTotal> goalTotals(
   final groups =
       <(GoalCadence, GoalMeasureKind, String?), List<(Goal, _Span)>>{};
   for (final goal in goals) {
-    if (goal.state != GoalState.active || goal.sourceTypeId != null) continue;
+    if (goal.state != GoalState.active || !goalSourceReadable(goal, activity)) {
+      continue;
+    }
     if (goal.measure.direction == GoalDirection.atMost ||
         goal.measure.kind == GoalMeasureKind.completionRate ||
         goal.measure.kind == GoalMeasureKind.level) {
@@ -322,7 +361,7 @@ GoalTotal _total(
 ) {
   double? target;
   final counted = <Object, double>{};
-  final tasks = <TaskId>{};
+  final tasks = <String>{};
   var overlaps = false;
   for (final (goal, span) in members) {
     final own = _targetFor(goal, span.start);
@@ -332,8 +371,8 @@ GoalTotal _total(
     counted.addAll(
       goalContributions(goal, activity, span.measured, startOfDay: startOfDay),
     );
-    for (final link in goal.tasks) {
-      if (!tasks.add(link.taskId)) overlaps = true;
+    for (final id in goalTaskIds(goal, activity.setups)) {
+      if (!tasks.add(id)) overlaps = true;
     }
   }
   return GoalTotal(
@@ -480,12 +519,45 @@ bool _wholeUnits(Goal goal, GoalActivity activity) {
         GoalMeasureKind.occurrences:
       return true;
     case GoalMeasureKind.metric:
+      if (goal.sourceTypeId case final typeId?) {
+        final type = activity.types?[typeId];
+        final field = type == null
+            ? null
+            : totalField(type, goal.sourceFieldId!, activity.logs);
+        return field != null && trackingMetricIsWhole(field.field);
+      }
       final metrics = [
         for (final link in goal.tasks) ?linkedMetric(link, activity),
       ];
       return metrics.isNotEmpty && metrics.every((m) => m.whole);
   }
 }
+
+/// The dates in which a task can have counted, from the first period on. A
+/// rate only counts what was planned up to today.
+LocalDateRange _contributionRange(
+  Goal goal,
+  LocalDate start, {
+  required LocalDate today,
+  required LocalDate end,
+}) {
+  if (goal.measure.kind == GoalMeasureKind.completionRate &&
+      today.compareTo(end) < 0) {
+    end = today;
+  }
+  return LocalDateRange(start, _later(start, end));
+}
+
+/// Why the source [type] of [goal] no longer records its measure.
+GoalNoticeKind? _sourceNotice(Goal goal, TaskType type) =>
+    switch (goal.measure.kind) {
+      GoalMeasureKind.time when type.sessionDurationField == null =>
+        GoalNoticeKind.taskNoLongerRecordsTime,
+      GoalMeasureKind.metric
+          when recordedField(type, goal.sourceFieldId!) == null =>
+        GoalNoticeKind.metricNoLongerRecorded,
+      _ => null,
+    };
 
 /// Tasks whose current setup no longer records the measure. Tasks without a
 /// setup in [activity] are left alone.

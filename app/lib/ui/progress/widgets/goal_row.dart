@@ -126,7 +126,8 @@ class GoalRow extends StatelessWidget {
                         '${goal.title.value}: $amount, '
                         '${strings.percent(percent)}',
                   ),
-                if (goal.tasks.isEmpty) Text(strings.noTasks, style: muted),
+                if (strings.sourceLine(goal, progress) case final line?)
+                  Text(line, style: muted),
               ],
             ),
           ),

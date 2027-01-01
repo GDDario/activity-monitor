@@ -1,6 +1,7 @@
 import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/goal_task_compatibility.dart';
+import 'package:app/domain/use_cases/measure_indicators.dart';
 import 'package:app/domain/use_cases/tracking_metrics.dart';
 
 /// The measures a new goal can be created with, in the order they are listed.
@@ -19,6 +20,24 @@ typedef GoalSuggestionTask = ({
   TrackingSetup setup,
   List<TrackingMetric> metrics,
 });
+
+/// A task type as the source of a goal: what any of its tasks can provide, with
+/// a metric for each field that adds up.
+GoalSuggestionTask goalTypeSource(TaskType type) => (
+  id: type.id,
+  setup: TrackingSetup(type: type),
+  metrics: [
+    for (final field in availableIndicatorFields([type]))
+      TrackingMetric(
+        id: field.field.id,
+        label: field.label,
+        unit: field.unit,
+        summary: MetricSummary.total,
+        points: const [],
+        builtin: type.builtin,
+      ),
+  ],
+);
 
 class GoalSuggestion {
   const GoalSuggestion(

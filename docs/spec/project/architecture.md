@@ -459,6 +459,7 @@ Progress is a main navigation destination (`/progress`, `ui/progress/`). Its vie
 
 * Goals are stored by `GoalRepository` over `GoalDatabase`, in the baseline schema tables `goals`, `goal_tasks`, `goal_targets`, and `goal_breaks`. Focus time is stored as segments in tracking logs by `TrackingRepository`.
 * Domain models and rules live in `domain/models/goal.dart` and `domain/value_objects/goal_period.dart`. Use cases include `MeasureGoal` (`measure_goal.dart`), `goalProgress` and `goalTotals` (`goal_progress.dart`), `LoadGoalProgress` and `LoadTaskContributions`, `goal_task_compatibility.dart`, `goal_suggestions.dart`, `allocate_log_time.dart`, and `RecordFocusTime`. Completion rate goals and indicators share `count_occurrences.dart`; goal loading reads slots and schedules for rate goals together.
+* A goal counts chosen tasks or every task of a type; `goalTaskIds` (`measure_goal.dart`) resolves both for measuring, totals, contributions, details, and loading. A number over a type reads its field through the same functions as indicators (`tracking_metrics.dart`).
 * Progress calculations run in a worker isolate by default; tests inject an inline calculator.
 
 ### 10.2 Indicators (as built)

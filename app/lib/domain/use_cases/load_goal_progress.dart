@@ -5,6 +5,7 @@ import 'package:app/data/repositories/task_repository.dart';
 import 'package:app/data/repositories/tracking_repository.dart';
 import 'package:app/domain/models/goal.dart';
 import 'package:app/domain/models/task.dart';
+import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/allocate_log_time.dart';
 import 'package:app/domain/use_cases/goal_progress.dart';
 import 'package:app/domain/use_cases/measure_goal.dart';
@@ -190,7 +191,8 @@ class LoadGoalProgress {
 }
 
 /// The activity from which all of [goals] can be measured as of [today], with
-/// each log and occurrence once and the current setup of every linked task.
+/// each log and occurrence once and the current setup of every counted task.
+/// [only] narrows the tasks that goals over a type count.
 ///
 /// Throws a [GoalFailure] with `storageUnavailable` if it cannot be read.
 Future<GoalActivity> loadGoalActivity(
@@ -199,9 +201,10 @@ Future<GoalActivity> loadGoalActivity(
   required TrackingRepository tracking,
   required TaskRepository tasks,
   required StartOfDay startOfDay,
+  TaskId? only,
 }) async {
-  final linked = _taskIds(goals);
-  if (linked.isEmpty) return const GoalActivity();
+  final typed = goals.any((g) => g.sourceTypeId != null);
+  if (!typed && _taskIds(goals, const {}).isEmpty) return const GoalActivity();
   final metric = goals.where((g) => g.measure.kind == GoalMeasureKind.metric);
   final occurrence = goals
       .where((g) => g.measure.kind == GoalMeasureKind.occurrences)
@@ -217,12 +220,27 @@ Future<GoalActivity> loadGoalActivity(
             g.measure.kind != GoalMeasureKind.completionRate,
       )
       .toList();
-  // Values such as pages read depend on earlier logs, so metric goals need the
-  // full history of their tasks. Those tasks are not asked for again.
-  final full = _taskIds(metric);
-  final spanned = _taskIds(logged).difference(full);
   try {
-    final setups = await tracking.loadSetups(linked);
+    Map<String, TaskType>? types;
+    final Map<TaskId, TrackingSetup> setups;
+    if (typed) {
+      types = {for (final type in await tracking.loadTypes()) type.id: type};
+      setups = {
+        // A goal over a type may count any task.
+        for (final task in await tracking.loadTasks())
+          if (only == null || task.id == only.value)
+            TaskId(task.id): task.setup,
+      };
+    } else {
+      final loaded = await tracking.loadSetups(_taskIds(goals, const {}));
+      setups = {
+        for (final entry in loaded.entries) TaskId(entry.key): entry.value,
+      };
+    }
+    // Values such as pages read depend on earlier logs, so metric goals need
+    // the full history of their tasks. Those tasks are not asked for again.
+    final full = _taskIds(metric, setups);
+    final spanned = _taskIds(logged, setups).difference(full);
     final logs = [
       if (full.isNotEmpty)
         ...await tracking.loadLogs(full, startOfDay: startOfDay),
@@ -234,7 +252,7 @@ Future<GoalActivity> loadGoalActivity(
         ),
     ];
     var completed = const <CompletedOccurrence>[];
-    final counted = _taskIds(occurrence);
+    final counted = _taskIds(occurrence, setups);
     if (counted.isNotEmpty) {
       final result = await tasks.loadCompletedOccurrences({
         for (final id in counted) TaskId(id),
@@ -252,7 +270,7 @@ Future<GoalActivity> loadGoalActivity(
                   g.archivedOn!.compareTo(g.startDate) >= 0),
         )
         .toList();
-    final rateIds = _taskIds(startedRate);
+    final rateIds = _taskIds(startedRate, setups);
     if (rateIds.isNotEmpty) {
       final range = _rateCovering(startedRate, today);
       final selected = {for (final id in rateIds) TaskId(id)};
@@ -265,9 +283,8 @@ Future<GoalActivity> loadGoalActivity(
     }
     return GoalActivity(
       logs: logs,
-      setups: {
-        for (final entry in setups.entries) TaskId(entry.key): entry.value,
-      },
+      setups: setups,
+      types: types,
       occurrences: completed,
       slots: slots,
       schedules: schedules,
@@ -277,10 +294,8 @@ Future<GoalActivity> loadGoalActivity(
   }
 }
 
-Set<String> _taskIds(Iterable<Goal> goals) => {
-  for (final goal in goals)
-    for (final link in goal.tasks) link.taskId.value,
-};
+Set<String> _taskIds(Iterable<Goal> goals, Map<TaskId, TrackingSetup> setups) =>
+    {for (final goal in goals) ...goalTaskIds(goal, setups)};
 
 LocalDateRange _rateCovering(List<Goal> goals, LocalDate today) {
   LocalDate end(Goal goal) {

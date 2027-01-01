@@ -20,6 +20,7 @@ import 'package:app/ui/progress/view_models/goal_detail_view_model.dart';
 import 'package:app/ui/progress/views/goal_editor_sheet.dart';
 import 'package:app/ui/progress/widgets/goal_badges.dart';
 import 'package:app/ui/progress/widgets/goal_history_list.dart';
+import 'package:app/ui/tracking/tracking_strings.dart';
 import 'package:app/ui/tracking/views/open_tracking.dart';
 import 'package:app/ui/tracking/widgets/tracking_surface.dart';
 
@@ -128,6 +129,31 @@ class GoalDetailContent extends StatelessWidget {
     child: _content(context),
   );
 
+  /// The type a goal counts, and the tasks that contributed.
+  List<Widget> _typeTasks(
+    ProgressStrings strings,
+    TrackingStrings tracking,
+    GoalProgress progress,
+    Widget Function(TaskId) row,
+  ) {
+    String title(String id) => model.titleOf(TaskId(id)) ?? '';
+    final contributors = progress.contributors.toList()
+      ..sort(
+        (a, b) => title(a).toLowerCase().compareTo(title(b).toLowerCase()),
+      );
+    return [
+      if (progress.sourceProblem case final problem?)
+        Text(strings.sourceProblem(problem))
+      else if (progress.sourceType case final type?) ...[
+        Text(strings.everyTask(tracking.type(type))),
+        if (progress.sourceNotice case final notice?)
+          Text(strings.notice(notice)),
+        if (contributors.isEmpty) Text(strings.noContributors),
+        for (final id in contributors) row(TaskId(id)),
+      ],
+    ];
+  }
+
   Widget _content(BuildContext context) {
     final strings = ProgressStrings.of(context);
     final standing = model.standing;
@@ -178,21 +204,25 @@ class GoalDetailContent extends StatelessWidget {
         '${b.kind == GoalBreakKind.pause ? strings.pausedBreak : strings.manualBreak}: '
             '${strings.breakRange(b.from, b.until)}',
     ];
-    final tasks = [
-      if (goal.tasks.isEmpty)
-        Text(strings.noTasks)
-      else
-        for (final link in goal.tasks)
-          _TaskRow(
-            title: model.titleOf(link.taskId) ?? strings.unknownTask,
-            notices: [
-              for (final n in progress.notices)
-                if (n.taskId == link.taskId) n.kind,
-            ],
-            onTap: onOpenTask == null ? null : () => onOpenTask!(link.taskId),
-            pane: pane,
-          ),
-    ];
+    _TaskRow row(TaskId id) => _TaskRow(
+      title: model.titleOf(id) ?? strings.unknownTask,
+      notices: [
+        for (final n in progress.notices)
+          if (n.taskId == id) n.kind,
+      ],
+      onTap: onOpenTask == null ? null : () => onOpenTask!(id),
+      pane: pane,
+    );
+    final byType = goal.sourceTypeId != null;
+    final tasks = byType
+        ? _typeTasks(strings, TrackingStrings.of(context), progress, row)
+        : [
+            if (goal.tasks.isEmpty)
+              Text(strings.noTasks)
+            else
+              for (final link in goal.tasks) row(link.taskId),
+          ];
+    final tasksHeading = byType ? strings.tasks : strings.linkedTasks;
     final consistency = switch (progress.consistency) {
       null => null,
       final c => strings.consistencyOf(c.met, c.eligible, goal.cadence),
@@ -264,7 +294,7 @@ class GoalDetailContent extends StatelessWidget {
             ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [_Heading(strings.linkedTasks, small: true), ...tasks],
+            children: [_Heading(tasksHeading, small: true), ...tasks],
           ),
           NamedValues(
             nameWidth: 124,
@@ -315,7 +345,7 @@ class GoalDetailContent extends StatelessWidget {
           Text(strings.noBreaks)
         else
           for (final b in breaks) Text(b),
-        _Heading(strings.linkedTasks),
+        _Heading(tasksHeading),
         ...tasks,
         _Heading(strings.actions),
         actions,
