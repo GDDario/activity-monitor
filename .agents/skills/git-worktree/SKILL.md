@@ -20,6 +20,31 @@ Monitor development worktree.
   allocate. A running Flutter application does use web, browser-debugging, VM
   service, DDS, and DTD endpoints.
 
+## On Windows
+
+Run the scripts in Git Bash, and pass `--device windows` to the launch helper. They
+need only Git and Flutter.
+
+Windows limits a path to 260 characters, and the build adds about 190 to the path of
+the checkout. Always pass a short destination, so that the checkout path stays under
+60 characters. Otherwise the build fails with error MSB3491:
+
+```bash
+.agents/skills/git-worktree/scripts/create_worktree.sh \
+  feature/my-long-change ../activity-monitor.worktrees/change
+```
+
+The skill and command folders of each tool are symbolic links. If `.claude/skills`
+is a small text file, Git checked the links out as text: enable Developer Mode in
+Windows, and restore them from the repository root. They contain nothing of their
+own.
+
+```bash
+git config core.symlinks true
+links=$(git ls-files -s | sed -n 's/^120000 [^\t]*\t//p')
+rm $links && git checkout -- $links
+```
+
 ## Create the worktree
 
 Create a branch worktree and independently resolve Flutter packages. By default,

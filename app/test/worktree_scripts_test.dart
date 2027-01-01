@@ -306,6 +306,15 @@ void main() {
           expect(run.arguments, isNot(contains('--')));
         });
 
+        test('needs no Python', () {
+          // Windows has a python3 that only points to its store.
+          sandbox.addCommand('python3', 'exit 49');
+
+          final run = sandbox.runFlutter();
+
+          expect(run.ports.values.toSet(), hasLength(4));
+        });
+
         test('skips a range when any of its ports is in use', () async {
           final first = sandbox.runFlutter().ports.values.toSet();
 
@@ -382,16 +391,12 @@ class _Sandbox {
   };
 
   void _populate() {
-    final flutter = File('$root/bin/flutter')
-      ..createSync(recursive: true)
-      ..writeAsStringSync(
-        '#!/usr/bin/env bash\n'
-        r'''printf '%s\n' "$PWD" "$@" > "$FLUTTER_LOG"'''
-        '\n'
-        r'exit "$FLUTTER_EXIT_CODE"'
-        '\n',
-      );
-    _run('chmod', ['+x', flutter.path], root);
+    addCommand(
+      'flutter',
+      r'''printf '%s\n' "$PWD" "$@" > "$FLUTTER_LOG"'''
+          '\n'
+          r'exit "$FLUTTER_EXIT_CODE"',
+    );
 
     File('$main/app/pubspec.yaml')
       ..createSync(recursive: true)
@@ -404,6 +409,14 @@ class _Sandbox {
     git(['worktree', 'add', '--quiet', '-b', 'feature/open', linked]);
     git(['commit', '--quiet', '--allow-empty', '--message=third'], at: linked);
     File('$linked/unsaved.txt').writeAsStringSync('work in progress');
+  }
+
+  /// Puts a stand-in for [name] before the real command.
+  void addCommand(String name, String script) {
+    final command = File('$root/bin/$name')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('#!/usr/bin/env bash\n$script\n');
+    _run('chmod', ['+x', command.path], root);
   }
 
   void delete() => Directory(root).deleteSync(recursive: true);

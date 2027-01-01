@@ -145,6 +145,29 @@ change.
       the spec.
 - [x] Run `dart format .`, `flutter analyze` and `flutter test`.
 
+## Task 7: Use the worktree tools on Windows
+
+**What to build:** The launch helper needs only Bash, Git and Flutter, because
+Windows has no Python by default. Claude offers the `/worktree` command that
+OpenCode already had.
+**Files:** `.agents/skills/git-worktree/scripts/`,
+`app/test/worktree_scripts_test.dart`, `.agents/skills/git-worktree/SKILL.md`,
+`.claude/commands`
+**Acceptance criteria:** AC-DEV-002
+**Dependencies:** Task 5
+
+- [x] Write a test in which `python3` only reports that it is missing, and see the
+      helper fail without Python on Windows.
+- [x] Look for free ports with Dart, and see the script tests pass.
+- [x] Start the Windows application with the helper beside another run, and confirm
+      that both keep running on the printed ports.
+- [x] Explain in the skill that Windows needs a short destination, after a long
+      worktree name made the build exceed the path limit.
+- [x] Link `.claude/commands` to the OpenCode commands, and confirm that Claude
+      loads `/worktree`.
+- [x] Explain in the skill how to restore skill links that Git checked out as text.
+- [x] Run `dart format .`, `flutter analyze` and `flutter test`.
+
 ## Review checkpoint
 
 Confirmed by the user on 2026-12-24: Linux is the platform when no device is
