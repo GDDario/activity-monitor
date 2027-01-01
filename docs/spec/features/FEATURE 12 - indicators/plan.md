@@ -95,6 +95,18 @@ measures need, over the union of their current and previous spans:
 Ranking groups by current type for everything, else by task; five entries, then the
 sum of the rest; ties by name.
 
+Open and overdue values use the current day even when a past period is selected.
+A one-time occurrence is overdue however old it is, so all stored slots are read.
+Past schedules are not expanded: only the last occurrence of a task that came due
+can be waiting. It is the latest in schedule order among the stored slots due by
+today (deleted and completed ones included) and the last day without a slot,
+found by walking each rule back from today to that slot. Open values expand the
+schedules from today to the end of the period only. Schedules are one-time, daily
+or weekly, so the walk is short.
+
+Migration `0005_open_overdue` rebuilds `indicators` to allow the two measures and
+the source kind `tag`, which the domain does not accept yet.
+
 ## Presentation
 
 - **Route:** `/indicators`, also in `ProfileRoutePolicy`. `AppDestination.indicators`

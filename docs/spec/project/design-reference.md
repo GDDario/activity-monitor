@@ -158,6 +158,9 @@ Panels follow "management at a glance": few numbers, large, and readable from a 
 - **Past periods:** the dates sit between Previous and Next; Back to now appears while viewing the past. Dates announce changes, controls keep keyboard focus and wrap at narrow widths. Customization and previews use current values.
 - **Display mode:** the panel alone, with larger figures, the selected period and dates and the time of the last update. Nothing can be edited there.
 - **Calm wording:** "Nothing planned in this period.", "No active goals yet." and a plain sentence for a source that no longer exists, instead of zeros or errors.
+- **Open and overdue:** tiles say "Now" in past panels as well as current ones.
+  Empty values use "Nothing left in this period." or "Nothing is late." Lists
+  show dates and the number beyond the first five, without alarm colors.
 - **Large text on small screens:** below 360px wide, dialog titles grow at most 1.7 times so that long words stay whole; the rest of the text follows the system size.
 
 ## 11. Task type selector

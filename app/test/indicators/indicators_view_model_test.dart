@@ -4,12 +4,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:app/data/repositories/indicator_repository.dart';
 import 'package:app/domain/models/indicator.dart';
 import 'package:app/domain/models/panel_template.dart';
+import 'package:app/domain/models/task.dart';
 import 'package:app/domain/models/task_tracking.dart';
 import 'package:app/domain/use_cases/load_goal_progress.dart';
 import 'package:app/domain/use_cases/load_indicators.dart';
 import 'package:app/domain/use_cases/measure_indicators.dart';
 import 'package:app/domain/value_objects/goal_id.dart';
 import 'package:app/domain/value_objects/local_date.dart';
+import 'package:app/domain/value_objects/occurrence_id.dart';
+import 'package:app/domain/value_objects/task_id.dart';
+import 'package:app/domain/value_objects/task_title.dart';
 import 'package:app/ui/indicators/view_models/indicators_view_model.dart';
 
 import '../helpers/fake_goal_sources.dart';
@@ -179,6 +183,125 @@ void main() {
     logs.changed.add('study');
     await pumpEventQueue();
     expect(model.readings!.single.value, 3600);
+  });
+
+  test('completion refreshes outstanding values in an open panel', () async {
+    final id = TaskId('study');
+    final date = LocalDate(2027, 1, 19);
+    final type = studyType();
+    logs.taskTypes.add(type);
+    logs.setups[id.value] = TrackingSetup(type: type);
+    tasks.tasks[id] = Task(
+      id: id,
+      title: TaskTitle('Study'),
+      schedule: TaskSchedule(
+        cadence: TaskCadence.oneTime,
+        recurrenceEnabled: false,
+        startDate: date,
+      ),
+    );
+    final occurrence = TaskOccurrence(
+      id: OccurrenceId('one'),
+      taskId: id,
+      scheduledDate: date,
+      effectiveDate: date,
+    );
+    tasks.occurrences[occurrence.id] = occurrence;
+    panels.items.add(
+      IndicatorPanel(
+        id: 'outstanding',
+        name: 'Outstanding',
+        period: IndicatorPeriod.week,
+        indicators: [
+          for (final measure in [
+            IndicatorMeasure.openTasks,
+            IndicatorMeasure.overdueTasks,
+          ])
+            Indicator(
+              id: measure.name,
+              measure: measure,
+              view: IndicatorView.number,
+              source: const IndicatorSource.everything(),
+            ),
+        ],
+      ),
+    );
+    await model.load();
+    expect(model.readings!.map((r) => r.value), [0, 1]);
+    tasks.occurrences[occurrence.id] = occurrence.copyWith(completed: true);
+    tasks.changeOccurrences();
+    await pumpEventQueue();
+    expect(model.readings!.map((r) => r.value), [0, 0]);
+    tasks.occurrences[occurrence.id] = occurrence.copyWith(
+      effectiveDate: LocalDate(2027, 1, 20),
+    );
+    tasks.changeOccurrences();
+    await pumpEventQueue();
+    expect(model.readings!.map((r) => r.value), [1, 0]);
+    tasks.occurrences[occurrence.id] = occurrence.copyWith(
+      effectiveDate: LocalDate(2027, 1, 20),
+      completed: true,
+    );
+    tasks.changeOccurrences();
+    await pumpEventQueue();
+    expect(model.readings!.map((r) => r.value), [0, 0]);
+  });
+
+  testWidgets('midnight moves open tasks to overdue in a past panel', (
+    tester,
+  ) async {
+    final id = TaskId('study');
+    final date = LocalDate(2027, 1, 20);
+    final type = studyType();
+    logs.taskTypes.add(type);
+    logs.setups[id.value] = TrackingSetup(type: type);
+    tasks.tasks[id] = Task(
+      id: id,
+      title: TaskTitle('Study'),
+      schedule: TaskSchedule(
+        cadence: TaskCadence.oneTime,
+        recurrenceEnabled: false,
+        startDate: date,
+      ),
+    );
+    final occurrence = TaskOccurrence(
+      id: OccurrenceId('one'),
+      taskId: id,
+      scheduledDate: date,
+      effectiveDate: date,
+    );
+    tasks.occurrences[occurrence.id] = occurrence;
+    panels.items.add(
+      IndicatorPanel(
+        id: 'p',
+        name: 'Panel',
+        period: IndicatorPeriod.week,
+        indicators: [
+          for (final measure in [
+            IndicatorMeasure.openTasks,
+            IndicatorMeasure.overdueTasks,
+          ])
+            Indicator(
+              id: measure.name,
+              measure: measure,
+              source: const IndicatorSource.everything(),
+              view: IndicatorView.number,
+            ),
+        ],
+      ),
+    );
+    await model.load();
+    model.previousPeriod();
+    await tester.pump();
+    await tester.pump();
+    expect(model.readings!.map((reading) => reading.value), [1, 0]);
+    final selected = model.asOf;
+    now = DateTime(2027, 1, 21);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(model.asOf, selected);
+    expect(model.readings!.map((reading) => reading.value), [0, 1]);
+    model.setResumed(false);
   });
 
   test('changing the period kind or panel clears the past selection', () async {

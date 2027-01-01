@@ -186,6 +186,9 @@ class _IndicatorEditorSheetState extends State<IndicatorEditorSheet> {
           onChanged: model.setMeasure,
         ),
       ),
+      if (strings.measureExplanation(model.measure.measure)
+          case final explanation?)
+        Text(explanation),
       if (!model.periodChoice)
         source
       else

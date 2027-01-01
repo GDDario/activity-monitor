@@ -85,6 +85,26 @@ final _everyKind = [
     source: const IndicatorSource.goal('weekly'),
   ),
   _indicator('list', IndicatorMeasure.goalsReached, IndicatorView.list),
+  _indicator('open list', IndicatorMeasure.openTasks, IndicatorView.list),
+  _indicator(
+    'open by quarter',
+    IndicatorMeasure.openTasks,
+    IndicatorView.number,
+    period: IndicatorPeriod.quarter,
+  ),
+  _indicator('overdue list', IndicatorMeasure.overdueTasks, IndicatorView.list),
+  _indicator('open empty', IndicatorMeasure.openTasks, IndicatorView.number),
+  _indicator(
+    'overdue empty',
+    IndicatorMeasure.overdueTasks,
+    IndicatorView.number,
+  ),
+  _indicator('open ranking', IndicatorMeasure.openTasks, IndicatorView.ranking),
+  _indicator(
+    'overdue ranking',
+    IndicatorMeasure.overdueTasks,
+    IndicatorView.ranking,
+  ),
   _indicator(
     'nothing planned',
     IndicatorMeasure.completionRate,
@@ -159,6 +179,31 @@ IndicatorReading? _reading(IndicatorCalculation input, Indicator indicator) {
     'one goal' => reading(goal: _standing(span)),
     'nothing planned' => reading(status: IndicatorStatus.nothingPlanned),
     'no goals' => reading(status: IndicatorStatus.noGoals),
+    'overdue empty' => reading(value: 0),
+    'open empty' => reading(value: 0),
+    'open by quarter' => reading(value: 12),
+    'open list' => reading(
+      value: 7,
+      entries: [
+        for (var i = 0; i < 5; i++)
+          IndicatorEntry(title: _long, date: input.today),
+      ],
+    ),
+    'overdue list' => reading(
+      value: 7,
+      entries: [
+        for (var i = 0; i < 5; i++)
+          IndicatorEntry(title: _long, date: input.today),
+      ],
+    ),
+    'open ranking' => reading(
+      value: 2,
+      entries: const [IndicatorEntry(title: _long, value: 2)],
+    ),
+    'overdue ranking' => reading(
+      value: 2,
+      entries: const [IndicatorEntry(title: _long, value: 2)],
+    ),
     'missing source' => reading(status: IndicatorStatus.sourceMissing),
     final id when id.startsWith('bars') => reading(
       value: 4452000,
@@ -261,9 +306,10 @@ final _screens = <String, Future<void> Function(WidgetTester, FitConfig)>{
         )
         .first;
     Finder title(int i) => find.text(_everyKind[i].name!);
-    for (final i in [0, _everyKind.length - 1]) {
+    for (var i = 0; i < _everyKind.length; i++) {
       await tester.scrollUntilVisible(title(i), 250, scrollable: list);
       await reach(tester, [title(i)]);
+      _expectReadable(tester);
     }
     _expectReadable(tester);
     final menu = find.descendant(

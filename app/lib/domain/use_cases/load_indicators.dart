@@ -82,6 +82,17 @@ class LoadIndicators {
           case IndicatorMeasure.completionRate:
             slotRanges.addAll([span.previous, span.elapsed]);
             scheduleRanges.addAll([span.previous, span.elapsed]);
+          case IndicatorMeasure.openTasks || IndicatorMeasure.overdueTasks:
+            final current = IndicatorSpan(
+              indicator.period ?? viewed,
+              currentDay,
+            );
+            final history = LocalDateRange(
+              LocalDate(1, 1, 1),
+              current.range.end,
+            );
+            slotRanges.add(history);
+            scheduleRanges.add(history);
           case IndicatorMeasure.trackedTime ||
               IndicatorMeasure.sessions ||
               IndicatorMeasure.activeDays:
@@ -142,6 +153,7 @@ class LoadIndicators {
             indicators: indicators,
             viewed: viewed,
             today: today,
+            currentDay: currentDay,
             isPast: isPast,
             startOfDay: startOfDay,
             tasks: tracked,
