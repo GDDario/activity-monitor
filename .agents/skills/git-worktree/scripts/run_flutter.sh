@@ -42,34 +42,9 @@ app_directory="$repository_root/app"
   exit 66
 }
 
+# Flutter includes Dart, so this needs no other installation.
 read -r web_port browser_debug_port vm_service_port dds_port < <(
-  python3 - "$repository_root" <<'PY'
-import hashlib
-import socket
-import sys
-
-seed = int(hashlib.sha256(sys.argv[1].encode()).hexdigest()[:8], 16)
-first = 20000 + (seed % 5000) * 4
-
-for offset in range(0, 5000 * 4, 4):
-    candidate = 20000 + ((first - 20000 + offset) % (5000 * 4))
-    sockets = []
-    try:
-        for port in range(candidate, candidate + 4):
-            listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            listener.bind(('127.0.0.1', port))
-            sockets.append(listener)
-    except OSError:
-        pass
-    else:
-        print(candidate, candidate + 1, candidate + 2, candidate + 3)
-        sys.exit(0)
-    finally:
-        for listener in sockets:
-            listener.close()
-
-raise SystemExit('No free port range is available between 20000 and 39999.')
-PY
+  dart "$(dirname -- "${BASH_SOURCE[0]}")/find_free_ports.dart" "$repository_root"
 )
 
 printf 'Worktree: %s\n' "$repository_root"

@@ -20,6 +20,22 @@ Monitor development worktree.
   allocate. A running Flutter application does use web, browser-debugging, VM
   service, DDS, and DTD endpoints.
 
+## On Windows
+
+Run the scripts in Git Bash, and pass `--device windows` to the launch helper. They
+need only Git and Flutter.
+
+The skill and command folders of each tool are symbolic links. If `.claude/skills`
+is a small text file, Git checked the links out as text: enable Developer Mode in
+Windows, and restore them from the repository root. They contain nothing of their
+own.
+
+```bash
+git config core.symlinks true
+links=$(git ls-files -s | sed -n 's/^120000 [^\t]*\t//p')
+rm $links && git checkout -- $links
+```
+
 ## Create the worktree
 
 Create a branch worktree and independently resolve Flutter packages. By default,
