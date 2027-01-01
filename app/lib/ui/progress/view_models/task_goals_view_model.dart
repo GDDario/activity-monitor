@@ -25,13 +25,14 @@ class GoalLinkOption {
   /// Why the task cannot provide the goal's measure; `null` if it can.
   final GoalTaskRefusal? refusal;
 
-  /// The metrics of the task in the unit of a numeric goal.
+  /// The metrics of the task in the unit of a numeric or level goal.
   final List<TrackingMetric> metrics;
 
   /// The units of its metrics, when none is the goal's.
   final List<String> otherUnits;
 
-  /// The metric a link would add up; `null` unless the goal is numeric.
+  /// The metric a link would count; `null` unless the goal is numeric or a
+  /// level.
   final String? metricId;
 }
 
@@ -125,7 +126,7 @@ class TaskGoalsViewModel extends ChangeNotifier {
     final goal = await contributions.goals.loadGoal(id);
     if (goal.sourceTypeId != null) throw const GoalFailure('incompatible');
     final setup = await _setup();
-    final option = _option(goal, await _metrics(setup), setup);
+    final option = _option(goal, await _history(), setup);
     final chosen = _withChoice(option);
     if (chosen.refusal != null) throw const GoalFailure('incompatible');
     await contributions.goals.link(id, taskId, metricId: chosen.metricId);
@@ -163,14 +164,14 @@ class TaskGoalsViewModel extends ChangeNotifier {
     final linked = await contributions.execute(taskId);
     final goals = await contributions.goals.loadGoals();
     final setup = await _setup();
-    final metrics = await _metrics(setup);
+    final history = await _history();
     return (
       linked,
       [
         for (final goal in goals)
           if (goal.sourceTypeId == null &&
               !goal.tasks.any((t) => t.taskId == taskId))
-            _option(goal, metrics, setup),
+            _option(goal, history, setup),
       ],
     );
   }
@@ -180,28 +181,30 @@ class TaskGoalsViewModel extends ChangeNotifier {
       (throw const GoalFailure('notFound'));
 
   /// Some metrics, such as exercise repetitions, only show in the history.
-  Future<List<TrackingMetric>> _metrics(TrackingSetup setup) async =>
-      goalRecordedMetrics(
-        setup,
-        await contributions.tracking.loadLogs({
-          taskId.value,
-        }, startOfDay: contributions.startOfDay),
-      );
+  Future<List<ActivityLog>> _history() => contributions.tracking.loadLogs({
+    taskId.value,
+  }, startOfDay: contributions.startOfDay);
 
   GoalLinkOption _option(
     Goal goal,
-    List<TrackingMetric> all,
+    List<ActivityLog> history,
     TrackingSetup setup,
   ) {
     final kind = goal.measure.kind;
+    final level = kind == GoalMeasureKind.level;
+    final all = level
+        ? goalLevelMetrics(setup, history)
+        : goalRecordedMetrics(setup, history);
     final additive = [
       for (final metric in all)
         if (metric.additive) metric,
     ];
-    final refusal = goalTaskRefusal(kind, goal.measure.unit, setup, all);
+    final refusal = level && goal.tasks.isNotEmpty
+        ? GoalTaskRefusal.oneTaskOnly
+        : goalTaskRefusal(kind, goal.measure.unit, setup, all);
     final matching = [
-      if (kind == GoalMeasureKind.metric)
-        for (final metric in additive)
+      if (level || kind == GoalMeasureKind.metric)
+        for (final metric in level ? all : additive)
           if (metric.unit == goal.measure.unit) metric,
     ];
     return GoalLinkOption(

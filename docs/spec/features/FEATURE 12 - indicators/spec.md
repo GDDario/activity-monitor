@@ -132,6 +132,9 @@ the navigation of REQ-DSK-001 and of the compact drawer.
    | Progress | The value against its natural whole | completion rate, goals reached, one goal |
    | List | Each active goal with its progress, or the oldest five overdue or next five open occurrences, with dates and a remaining count | goals reached, open tasks, overdue tasks |
 
+   One goal of a level goal MUST be shown as a number, whatever its stored
+   presentation (FEATURE 9, REQ-GOL-065).
+
    One goal MUST start as Progress, and the user MAY choose Number (requested by
    the user on 2026-12-31).
 

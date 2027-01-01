@@ -23,6 +23,7 @@ class GoalDraft {
     this.description = '',
     this.measure = GoalMeasureKind.time,
     this.direction = GoalDirection.atLeast,
+    this.reading = GoalReading.latest,
     this.unit,
     this.cadence = GoalCadence.week,
     required this.startDate,
@@ -43,6 +44,9 @@ class GoalDraft {
   /// Whether the target is a minimum or a limit.
   final GoalDirection direction;
 
+  /// Which reading a level takes.
+  final GoalReading reading;
+
   /// Unit of a numeric goal over chosen tasks; empty for metrics without one,
   /// `null` until chosen.
   final String? unit;
@@ -58,7 +62,7 @@ class GoalDraft {
   /// The target of any other goal.
   final String amount;
 
-  /// The chosen metric, if the goal is numeric, by linked task.
+  /// The chosen metric, if the goal is numeric or a level, by linked task.
   final Map<TaskId, String?> links;
 
   /// Whether the goal counts every task of a type. Each choice keeps its own
@@ -78,6 +82,7 @@ class GoalDraft {
     String? description,
     GoalMeasureKind? measure,
     GoalDirection? direction,
+    GoalReading? reading,
     String? Function()? unit,
     GoalCadence? cadence,
     LocalDate? startDate,
@@ -95,6 +100,7 @@ class GoalDraft {
     description: description ?? this.description,
     measure: measure ?? this.measure,
     direction: direction ?? this.direction,
+    reading: reading ?? this.reading,
     unit: unit == null ? this.unit : unit(),
     cadence: cadence ?? this.cadence,
     startDate: startDate ?? this.startDate,
@@ -148,7 +154,10 @@ class GoalTaskOption {
   final bool addsReadings;
   final bool creating;
 
-  bool get enabled => creating || retained || !needsUnit && refusal == null;
+  bool get enabled =>
+      creating ||
+      refusal != GoalTaskRefusal.oneTaskOnly &&
+          (retained || !needsUnit && refusal == null);
 
   /// The chosen metric is one the task no longer records.
   bool get metricRetired =>
@@ -205,10 +214,17 @@ class GoalEditorViewModel extends ChangeNotifier {
       ..._metrics,
       draft.taskId: goalRecordedMetrics(draft.tracking, const []),
     };
+    _levels = {
+      ..._levels,
+      draft.taskId: goalLevelMetrics(draft.tracking, const []),
+    };
     toggleTask(draft.taskId, true);
   }
 
   Map<TaskId, List<TrackingMetric>> _metrics = const {};
+
+  /// The numbers a level can read, by task.
+  Map<TaskId, List<TrackingMetric>> _levels = const {};
   List<TaskType> _types = const [];
 
   /// The types a new task can have, with the units each provides.
@@ -241,6 +257,7 @@ class GoalEditorViewModel extends ChangeNotifier {
     !_draft.byType
         ? _chosenTasks
         : [if (sourceType case final type?) goalTypeSource(type)],
+    levels: !_draft.byType,
   );
 
   /// Whether something is chosen for the goal to count.
@@ -265,14 +282,42 @@ class GoalEditorViewModel extends ChangeNotifier {
   IndicatorField? get _sourceField =>
       sourceFields.where((f) => f.field.id == _draft.fieldId).firstOrNull;
 
-  /// The unit of a number: the one chosen, or that of the chosen field.
-  String? get unit =>
-      !_draft.byType || _stored ? _draft.unit : _sourceField?.unit;
+  /// The unit of a number: the one chosen, or that of the chosen field or of
+  /// the number a level reads.
+  String? get unit {
+    if (_stored) return _draft.unit;
+    if (_draft.byType) return _sourceField?.unit;
+    return _draft.measure == GoalMeasureKind.level
+        ? levelMetric?.unit
+        : _draft.unit;
+  }
+
+  /// The number a level reads from its one task, while the task records it.
+  TrackingMetric? get levelMetric {
+    if (_draft.byType || _draft.links.length != 1) return null;
+    final MapEntry(key: id, value: metricId) = _draft.links.entries.single;
+    return _levels[id]?.where((m) => m.id == metricId).firstOrNull;
+  }
+
+  /// A saved level keeps its number; a newly linked task chooses one.
+  bool get canChooseLevelNumber =>
+      creating ||
+      _draft.links.keys.every((id) => _draft.links[id] != _storedMetric(id));
+
+  /// Whether the chosen tasks have numbers but are too many for a level.
+  bool get levelNeedsOneTask =>
+      !_stored &&
+      !_draft.byType &&
+      _draft.links.length > 1 &&
+      _chosenTasks.any((t) => hasGoalReading(t.setup, t.metrics));
 
   /// Whether the chosen tasks cannot all provide the measure. It stays in the
   /// draft, unusable, until another is chosen or those tasks are removed.
   bool get measureCleared =>
-      !_stored && hasSource && !suggestions.measures.contains(_draft.measure);
+      !_stored &&
+      // A level needs its one task even before any is chosen.
+      (hasSource || _draft.measure == GoalMeasureKind.level) &&
+      !suggestions.measures.contains(_draft.measure);
 
   /// The same for the unit of a number that all of them still record.
   bool get unitCleared =>
@@ -306,6 +351,19 @@ class GoalEditorViewModel extends ChangeNotifier {
             !available.contains(kind) &&
             (kind == _draft.measure || each.any((m) => m.contains(kind))))
           (measure: kind, tasks: _obstacles(kind, chosen)),
+      if (_draft.measure == GoalMeasureKind.level && measureCleared)
+        (
+          measure: GoalMeasureKind.level,
+          tasks: [
+            for (final task in chosen)
+              if (!hasGoalReading(task.setup, task.metrics))
+                (
+                  title: _tasks.firstWhere((t) => t.id == task.id).title,
+                  refusal: GoalTaskRefusal.noMetric,
+                  units: const <String>[],
+                ),
+          ],
+        ),
     ];
   }
 
@@ -454,12 +512,20 @@ class GoalEditorViewModel extends ChangeNotifier {
       for (final type in types)
         if (!type.hidden) type: goalTypeUnits(type),
     };
-    _metrics = {
+    final history = {
       for (final task in _tasks)
-        TaskId(task.id): goalRecordedMetrics(task.setup, [
+        task: [
           for (final log in logs)
             if (log.taskId == task.id) log,
-        ]),
+        ],
+    };
+    _metrics = {
+      for (final MapEntry(key: task, value: logs) in history.entries)
+        TaskId(task.id): goalRecordedMetrics(task.setup, logs),
+    };
+    _levels = {
+      for (final MapEntry(key: task, value: logs) in history.entries)
+        TaskId(task.id): goalLevelMetrics(task.setup, logs),
     };
   }
 
@@ -474,6 +540,7 @@ class GoalEditorViewModel extends ChangeNotifier {
       description: goal.description ?? '',
       measure: goal.measure.kind,
       direction: goal.measure.direction,
+      reading: goal.measure.reading ?? GoalReading.latest,
       unit: goal.measure.unit,
       cadence: goal.cadence,
       startDate: goal.startDate,
@@ -537,13 +604,18 @@ class GoalEditorViewModel extends ChangeNotifier {
   }
 
   void setDirection(GoalDirection direction) {
-    if (_stored || !limitGoalMeasures.contains(_draft.measure)) return;
+    if (_stored || !goalMeasureHasDirection(_draft.measure)) return;
     _change(_draft.copyWith(direction: direction));
   }
 
-  /// The chosen direction, where [measure] can have a limit.
+  void setReading(GoalReading reading) {
+    if (_stored) return;
+    _change(_draft.copyWith(reading: reading));
+  }
+
+  /// The chosen direction, where [measure] has one to choose.
   GoalDirection _directionFor(GoalMeasureKind measure) =>
-      limitGoalMeasures.contains(measure)
+      goalMeasureHasDirection(measure)
       ? _draft.direction
       : GoalDirection.atLeast;
 
@@ -649,7 +721,7 @@ class GoalEditorViewModel extends ChangeNotifier {
     if (!selected) {
       links.remove(id);
     } else if (!links.containsKey(id)) {
-      links[id] = _draft.measure != GoalMeasureKind.metric
+      links[id] = !_readsNumber(_draft.measure)
           ? null
           : _storedMetric(id) ?? option.metrics.firstOrNull?.id;
     }
@@ -677,7 +749,15 @@ class GoalEditorViewModel extends ChangeNotifier {
             !option.metrics.any((m) => m.id == metricId)) {
       return;
     }
-    _change(_draft.copyWith(links: {..._draft.links, id: metricId}));
+    final level = _draft.measure == GoalMeasureKind.level;
+    if (level && !canChooseLevelNumber) return;
+    final before = unit;
+    final next = _draft.copyWith(links: {..._draft.links, id: metricId});
+    final sameUnit =
+        !level ||
+        _levels[id]?.where((m) => m.id == metricId).firstOrNull?.unit == before;
+    // A level's target was typed for the number it read.
+    _change(sameUnit ? next : next.copyWith(amount: ''));
   }
 
   /// Adds a break of today, to be adjusted.
@@ -803,6 +883,7 @@ class GoalEditorViewModel extends ChangeNotifier {
     // A saved goal keeps its source, even one that no longer exists.
     final byType = draft.byType;
     final metric = draft.measure == GoalMeasureKind.metric;
+    final level = draft.measure == GoalMeasureKind.level;
     if (byType) {
       if (original == null) {
         if (draft.typeId == null) {
@@ -827,7 +908,9 @@ class GoalEditorViewModel extends ChangeNotifier {
             !_accepts(
               draft,
               task,
-              original == null && !metric ? null : metricId,
+              original == null && !_readsNumber(draft.measure)
+                  ? null
+                  : metricId,
             )) {
           errors['tasks'] = 'incompatible';
         }
@@ -857,8 +940,9 @@ class GoalEditorViewModel extends ChangeNotifier {
             original?.measure ??
             GoalMeasure(
               draft.measure,
-              unit: metric ? unit : null,
+              unit: metric || level ? unit : null,
               direction: draft.direction,
+              reading: level ? draft.reading : null,
             ),
         cadence: draft.cadence,
         startDate: draft.startDate,
@@ -882,7 +966,9 @@ class GoalEditorViewModel extends ChangeNotifier {
               GoalTaskLink(
                 entry.key,
                 // A new goal may still hold metrics of an earlier measure.
-                metricId: original == null && !metric ? null : entry.value,
+                metricId: original == null && !_readsNumber(draft.measure)
+                    ? null
+                    : entry.value,
               ),
         ],
         targets: targets,
@@ -963,6 +1049,8 @@ class GoalEditorViewModel extends ChangeNotifier {
         ? all.where((m) => m.id == selectedMetric && !m.additive).firstOrNull
         : null;
     final metric = _draft.measure == GoalMeasureKind.metric;
+    final level = _draft.measure == GoalMeasureKind.level;
+    final readings = _levels[id] ?? const <TrackingMetric>[];
     final needsUnit = metric && _draft.unit == null;
     final matching = metric
         ? [
@@ -970,10 +1058,27 @@ class GoalEditorViewModel extends ChangeNotifier {
               if (m.unit == _draft.unit) m,
             ?retainedReading,
           ]
+        : level
+        ? [
+            for (final m in readings)
+              if (_draft.unit == null || m.unit == _draft.unit) m,
+          ]
         : const <TrackingMetric>[];
-    final refusal = needsUnit && additive.isNotEmpty
+    final taken =
+        level &&
+        _stored &&
+        _draft.links.isNotEmpty &&
+        !_draft.links.containsKey(id);
+    final refusal = taken
+        ? GoalTaskRefusal.oneTaskOnly
+        : needsUnit && additive.isNotEmpty
         ? null
-        : goalTaskRefusal(_draft.measure, _draft.unit, task.setup, all);
+        : goalTaskRefusal(
+            _draft.measure,
+            _draft.unit,
+            task.setup,
+            level ? readings : all,
+          );
     return GoalTaskOption(
       id: id,
       title: task.title,
@@ -998,10 +1103,17 @@ class GoalEditorViewModel extends ChangeNotifier {
         false) {
       return true;
     }
-    final metrics = _metrics[id] ?? const <TrackingMetric>[];
+    final level = draft.measure == GoalMeasureKind.level;
+    final metrics =
+        (level ? _levels : _metrics)[id] ?? const <TrackingMetric>[];
     if (goalTaskRefusal(draft.measure, draft.unit, task.setup, metrics) !=
         null) {
       return false;
+    }
+    if (level) {
+      return metrics.any(
+        (m) => m.id == metricId && (draft.unit == null || m.unit == draft.unit),
+      );
     }
     return draft.measure != GoalMeasureKind.metric ||
         metrics.any(
@@ -1025,13 +1137,15 @@ class GoalEditorViewModel extends ChangeNotifier {
   Map<TaskId, String?> _updatedMetrics(GoalDraft draft) {
     final links = <TaskId, String?>{};
     for (final id in draft.links.keys) {
-      final metric = draft.measure != GoalMeasureKind.metric
-          ? null
-          : _metrics[id]
-                ?.where((m) => m.additive && m.unit == draft.unit)
-                .firstOrNull
-                ?.id;
-      links[id] = metric;
+      links[id] = switch (draft.measure) {
+        GoalMeasureKind.metric =>
+          _metrics[id]
+              ?.where((m) => m.additive && m.unit == draft.unit)
+              .firstOrNull
+              ?.id,
+        GoalMeasureKind.level => _levels[id]?.firstOrNull?.id,
+        _ => null,
+      };
     }
     return links;
   }
@@ -1057,6 +1171,10 @@ class GoalEditorViewModel extends ChangeNotifier {
     super.dispose();
   }
 }
+
+/// Whether each linked task of [measure] chooses one of its numbers.
+bool _readsNumber(GoalMeasureKind measure) =>
+    measure == GoalMeasureKind.metric || measure == GoalMeasureKind.level;
 
 /// A fixed goal is a single period beginning on its start date.
 LocalDate _periodStart(

@@ -59,9 +59,12 @@ class GoalPeriodResult {
   /// `null` for a closed period without a target or reading.
   final GoalResult? result;
 
-  /// Never below zero; `null` without a target or reading.
+  /// Never below zero; `null` without a target or reading, and for a level.
   double? get remaining => switch ((target, actual)) {
-    (final target?, final actual?) => math.max(0, target - actual),
+    (final target?, final actual?) when !isLevel => math.max(
+      0,
+      target - actual,
+    ),
     _ => null,
   };
 
@@ -218,7 +221,9 @@ GoalProgress goalProgress(
       target: target,
       actual: actual,
       isLevel: goal.measure.kind == GoalMeasureKind.level,
-      isLimit: goal.measure.direction == GoalDirection.atMost,
+      isLimit:
+          goal.measure.direction == GoalDirection.atMost &&
+          goal.measure.kind != GoalMeasureKind.level,
       planned: counts?.planned,
       completed: counts?.completed,
       result: sourceProblem == null
@@ -434,6 +439,9 @@ GoalResult? _result(
   double? actual, {
   required bool closed,
 }) {
+  if (goal.measure.kind == GoalMeasureKind.level) {
+    return _levelResult(goal, span, target, actual, closed: closed);
+  }
   // These stay open until they close, so a break is told at once.
   if ((goal.measure.direction == GoalDirection.atMost ||
           goal.measure.kind == GoalMeasureKind.completionRate) &&
@@ -462,6 +470,26 @@ GoalResult? _result(
   }
   if (!closed) return GoalResult.inProgress;
   return target == null ? null : GoalResult.notMet;
+}
+
+/// A level is met while its reading satisfies it, also in an open period, and
+/// is never exceeded (REQ-GOL-063).
+GoalResult? _levelResult(
+  Goal goal,
+  _Span span,
+  double? target,
+  double? actual, {
+  required bool closed,
+}) {
+  if (_onBreak(goal, span)) return GoalResult.onBreak;
+  if (target == null || actual == null) {
+    return closed ? null : GoalResult.inProgress;
+  }
+  final reached = goal.measure.direction == GoalDirection.atMost
+      ? actual <= target
+      : actual >= target;
+  if (reached) return GoalResult.met;
+  return closed ? GoalResult.notMet : GoalResult.inProgress;
 }
 
 /// Whether breaks and pauses together cover every day of [span]
@@ -582,7 +610,8 @@ List<GoalNotice> _notices(Goal goal, GoalActivity activity) {
         taskId: link.taskId,
         kind: GoalNoticeKind.taskNoLongerRecordsTime,
       ));
-    } else if (goal.measure.kind == GoalMeasureKind.metric &&
+    } else if ((goal.measure.kind == GoalMeasureKind.metric ||
+            goal.measure.kind == GoalMeasureKind.level) &&
         !_recordsMetric(type, link.metricId!)) {
       notices.add((
         taskId: link.taskId,

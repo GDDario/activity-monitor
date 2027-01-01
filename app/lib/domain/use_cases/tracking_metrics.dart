@@ -170,10 +170,13 @@ Map<String, String> validateTrackingHistory(
   return errors;
 }
 
+/// The numbers of [logs] by metric. With [asRecorded], a value is the one the
+/// log holds, also where totals derive another, such as pages read.
 List<TrackingMetric> trackingMetrics(
   TrackingSetup setup,
-  List<ActivityLog> logs,
-) {
+  List<ActivityLog> logs, {
+  bool asRecorded = false,
+}) {
   final ordered = orderedTrackingLogs(logs);
   final definitions = <String, TrackingField>{};
   final points = <String, List<MetricPoint>>{};
@@ -220,7 +223,7 @@ List<TrackingMetric> trackingMetrics(
     for (final f in log.type.fields.where((f) => f.scope == FieldScope.log)) {
       final v = log.values[f.id];
       if (f.numeric && v is num) {
-        if (_tracksCurrentPage(log.type, f)) {
+        if (!asRecorded && _tracksCurrentPage(log.type, f)) {
           final before = pageByType[log.type.id] ?? 0;
           final name = trackingMetricName(log.type, f);
           add(
