@@ -94,7 +94,6 @@ double? measureGoal(
   if (goal.measure.kind == GoalMeasureKind.level) {
     return _readLevel(goal, activity, period, startOfDay);
   }
-  if (goal.measure.kind == GoalMeasureKind.finishedTasks) return null;
   return sumContributions(
     goal.measure.kind,
     goalContributions(goal, activity, period, startOfDay: startOfDay).values,
@@ -155,10 +154,18 @@ Map<Object, double> goalContributions(
       counts(localDateOf(instant, startOfDay));
 
   switch (goal.measure.kind) {
-    case GoalMeasureKind.completionRate ||
-        GoalMeasureKind.level ||
-        GoalMeasureKind.finishedTasks:
+    case GoalMeasureKind.completionRate || GoalMeasureKind.level:
       return {};
+    case GoalMeasureKind.finishedTasks:
+      return {
+        for (final id in goalFinishedTasks(
+          goal,
+          activity,
+          period,
+          only: tasks,
+        ).keys)
+          id: 1,
+      };
     case GoalMeasureKind.time:
       return {
         for (final log in logs)
@@ -202,6 +209,20 @@ Map<Object, double> goalContributions(
       };
   }
 }
+
+/// The tasks of [goal] that were finished within [period] and still are, with
+/// the day each one was (REQ-GOL-066). [only] narrows the tasks counted.
+Map<TaskId, LocalDate> goalFinishedTasks(
+  Goal goal,
+  GoalActivity activity,
+  LocalDateRange period, {
+  Set<String>? only,
+}) => {
+  for (final id in only ?? goalTaskIds(goal, activity.setups))
+    if (activity.setups[TaskId(id)]?.finishedOn case final day?
+        when period.contains(day) && _inSpan(goal, day))
+      TaskId(id): day,
+};
 
 /// What the number of [goal] reads from each of [tasks].
 Iterable<(TaskId, String, List<MetricPoint>)> _numbers(

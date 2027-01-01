@@ -127,7 +127,7 @@ class ProgressStrings {
       GoalMeasureKind.level => tr('Level', 'Nível'),
       GoalMeasureKind.finishedTasks => tr(
         'Finished tasks',
-        'Tarefas concluídas',
+        'Tarefas finalizadas',
       ),
       GoalMeasureKind.sessions => tr('Sessions', 'Sessões'),
       GoalMeasureKind.activeDays => tr('Active days', 'Dias ativos'),
@@ -286,10 +286,10 @@ class ProgressStrings {
       GoalMeasureKind.completionRate => '%',
       GoalMeasureKind.level =>
         unit == null || unit.isEmpty ? '' : unitName(unit),
-      GoalMeasureKind.finishedTasks => tr(
-        'finished tasks',
-        'tarefas concluídas',
-      ),
+      GoalMeasureKind.finishedTasks =>
+        one
+            ? tr('finished task', 'tarefa finalizada')
+            : tr('finished tasks', 'tarefas finalizadas'),
       GoalMeasureKind.sessions =>
         one ? tr('session', 'sessão') : tr('sessions', 'sessões'),
       GoalMeasureKind.activeDays =>
@@ -566,8 +566,8 @@ class ProgressStrings {
       'O valor registrado mais recente ou o melhor.',
     ),
     GoalMeasureKind.finishedTasks => tr(
-      'Tasks finished.',
-      'Tarefas finalizadas.',
+      'A task counts once, when it is finished, not on each day it is completed.',
+      'Cada tarefa conta uma vez, ao ser finalizada, e não a cada dia em que é feita.',
     ),
   };
 
@@ -646,7 +646,13 @@ class ProgressStrings {
         'of planned occurrences',
         'das ocorrências planejadas',
       ),
-      _ => measure(kind).toLowerCase(),
+      GoalMeasureKind.finishedTasks => count(
+        'task',
+        'tasks',
+        'tarefa',
+        'tarefas',
+      ),
+      GoalMeasureKind.level => '',
     };
     final amount = kind == GoalMeasureKind.completionRate ? '$target%' : target;
     final period = switch (cadence) {
@@ -656,7 +662,12 @@ class ProgressStrings {
       GoalCadence.year => tr('a year', 'por ano'),
       GoalCadence.fixed => tr('in total', 'no total'),
     };
-    final quantity = [amount, if (noun.isNotEmpty) noun, period].join(' ');
+    final quantity = [
+      if (kind == GoalMeasureKind.finishedTasks) tr('Finish', 'Finalizar'),
+      amount,
+      if (noun.isNotEmpty) noun,
+      period,
+    ].join(' ');
     return limit ? atMost(quantity) : quantity;
   }
 
@@ -858,7 +869,10 @@ class ProgressStrings {
       'Taxa de conclusão',
     ),
     GoalMeasureKind.level => tr('Reach a level', 'Alcançar um nível'),
-    GoalMeasureKind.finishedTasks => tr('Finished tasks', 'Tarefas concluídas'),
+    GoalMeasureKind.finishedTasks => tr(
+      'Finished tasks',
+      'Tarefas finalizadas',
+    ),
     GoalMeasureKind.sessions => tr('Sessions', 'Sessões'),
     GoalMeasureKind.activeDays => tr('Active days', 'Dias ativos'),
     GoalMeasureKind.occurrences => tr(
@@ -972,6 +986,10 @@ class ProgressStrings {
   String get pausedBreak => tr('Pause', 'Pausa');
   String get manualBreak => tr('Break', 'Folga');
   String get linkedTasks => tr('Linked tasks', 'Tarefas vinculadas');
+  String get finishedInPeriod =>
+      tr('Finished in this period', 'Finalizadas neste período');
+  String finishedOn(LocalDate date) =>
+      tr('Finished on ${day(date)}', 'Finalizada em ${day(date)}');
   String get unknownTask => tr('Task unavailable', 'Tarefa indisponível');
   String openTask(String title) => tr('Open $title', 'Abrir $title');
   String notice(GoalNoticeKind kind) => switch (kind) {

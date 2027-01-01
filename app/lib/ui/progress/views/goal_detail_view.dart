@@ -129,13 +129,15 @@ class GoalDetailContent extends StatelessWidget {
     child: _content(context),
   );
 
-  /// The type a goal counts, and the tasks that contributed.
+  /// The type a goal counts, and the tasks that contributed unless they are
+  /// [listed] elsewhere.
   List<Widget> _typeTasks(
     ProgressStrings strings,
     TrackingStrings tracking,
     GoalProgress progress,
-    Widget Function(TaskId) row,
-  ) {
+    Widget Function(TaskId) row, {
+    required bool listed,
+  }) {
     String title(String id) => model.titleOf(TaskId(id)) ?? '';
     final contributors = progress.contributors.toList()
       ..sort(
@@ -148,9 +150,32 @@ class GoalDetailContent extends StatelessWidget {
         Text(strings.everyTask(tracking.type(type))),
         if (progress.sourceNotice case final notice?)
           Text(strings.notice(notice)),
-        if (contributors.isEmpty) Text(strings.noContributors),
-        for (final id in contributors) row(TaskId(id)),
+        if (!listed) ...[
+          if (contributors.isEmpty) Text(strings.noContributors),
+          for (final id in contributors) row(TaskId(id)),
+        ],
       ],
+    ];
+  }
+
+  /// The tasks finished in the current period, newest first.
+  List<Widget> _finished(ProgressStrings strings, GoalProgress progress) {
+    String title(TaskId id) => model.titleOf(id) ?? strings.unknownTask;
+    final tasks = progress.finished.entries.toList()
+      ..sort((a, b) {
+        final newest = b.value.compareTo(a.value);
+        return newest != 0
+            ? newest
+            : title(a.key).toLowerCase().compareTo(title(b.key).toLowerCase());
+      });
+    return [
+      for (final MapEntry(key: id, value: day) in tasks)
+        _TaskRow(
+          title: title(id),
+          detail: strings.finishedOn(day),
+          onTap: onOpenTask == null ? null : () => onOpenTask!(id),
+          pane: pane,
+        ),
     ];
   }
 
@@ -209,8 +234,15 @@ class GoalDetailContent extends StatelessWidget {
       pane: pane,
     );
     final byType = goal.sourceTypeId != null;
+    final finished = _finished(strings, progress);
     final tasks = byType
-        ? _typeTasks(strings, TrackingStrings.of(context), progress, row)
+        ? _typeTasks(
+            strings,
+            TrackingStrings.of(context),
+            progress,
+            row,
+            listed: goal.measure.kind == GoalMeasureKind.finishedTasks,
+          )
         : [
             if (goal.tasks.isEmpty)
               Text(strings.noTasks)
@@ -287,6 +319,14 @@ class GoalDetailContent extends StatelessWidget {
                 ?history,
               ],
             ),
+          if (finished.isNotEmpty)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _Heading(strings.finishedInPeriod, small: true),
+                ...finished,
+              ],
+            ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [_Heading(tasksHeading, small: true), ...tasks],
@@ -340,6 +380,10 @@ class GoalDetailContent extends StatelessWidget {
           Text(strings.noBreaks)
         else
           for (final b in breaks) Text(b),
+        if (finished.isNotEmpty) ...[
+          _Heading(strings.finishedInPeriod),
+          ...finished,
+        ],
         _Heading(tasksHeading),
         ...tasks,
         _Heading(strings.actions),
@@ -449,12 +493,16 @@ class _Current extends StatelessWidget {
 class _TaskRow extends StatelessWidget {
   const _TaskRow({
     required this.title,
-    required this.notices,
+    this.detail,
+    this.notices = const [],
     this.onTap,
     this.pane = false,
   });
   final bool pane;
   final String title;
+
+  /// What is said of the task under its title.
+  final String? detail;
   final List<GoalNoticeKind> notices;
   final VoidCallback? onTap;
 
@@ -465,7 +513,10 @@ class _TaskRow extends StatelessWidget {
     return Semantics(
       container: true,
       button: onTap != null,
-      label: onTap == null ? title : strings.openTask(title),
+      label: [
+        onTap == null ? title : strings.openTask(title),
+        ?detail,
+      ].join(', '),
       excludeSemantics: true,
       onTap: onTap,
       child: InkWell(
@@ -497,6 +548,8 @@ class _TaskRow extends StatelessWidget {
                             ? theme.textTheme.bodyMedium
                             : theme.textTheme.titleMedium,
                       ),
+                      if (detail case final detail?)
+                        Text(detail, style: theme.textTheme.bodySmall),
                       for (final kind in notices)
                         Text(
                           strings.notice(kind),
