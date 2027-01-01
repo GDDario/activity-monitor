@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,10 +9,12 @@ import 'package:app/domain/models/indicator.dart';
 import 'package:app/ui/core/layout/window_layout.dart';
 import 'package:app/ui/core/theme/activity_palette.dart';
 import 'package:app/ui/core/widgets/desktop_sidebar.dart';
+import 'package:app/ui/indicators/drag_position.dart';
 import 'package:app/ui/indicators/indicator_strings.dart';
 import 'package:app/ui/indicators/view_models/indicator_editor_view_model.dart';
 import 'package:app/ui/indicators/view_models/panel_editor_view_model.dart';
 import 'package:app/ui/indicators/widgets/indicator_editor_frame.dart';
+import 'package:app/ui/indicators/widgets/indicator_drag_handle.dart';
 import 'package:app/ui/indicators/widgets/indicator_grid.dart';
 import 'package:app/ui/indicators/widgets/indicator_panel_status.dart';
 import 'package:app/ui/indicators/widgets/indicator_tile.dart';
@@ -43,13 +46,30 @@ class PanelCustomizeView extends StatefulWidget {
   State<PanelCustomizeView> createState() => _PanelCustomizeViewState();
 }
 
-class _PanelCustomizeViewState extends State<PanelCustomizeView> {
+class _PanelCustomizeViewState extends State<PanelCustomizeView>
+    with SingleTickerProviderStateMixin {
   late final _name = TextEditingController(text: model.name);
   late Future<IndicatorChoices> _choices = widget.loadChoices();
   final _problem = GlobalKey();
   final _add = FocusNode();
   final _nodes = <(String, _Control), FocusNode>{};
   final _keys = <String, GlobalKey>{};
+  final _grid = GlobalKey();
+  final _addTileKey = GlobalKey();
+  final _viewport = GlobalKey();
+  final _scroll = ScrollController();
+  final _feedbackVisible = ValueNotifier(false);
+  late final Ticker _ticker;
+  String? _dragId;
+  List<Indicator>? _dragDraft;
+  String? _dragName;
+  IndicatorPeriod? _dragPeriod;
+  Offset? _pointer;
+  int? _pointerId;
+  IndicatorInsertion? _insertion;
+  int? _destination;
+  Rect? _mark;
+  Duration? _lastTick;
   bool _confirming = false;
   PanelEditorViewModel get model => widget.model;
 
@@ -58,7 +78,20 @@ class _PanelCustomizeViewState extends State<PanelCustomizeView> {
   GlobalKey _key(String id) => _keys.putIfAbsent(id, GlobalKey.new);
 
   @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker(_scrollTick);
+    model.addListener(_draftChanged);
+  }
+
+  @override
   void dispose() {
+    model.removeListener(_draftChanged);
+    FocusManager.instance.removeEarlyKeyEventHandler(_dragKey);
+    _ticker.dispose();
+    _scroll.dispose();
+    _feedbackVisible.value = false;
+    _feedbackVisible.dispose();
     _name.dispose();
     _add.dispose();
     for (final node in _nodes.values) {
@@ -68,11 +101,164 @@ class _PanelCustomizeViewState extends State<PanelCustomizeView> {
   }
 
   Future<void> _close() async {
+    if (_dragId != null) {
+      _cancelDrag();
+      return;
+    }
     if (model.busy || _confirming) return;
     _confirming = true;
     final close = await confirmTrackingDiscard(context, model.dirty);
     _confirming = false;
     if (close && mounted) Navigator.of(context).pop();
+  }
+
+  void _draftChanged() {
+    if (_dragId != null &&
+        (model.busy ||
+            !identical(_dragDraft, model.indicators) ||
+            _dragName != model.name ||
+            _dragPeriod != model.period)) {
+      _cancelDrag();
+    }
+  }
+
+  // A tooltip open under the pointer takes Escape before the shortcuts do.
+  KeyEventResult _dragKey(KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.escape) {
+      return KeyEventResult.ignored;
+    }
+    _cancelDrag();
+    return KeyEventResult.handled;
+  }
+
+  void _cancelDrag() {
+    if (_dragId == null) return;
+    FocusManager.instance.removeEarlyKeyEventHandler(_dragKey);
+    _ticker.stop();
+    _lastTick = null;
+    _feedbackVisible.value = false;
+    setState(() {
+      _dragId = null;
+      _insertion = null;
+      _destination = null;
+      _mark = null;
+    });
+  }
+
+  Rect? _rect(GlobalKey key) {
+    final box = key.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  void _startDrag(String id) {
+    if (model.busy || _dragId != null) return;
+    _dragDraft = model.indicators;
+    _dragName = model.name;
+    _dragPeriod = model.period;
+    _feedbackVisible.value = true;
+    setState(() => _dragId = id);
+    FocusManager.instance.addEarlyKeyEventHandler(_dragKey);
+    _ticker.start();
+    _updateTarget();
+  }
+
+  void _updateTarget() {
+    if (_dragId == null || _pointer == null) return;
+    final grid = _rect(_grid);
+    final viewport = _rect(_viewport);
+    final rects = [for (final item in model.indicators) _rect(_key(item.id))];
+    IndicatorInsertion? insertion;
+    int? destination;
+    Rect? mark;
+    if (grid != null && viewport != null && rects.every((r) => r != null)) {
+      final pointer = _pointer!;
+      final hit = Rect.fromLTRB(
+        grid.left,
+        math.max(grid.top, viewport.top),
+        grid.right,
+        math.min(_rect(_addTileKey)?.top ?? grid.bottom, viewport.bottom),
+      );
+      if (hit.contains(pointer)) {
+        final tiles = rects.cast<Rect>();
+        insertion = indicatorInsertion(pointer, tiles);
+        destination = indicatorDropIndex(
+          pointer,
+          tiles,
+          model.indicators.indexWhere((item) => item.id == _dragId),
+        );
+        if (insertion != null) {
+          final tile = tiles[insertion.tile].shift(-grid.topLeft);
+          mark = insertion.vertical
+              ? Rect.fromLTWH(
+                  (insertion.after ? tile.right : tile.left) - 1.5,
+                  tile.top,
+                  3,
+                  tile.height,
+                )
+              : Rect.fromLTWH(
+                  tile.left,
+                  (insertion.after ? tile.bottom : tile.top) - 1.5,
+                  tile.width,
+                  3,
+                );
+        }
+      }
+    }
+    if (insertion != _insertion ||
+        destination != _destination ||
+        mark != _mark) {
+      setState(() {
+        _insertion = insertion;
+        _destination = destination;
+        _mark = mark;
+      });
+    }
+  }
+
+  void _scrollTick(Duration elapsed) {
+    final previous = _lastTick;
+    _lastTick = elapsed;
+    final viewport = _rect(_viewport);
+    if (previous == null ||
+        viewport == null ||
+        _pointer == null ||
+        !_scroll.hasClients) {
+      return;
+    }
+    final y = _pointer!.dy;
+    final double speed;
+    if (y < viewport.top + 64 && y >= viewport.top - 64) {
+      speed = -600 * ((viewport.top + 64 - y) / 64).clamp(0, 1);
+    } else if (y > viewport.bottom - 64 && y <= viewport.bottom + 64) {
+      speed = 600 * ((y - viewport.bottom + 64) / 64).clamp(0, 1);
+    } else {
+      speed = 0;
+    }
+    final position = _scroll.position;
+    final next =
+        (position.pixels +
+                speed * (elapsed - previous).inMicroseconds / 1000000)
+            .clamp(position.minScrollExtent, position.maxScrollExtent);
+    if (next != position.pixels) {
+      _scroll.jumpTo(next);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _updateTarget();
+      });
+    }
+  }
+
+  void _finishDrag(String id) {
+    if (_dragId != id) return;
+    _updateTarget();
+    final from = model.indicators.indexWhere((item) => item.id == id);
+    final valid = _insertion != null;
+    final to = _destination;
+    _cancelDrag();
+    if (from < 0 || !valid) return;
+    if (to != null) model.move(from, to);
+    _restore(id, _Control.menu, announce: true);
   }
 
   Future<void> _save() async {
@@ -162,7 +348,7 @@ class _PanelCustomizeViewState extends State<PanelCustomizeView> {
       final strings = IndicatorStrings.of(context);
       final wide = isWideWindow(context);
       return PopScope(
-        canPop: !model.busy && !model.dirty,
+        canPop: _dragId == null && !model.busy && !model.dirty,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _close();
         },
@@ -185,11 +371,15 @@ class _PanelCustomizeViewState extends State<PanelCustomizeView> {
                           FocusTraversalGroup(child: _header(strings)),
                           Expanded(
                             child: FocusTraversalGroup(
-                              child: SingleChildScrollView(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
+                              child: SizedBox(
+                                key: _viewport,
+                                child: SingleChildScrollView(
+                                  controller: _scroll,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 12,
+                                  ),
+                                  child: _body(strings, wide: wide),
                                 ),
-                                child: _body(strings, wide: wide),
                               ),
                             ),
                           ),
@@ -307,13 +497,28 @@ class _PanelCustomizeViewState extends State<PanelCustomizeView> {
                     _choices = widget.loadChoices();
                   }),
                 ),
-              IndicatorGrid(
-                compact: !wide,
-                tiles: [
-                  for (final (index, indicator) in model.indicators.indexed)
-                    (
-                      wide: indicator.wide,
-                      child: _tile(indicator, index, snapshot.data),
+              Stack(
+                key: _grid,
+                clipBehavior: Clip.none,
+                children: [
+                  IndicatorGrid(
+                    compact: !wide,
+                    tiles: [
+                      for (final (index, indicator) in model.indicators.indexed)
+                        (
+                          wide: indicator.wide,
+                          child: _tile(indicator, index, snapshot.data),
+                        ),
+                    ],
+                  ),
+                  if (_mark case final mark?)
+                    Positioned.fromRect(
+                      rect: mark,
+                      child: IgnorePointer(
+                        child: ColoredBox(
+                          color: ActivityPalette.of(context).primary,
+                        ),
+                      ),
                     ),
                 ],
               ),
@@ -347,6 +552,7 @@ class _PanelCustomizeViewState extends State<PanelCustomizeView> {
   ];
 
   Widget _addTile(IndicatorStrings strings) => Card(
+    key: _addTileKey,
     child: Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -368,6 +574,41 @@ class _PanelCustomizeViewState extends State<PanelCustomizeView> {
     final strings = IndicatorStrings.of(context);
     final title = strings.draftTitle(indicator, model.viewed, choices);
     final reading = model.readings[indicator.id];
+    final handle = IndicatorDragHandle(
+      label: strings.dragNamed(title),
+      enabled: !model.busy && (_dragId == null || _dragId == indicator.id),
+      feedback: ValueListenableBuilder<bool>(
+        valueListenable: _feedbackVisible,
+        builder: (context, visible, _) => visible
+            ? IndicatorDragFeedback(
+                title: title,
+                reading: reading,
+                width: math.min(320, _rect(_key(indicator.id))?.width ?? 240),
+              )
+            : const SizedBox.shrink(),
+      ),
+      onPointerDown: (event) {
+        if (_dragId == null) {
+          _pointer = event.position;
+          _pointerId = event.pointer;
+        }
+      },
+      onPointerCancel: (event) {
+        if (event.pointer == _pointerId) _cancelDrag();
+      },
+      onStart: () => _startDrag(indicator.id),
+      onUpdate: (details) {
+        if (_dragId == indicator.id) {
+          _pointer = details.globalPosition;
+          _updateTarget();
+        }
+      },
+      onEnd: (_, _) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _finishDrag(indicator.id);
+        });
+      },
+    );
     final menu = MenuAnchor(
       childFocusNode: _node(indicator.id, _Control.menu),
       menuChildren: [
@@ -457,35 +698,41 @@ class _PanelCustomizeViewState extends State<PanelCustomizeView> {
     );
     return FocusTraversalGroup(
       key: _key(indicator.id),
-      child: reading == null
-          ? Card(
-              child: Stack(
-                children: [
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        height: 120,
-                        child: Center(
-                          child: model.readingsUnavailable
-                              ? Text(strings.unavailable(hasValues: false))
-                              : const IndicatorLoading(),
+      child: Opacity(
+        opacity: _dragId == indicator.id ? .45 : 1,
+        child: reading == null
+            ? Card(
+                child: Stack(
+                  children: [
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const SizedBox(height: 40),
+                        SizedBox(
+                          height: 120,
+                          child: Center(
+                            child: model.readingsUnavailable
+                                ? Text(strings.unavailable(hasValues: false))
+                                : const IndicatorLoading(),
+                          ),
                         ),
-                      ),
-                      controls,
-                    ],
-                  ),
-                  Positioned(top: 4, right: 4, child: menu),
-                ],
+                        controls,
+                      ],
+                    ),
+                    Positioned(top: 4, right: 4, child: menu),
+                    Positioned(top: 4, left: 4, child: handle),
+                  ],
+                ),
+              )
+            : IndicatorTile(
+                key: ValueKey(indicator.id),
+                reading: reading,
+                title: title,
+                footer: controls,
+                menu: menu,
+                leading: handle,
               ),
-            )
-          : IndicatorTile(
-              key: ValueKey(indicator.id),
-              reading: reading,
-              title: title,
-              footer: controls,
-              menu: menu,
-            ),
+      ),
     );
   }
 }

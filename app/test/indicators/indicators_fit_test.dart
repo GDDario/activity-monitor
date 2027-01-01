@@ -1,4 +1,5 @@
 import 'package:flutter/rendering.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,7 +23,9 @@ const _cases = [
   (size: Size(320, 640), pt: true, dark: false, scale: 2.0),
   (size: Size(320, 640), pt: true, dark: true, scale: 2.0),
   (size: Size(390, 844), pt: false, dark: true, scale: 1.0),
+  (size: Size(390, 844), pt: false, dark: false, scale: 1.0),
   (size: Size(390, 844), pt: true, dark: false, scale: 2.0),
+  (size: Size(390, 844), pt: true, dark: true, scale: 2.0),
   (size: Size(840, 600), pt: false, dark: false, scale: 2.0),
   (size: Size(840, 600), pt: false, dark: true, scale: 2.0),
   (size: Size(840, 600), pt: true, dark: false, scale: 2.0),
@@ -362,6 +365,29 @@ final _screens = <String, Future<void> Function(WidgetTester, FitConfig)>{
       buttonLabelled(inLanguage(c, 'Keep editing', 'Continuar editando')),
       buttonLabelled(inLanguage(c, 'Discard', 'Descartar')),
     ]);
+  },
+  'Dragging an indicator': (tester, c) async {
+    final indicator = _indicator(
+      'number',
+      IndicatorMeasure.trackedTime,
+      IndicatorView.number,
+    );
+    await _open(tester, c, [indicator]);
+    await _panelAction(tester, c, 'Customize', 'Personalizar');
+    final handle = find.byTooltip(
+      inLanguage(c, 'Drag ${indicator.name}', 'Arrastar ${indicator.name}'),
+    );
+    await tester.ensureVisible(handle);
+    await tester.pumpAndSettle();
+    final gesture = await tester.startGesture(
+      tester.getCenter(handle),
+      kind: PointerDeviceKind.mouse,
+    );
+    await gesture.moveBy(const Offset(20, 0));
+    await tester.pump();
+    _expectReadable(tester);
+    await gesture.cancel();
+    await tester.pumpAndSettle();
   },
   'Add indicator': (tester, c) async {
     await _open(tester, c, []);
