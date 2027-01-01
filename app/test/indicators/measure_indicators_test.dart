@@ -12,6 +12,7 @@ import 'package:app/domain/value_objects/local_date_range.dart';
 import 'package:app/domain/value_objects/task_id.dart';
 import 'package:app/domain/value_objects/task_title.dart';
 import 'package:app/domain/value_objects/time_segment.dart';
+import 'package:app/domain/value_objects/weekly_days.dart';
 
 import 'package:timezone/data/latest.dart' as zones;
 import 'package:timezone/timezone.dart' as tz;
@@ -77,7 +78,7 @@ Indicator _indicator(
   view: view,
   source: source,
   period: period,
-  wide: view == IndicatorView.ranking || view == IndicatorView.overTime,
+  wide: requiresWideIndicator(view),
   fieldTypeId: measure == IndicatorMeasure.field ? _book.id : null,
   fieldId: measure == IndicatorMeasure.field ? fieldId : null,
 );
@@ -129,6 +130,411 @@ final _overnight = ActivityLog(
 );
 
 void main() {
+  test('later scheduled occurrences supersede earlier ones even when postponed earlier slots have a later effective day', () {
+    final first = (
+      taskId: TaskId('study'),
+      scheduledDate: _day(2),
+      effectiveDate: _day(9),
+      completed: false,
+      deleted: false,
+    );
+    final next = (
+      taskId: TaskId('study'),
+      scheduledDate: _day(3),
+      effectiveDate: _day(3),
+      completed: false,
+      deleted: false,
+    );
+    final reading = _read(
+      _indicator(IndicatorMeasure.overdueTasks, view: IndicatorView.list),
+      slots: [first, next],
+      today: _day(10),
+    );
+    expect(reading.value, 1);
+    expect(reading.entries.single.date, _day(3));
+  });
+
+  test('an unopened later schedule supersedes a postponed earlier slot', () {
+    final snapshot = TaskScheduleSnapshot(
+      task: Task(
+        id: TaskId('study'),
+        title: TaskTitle('Study'),
+        schedule: TaskSchedule(
+          cadence: TaskCadence.weekly,
+          recurrenceEnabled: true,
+          startDate: _day(4),
+          weeklyDays: WeeklyDays(1),
+        ),
+      ),
+    );
+    final first = (
+      taskId: TaskId('study'),
+      scheduledDate: _day(4),
+      effectiveDate: _day(13),
+      completed: false,
+      deleted: false,
+    );
+    final reading = _read(
+      _indicator(IndicatorMeasure.overdueTasks, view: IndicatorView.list),
+      schedules: [snapshot],
+      slots: [first],
+      today: _day(14),
+    );
+    expect(reading.value, 1);
+    expect(reading.entries.single.date, _day(11));
+  });
+  test('lists show the five oldest overdue and next five open days', () {
+    final tasks = [for (var i = 1; i <= 7; i++) _task('task$i')];
+    final slots = [
+      for (var i = 1; i <= 7; i++)
+        (
+          taskId: TaskId('task$i'),
+          scheduledDate: _day(i),
+          effectiveDate: _day(i),
+          completed: false,
+          deleted: false,
+        ),
+    ];
+    final late = _read(
+      _indicator(IndicatorMeasure.overdueTasks, view: IndicatorView.list),
+      tasks: tasks,
+      slots: slots,
+      today: _day(8),
+    );
+    expect(late.value, 7);
+    expect(late.entries.map((entry) => entry.date), [
+      for (var i = 1; i <= 5; i++) _day(i),
+    ]);
+    final open = _read(
+      _indicator(IndicatorMeasure.openTasks, view: IndicatorView.list),
+      tasks: tasks,
+      slots: slots.reversed.toList(),
+      today: _day(1),
+      viewed: IndicatorPeriod.month,
+    );
+    expect(open.value, 7);
+    expect(open.entries.map((entry) => entry.date), [
+      for (var i = 1; i <= 5; i++) _day(i),
+    ]);
+  });
+
+  test(
+    'a type ranking groups occurrences by task and excludes other types',
+    () {
+      final tasks = [
+        _task('first'),
+        _task('second'),
+        _task('other', type: _other),
+      ];
+      final slots = [
+        for (final task in tasks)
+          (
+            taskId: TaskId(task.id),
+            scheduledDate: _day(8),
+            effectiveDate: _day(8),
+            completed: false,
+            deleted: false,
+          ),
+      ];
+      final reading = _read(
+        _indicator(
+          IndicatorMeasure.openTasks,
+          view: IndicatorView.ranking,
+          source: IndicatorSource.type(_study.id),
+        ),
+        tasks: tasks,
+        slots: slots,
+      );
+      expect(reading.value, 2);
+      expect(reading.entries.map((entry) => entry.title), ['first', 'second']);
+    },
+  );
+  test('occurrences a year apart stop being late on the next due day', () {
+    OccurrenceSlot slot(LocalDate day) => (
+      taskId: TaskId('study'),
+      scheduledDate: day,
+      effectiveDate: day,
+      completed: false,
+      deleted: false,
+    );
+    final indicator = _indicator(IndicatorMeasure.overdueTasks);
+    final slots = [slot(LocalDate(2025, 1, 1)), slot(LocalDate(2026, 1, 1))];
+    expect(
+      _read(indicator, slots: slots, today: LocalDate(2025, 12, 31)).value,
+      1,
+    );
+    expect(
+      _read(indicator, slots: slots, today: LocalDate(2026, 1, 1)).value,
+      0,
+    );
+  });
+  test(
+    'outstanding list sorts and limits occurrences and ranking groups types',
+    () {
+      final tasks = [for (var i = 0; i < 6; i++) _task('t$i')];
+      final slots = [
+        for (var i = 0; i < 6; i++)
+          (
+            taskId: TaskId('t$i'),
+            scheduledDate: _day(8),
+            effectiveDate: _day(8),
+            completed: false,
+            deleted: false,
+          ),
+      ];
+      final list = _read(
+        _indicator(IndicatorMeasure.openTasks, view: IndicatorView.list),
+        tasks: tasks,
+        slots: slots,
+      );
+      expect(list.value, 6);
+      expect(list.entries, hasLength(5));
+      expect(list.entries.every((entry) => entry.date == _day(8)), isTrue);
+      final ranking = _read(
+        _indicator(IndicatorMeasure.openTasks, view: IndicatorView.ranking),
+        tasks: tasks,
+        slots: slots,
+      );
+      expect(ranking.entries.single.value, 6);
+      expect(ranking.entries.single.title, _study.name);
+    },
+  );
+
+  test('weekly unopened occurrence is overdue until the next Monday', () {
+    final schedule = TaskScheduleSnapshot(
+      task: Task(
+        id: TaskId('study'),
+        title: TaskTitle('Study'),
+        schedule: TaskSchedule(
+          cadence: TaskCadence.weekly,
+          recurrenceEnabled: true,
+          startDate: _day(4),
+          weeklyDays: WeeklyDays(1),
+        ),
+      ),
+    );
+    final indicator = _indicator(IndicatorMeasure.overdueTasks);
+    expect(_read(indicator, schedules: [schedule], today: _day(10)).value, 1);
+    expect(_read(indicator, schedules: [schedule], today: _day(11)).value, 0);
+  });
+
+  test(
+    'finds the last scheduled weekday across decades without opening days',
+    () {
+      final snapshot = TaskScheduleSnapshot(
+        task: Task(
+          id: TaskId('study'),
+          title: TaskTitle('Study'),
+          schedule: TaskSchedule(
+            cadence: TaskCadence.weekly,
+            recurrenceEnabled: true,
+            startDate: LocalDate(1900, 1, 1),
+            weeklyDays: WeeklyDays(1),
+          ),
+        ),
+      );
+      final reading = _read(
+        _indicator(IndicatorMeasure.overdueTasks),
+        schedules: [snapshot],
+        today: _day(10),
+      );
+      expect(reading.value, 1);
+    },
+  );
+
+  test(
+    'a completed postponed slot does not hide another plan on the same day',
+    () {
+      final snapshot = TaskScheduleSnapshot(
+        task: Task(
+          id: TaskId('study'),
+          title: TaskTitle('Study'),
+          schedule: TaskSchedule(
+            cadence: TaskCadence.weekly,
+            recurrenceEnabled: true,
+            startDate: _day(4),
+            weeklyDays: WeeklyDays(1),
+          ),
+        ),
+      );
+      final reading = _read(
+        _indicator(IndicatorMeasure.overdueTasks),
+        schedules: [snapshot],
+        slots: [_slot(1, effective: 4)],
+        today: _day(7),
+      );
+      expect(reading.value, 1);
+    },
+  );
+
+  test('a postponed next occurrence comes due on its effective day', () {
+    final previous = (
+      taskId: TaskId('study'),
+      scheduledDate: _day(4),
+      effectiveDate: _day(4),
+      completed: false,
+      deleted: false,
+    );
+    final next = (
+      taskId: TaskId('study'),
+      scheduledDate: _day(11),
+      effectiveDate: _day(13),
+      completed: false,
+      deleted: false,
+    );
+    final indicator = _indicator(IndicatorMeasure.overdueTasks);
+    expect(_read(indicator, slots: [previous, next], today: _day(11)).value, 1);
+    expect(_read(indicator, slots: [previous, next], today: _day(13)).value, 0);
+  });
+
+  test('completed and deleted old slots are not overdue', () {
+    final indicator = _indicator(IndicatorMeasure.overdueTasks);
+    expect(_read(indicator, slots: [_slot(2)]).value, 0);
+    expect(
+      _read(
+        indicator,
+        slots: [_slot(2, deleted: true, completed: false)],
+      ).value,
+      0,
+    );
+  });
+
+  test('deleting what came due does not bring back an earlier miss', () {
+    final reading = _read(
+      _indicator(IndicatorMeasure.overdueTasks),
+      slots: [
+        _slot(4, completed: false),
+        _slot(11, deleted: true, completed: false),
+      ],
+      today: _day(12),
+    );
+    expect(reading.value, 0);
+  });
+
+  test('a daily task never opened for three days adds nothing', () {
+    final indicator = _indicator(IndicatorMeasure.overdueTasks);
+    expect(_read(indicator, schedules: [_schedule()]).value, 0);
+    expect(
+      _read(
+        indicator,
+        schedules: [_schedule()],
+        slots: [_slot(7, deleted: true, completed: false)],
+      ).value,
+      0,
+    );
+  });
+
+  test('open counts days never opened through the end of the period', () {
+    final reading = _read(
+      _indicator(IndicatorMeasure.openTasks, view: IndicatorView.list),
+      schedules: [_schedule()],
+    );
+    // The week runs from Sunday the 3rd to Saturday the 9th.
+    expect(reading.value, 3);
+    expect(reading.entries.map((entry) => entry.date), [
+      for (var i = 7; i <= 9; i++) _day(i),
+    ]);
+  });
+
+  test('a replaced weekly rule keeps its last day until the next one', () {
+    TaskSchedule weekly(int weekday, {int? from}) => TaskSchedule(
+      cadence: TaskCadence.weekly,
+      recurrenceEnabled: true,
+      startDate: _day(4),
+      effectiveFrom: from == null ? null : _day(from),
+      weeklyDays: WeeklyDays(weekday),
+    );
+    final snapshot = TaskScheduleSnapshot(
+      task: Task(
+        id: TaskId('study'),
+        title: TaskTitle('Study'),
+        // Thursdays instead of Mondays; weekdays are bits of a mask.
+        schedule: weekly(8, from: 6),
+      ),
+      history: [SchedulePeriod(weekly(1), until: _day(6))],
+    );
+    final indicator = _indicator(
+      IndicatorMeasure.overdueTasks,
+      view: IndicatorView.list,
+    );
+    IndicatorReading on(int day) =>
+        _read(indicator, schedules: [snapshot], today: _day(day));
+    expect(on(7).value, 0);
+    expect(on(6).entries.single.date, _day(4));
+    expect(on(8).entries.single.date, _day(7));
+  });
+
+  test('past panels use the actual day for outstanding readings', () {
+    final reading = calculateIndicators(
+      IndicatorCalculation(
+        indicators: [_indicator(IndicatorMeasure.openTasks)],
+        viewed: IndicatorPeriod.week,
+        today: LocalDate(2026, 12, 1),
+        currentDay: _day(7),
+        isPast: true,
+        startOfDay: utcStartOfDay,
+        tasks: [_task('study')],
+        types: [_study],
+        slots: [_slot(8, completed: false)],
+      ),
+    ).single;
+    expect(reading.value, 1);
+    expect(reading.span.isPast, isFalse);
+    expect(reading.previous, isNull);
+  });
+
+  test(
+    'open uses effective dates and excludes completed and deleted slots',
+    () {
+      final reading = _read(
+        _indicator(IndicatorMeasure.values.byName('openTasks')),
+        slots: [
+          _slot(2, effective: 8, completed: false),
+          _slot(7, completed: false),
+          _slot(8),
+          _slot(9, deleted: true, completed: false),
+        ],
+      );
+      expect(reading.value, 2);
+      expect(reading.previous, isNull);
+    },
+  );
+
+  test('overdue keeps an old one-time slot and excludes finished tasks', () {
+    final old = (
+      taskId: TaskId('study'),
+      scheduledDate: LocalDate(2025, 1, 1),
+      effectiveDate: LocalDate(2025, 1, 1),
+      completed: false,
+      deleted: false,
+    );
+    final measure = IndicatorMeasure.values.byName('overdueTasks');
+    expect(_read(_indicator(measure), slots: [old]).value, 1);
+    expect(
+      _read(
+        _indicator(measure),
+        slots: [old],
+        tasks: [
+          (
+            id: 'study',
+            title: 'study',
+            setup: TrackingSetup(type: _study).finish(_day(6)),
+          ),
+        ],
+      ).value,
+      0,
+    );
+  });
+
+  test('daily planned occurrence due today removes previous overdue days', () {
+    final reading = _read(
+      _indicator(IndicatorMeasure.values.byName('overdueTasks')),
+      slots: [_slot(4, completed: false), _slot(5, completed: false)],
+      schedules: [_schedule()],
+    );
+    expect(reading.value, 0);
+  });
+
   for (final (name, slots, planned, completed) in [
     ('three completed', [_slot(3), _slot(4), _slot(5)], 5, 3),
     ('postponed out', [_slot(3, effective: 10), _slot(4)], 4, 1),
@@ -162,6 +568,7 @@ void main() {
       expect(period.result, GoalResult.inProgress);
     });
   }
+
   test('a lost field is distinct from a lost task', () {
     final reading = _read(
       _indicator(

@@ -107,7 +107,8 @@ class IndicatorEditorViewModel extends ChangeNotifier {
   bool get sizeChoice => !requiresWideIndicator(view);
   bool get periodChoice =>
       measure.measure != IndicatorMeasure.goal &&
-      measure.measure != IndicatorMeasure.goalsReached;
+      measure.measure != IndicatorMeasure.goalsReached &&
+      measure.measure != IndicatorMeasure.overdueTasks;
   String get name => _name;
   bool get nameInvalid => _nameInvalid;
   bool get loading => _loading;

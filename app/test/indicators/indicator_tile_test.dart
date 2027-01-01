@@ -93,6 +93,94 @@ Future<void> _pump(
 }
 
 void main() {
+  testWidgets('outstanding list announces its entries and remaining count', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(
+      tester,
+      _reading(
+        measure: IndicatorMeasure.overdueTasks,
+        view: IndicatorView.list,
+        value: 6,
+        entries: [
+          IndicatorEntry(title: 'Walk', date: _saturday),
+          for (var i = 0; i < 4; i++)
+            IndicatorEntry(title: 'Task $i', date: _saturday),
+        ],
+      ),
+    );
+    expect(
+      find.bySemanticsLabel(RegExp(r'Overdue tasks.*6.*Now')),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel('Walk'), findsOneWidget);
+    expect(find.bySemanticsLabel('and 1 more'), findsOneWidget);
+    semantics.dispose();
+  });
+  testWidgets('outstanding lists show dates, remainder and now', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _reading(
+        measure: IndicatorMeasure.openTasks,
+        view: IndicatorView.list,
+        value: 6,
+        previous: 20,
+        entries: [
+          IndicatorEntry(title: 'Walk', date: LocalDate(2026, 12, 27)),
+          for (var i = 0; i < 4; i++)
+            IndicatorEntry(title: 'Task $i', date: _saturday),
+        ],
+      ),
+    );
+    expect(find.text('Now'), findsOneWidget);
+    expect(find.text('Walk'), findsOneWidget);
+    expect(find.text('and 1 more'), findsOneWidget);
+    expect(find.textContaining('last week'), findsNothing);
+  });
+
+  for (final (measure, en, pt) in [
+    (
+      IndicatorMeasure.openTasks,
+      'Nothing left in this period.',
+      'Nada mais neste período.',
+    ),
+    (IndicatorMeasure.overdueTasks, 'Nothing is late.', 'Nada está atrasado.'),
+  ]) {
+    testWidgets('zero ${measure.name} is calm in both languages', (
+      tester,
+    ) async {
+      await _pump(tester, _reading(measure: measure, value: 0));
+      expect(find.text(en), findsOneWidget);
+      await _pump(tester, _reading(measure: measure, value: 0), pt: true);
+      expect(find.text(pt), findsOneWidget);
+    });
+  }
+  testWidgets('open tasks of an own period say now and which period', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _reading(
+        measure: IndicatorMeasure.openTasks,
+        value: 2,
+        ownPeriod: IndicatorPeriod.month,
+      ),
+    );
+    expect(find.text('Now · This month'), findsOneWidget);
+    await _pump(
+      tester,
+      _reading(
+        measure: IndicatorMeasure.overdueTasks,
+        value: 2,
+        ownPeriod: IndicatorPeriod.month,
+      ),
+    );
+    expect(find.text('Now'), findsOneWidget);
+  });
+
   testWidgets('a past empty goal list uses period wording', (tester) async {
     await _pump(
       tester,

@@ -6,6 +6,8 @@ enum IndicatorMeasure {
   trackedTime,
   sessions,
   activeDays,
+  openTasks,
+  overdueTasks,
   field,
   goalsReached,
   goal,
@@ -61,6 +63,13 @@ Set<IndicatorView> viewsFor(IndicatorMeasure measure, IndicatorSource source) {
     views.add(IndicatorView.progress);
   }
   if (measure == IndicatorMeasure.goalsReached) views.add(IndicatorView.list);
+  if (measure == IndicatorMeasure.openTasks ||
+      measure == IndicatorMeasure.overdueTasks) {
+    views.add(IndicatorView.list);
+    if (source.kind != IndicatorSourceKind.task) {
+      views.add(IndicatorView.ranking);
+    }
+  }
   return Set.unmodifiable(views);
 }
 
