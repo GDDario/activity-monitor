@@ -407,6 +407,22 @@ Added after Task 27, which does not cover it.
   - Screenshots in `.scratches/task27/`. Not verified on the device: light theme at 2x, yearly/fixed goals, pause/break/archive/restore, goal deletion, stale-edit conflict, a real 25-minute focus run, wide layouts, TalkBack, keyboard, AC-GOL-002 (covered by tests only).
 - [x] Confirm Tasks 5 and 14 documentation edits are complete.
 
+## Task 31: Additive goal metrics (#90)
+
+**What to build:** Offer additive metrics for new links while retaining saved
+links to readings, their calculation, and a notice in details and the editor.
+**Files likely affected:** Goal compatibility, progress, editor and task goals,
+localized strings, and matching tests.
+**Acceptance criteria:** REQ-GOL-017–019 and AC-GOL-029.
+**Dependencies:** Tasks 18, 23, 24, 25
+
+- [x] Update the requirements and acceptance criteria.
+- [x] Test choices, refusal reasons, built-in metrics, and the 80/79 history.
+- [x] Test saved goal editing, task linking, and notices in both languages.
+- [x] Restrict new links and units; retain existing links and calculations.
+- [x] Add localized notices and refusal guidance.
+- [x] Verify tests, formatting, analysis, and acceptance criteria.
+
 ---
 
 **Review checkpoint:** Before handing these tasks to an agent, confirm the

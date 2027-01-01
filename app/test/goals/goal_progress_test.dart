@@ -103,6 +103,62 @@ GoalBreak _pause(LocalDate from, [LocalDate? until]) =>
     GoalBreak(id: 'pause', kind: GoalBreakKind.pause, from: from, until: until);
 
 void main() {
+  test('saved readings still add up and show a notice', () {
+    final type = TaskType(
+      id: 'weight',
+      name: 'Weight',
+      icon: 'task',
+      fields: [
+        TrackingField(
+          id: 'weight',
+          label: 'Weight',
+          kind: FieldKind.number,
+          scope: FieldScope.log,
+          unit: 'kg',
+          summary: MetricSummary.latest,
+        ),
+      ],
+    );
+    final goal = _goal(
+      kind: GoalMeasureKind.metric,
+      metricId: 'weight',
+      unit: 'kg',
+      target: 78,
+    );
+    final activity = GoalActivity(
+      setups: {TaskId('english'): TrackingSetup(type: type)},
+      logs: [
+        _log(_sunday, type: type, values: {'weight': 80}),
+        _log(_wednesday, type: type, values: {'weight': 79}),
+      ],
+    );
+    final progress = goalProgress(goal, activity, _wednesday);
+    expect(progress.current!.actual, 159);
+    expect(progress.current!.result, GoalResult.exceeded);
+    expect(
+      progress.notices.map((n) => n.kind),
+      contains(GoalNoticeKind.addsReadings),
+    );
+  });
+
+  test('an exercise weight without logs has no reading notice', () {
+    final gym = builtinTaskTypes().singleWhere((t) => t.name == 'Gym');
+    final goal = _goal(
+      kind: GoalMeasureKind.metric,
+      metricId: 'sets:Squat:kg:weight',
+      unit: 'kg',
+    );
+    final progress = goalProgress(
+      goal,
+      GoalActivity(setups: {TaskId('english'): TrackingSetup(type: gym)}),
+      _wednesday,
+    );
+    expect(
+      progress.notices.map((n) => n.kind),
+      isNot(contains(GoalNoticeKind.addsReadings)),
+    );
+  });
+
   group('current period', () {
     test('shows actual, remaining, percentage and daily pace', () {
       final progress = goalProgress(

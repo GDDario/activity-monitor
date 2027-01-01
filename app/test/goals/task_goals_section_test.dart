@@ -188,6 +188,28 @@ void main() {
   });
 
   for (final pt in [false, true]) {
+    testWidgets('link picker explains readings ($pt)', (tester) async {
+      _logs.setups['study'] = readingSetup();
+      _goals.goals.add(_pages());
+      await _open(tester, pt: pt);
+      await _tap(tester, find.text(pt ? 'Vincular uma meta' : 'Link a goal'));
+      expect(
+        _within(
+          _offered('Pages'),
+          pt
+              ? 'Só tem medições, como um peso, que não se somam.'
+              : 'Only has readings, such as a weight, which do not add up.',
+        ),
+        findsOne,
+      );
+      expect(
+        tester.widget<FilledButton>(_button(_offered('Pages'))).onPressed,
+        isNull,
+      );
+    });
+  }
+
+  for (final pt in [false, true]) {
     testWidgets('lists goals with this period and links another '
         'Portuguese=$pt', (tester) async {
       final semantics = tester.ensureSemantics();

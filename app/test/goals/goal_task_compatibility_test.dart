@@ -30,7 +30,8 @@ GoalTaskRefusal? _refusal(
   GoalMeasureKind measure,
   TrackingSetup setup, {
   String? unit,
-}) => goalTaskRefusal(measure, unit, setup, goalMetricChoices(setup, const []));
+}) =>
+    goalTaskRefusal(measure, unit, setup, goalRecordedMetrics(setup, const []));
 
 void main() {
   test('a time goal needs a type with Duration', () {
@@ -85,6 +86,182 @@ void main() {
 
     expect(metric.unit, 'pages');
     expect(metric.label, 'Pages read');
+  });
+
+  test('non-additive numeric readings are not offered to new goals', () {
+    for (final summary in [
+      MetricSummary.latest,
+      MetricSummary.average,
+      MetricSummary.highest,
+    ]) {
+      final setup = TrackingSetup(
+        type: TaskType(
+          id: 'weight',
+          name: 'Weight',
+          icon: 'task',
+          fields: [
+            TrackingField(
+              id: 'weight',
+              label: 'Weight',
+              kind: FieldKind.number,
+              scope: FieldScope.log,
+              unit: 'kg',
+              summary: summary,
+            ),
+          ],
+        ),
+      );
+      expect(goalMetricChoices(setup, const []), isEmpty);
+      expect(goalTypeUnits(setup.type), isNot(contains('kg')));
+      expect(
+        _refusal(GoalMeasureKind.metric, setup, unit: 'kg'),
+        GoalTaskRefusal.onlyReadings,
+      );
+    }
+  });
+
+  test('an additive value in another unit remains a unit mismatch', () {
+    final setup = TrackingSetup(
+      type: TaskType(
+        id: 'mixed',
+        name: 'Mixed',
+        icon: 'task',
+        fields: [
+          TrackingField(
+            id: 'weight',
+            label: 'Weight',
+            kind: FieldKind.number,
+            scope: FieldScope.log,
+            unit: 'kg',
+            summary: MetricSummary.latest,
+          ),
+          TrackingField(
+            id: 'distance',
+            label: 'Distance',
+            kind: FieldKind.number,
+            scope: FieldScope.log,
+            unit: 'km',
+          ),
+        ],
+      ),
+    );
+    expect(
+      _refusal(GoalMeasureKind.metric, setup, unit: 'kg'),
+      GoalTaskRefusal.unitMismatch,
+    );
+    expect(goalTypeUnits(setup.type), {'km'});
+  });
+
+  test('the current summary decides whether old readings can be chosen', () {
+    TaskType type(MetricSummary summary) => TaskType(
+      id: 'weight',
+      name: 'Weight',
+      icon: 'task',
+      fields: [
+        TrackingField(
+          id: 'weight',
+          label: 'Weight',
+          kind: FieldKind.number,
+          scope: FieldScope.log,
+          unit: 'kg',
+          summary: summary,
+        ),
+      ],
+    );
+    final log = ActivityLog(
+      id: 'old',
+      taskId: 'weight',
+      recordedAt: DateTime(2027),
+      type: type(MetricSummary.total),
+      values: {'weight': 80},
+    );
+    final setup = TrackingSetup(type: type(MetricSummary.latest));
+    expect(goalMetricChoices(setup, [log]), isEmpty);
+    expect(goalRecordedMetrics(setup, [log]).single.additive, isFalse);
+  });
+
+  test('built-in count metrics remain available and weight does not', () {
+    for (final (name, id, values) in [
+      ('Book', 'currentPage', <String, Object?>{'currentPage': 10}),
+      (
+        'Comic',
+        'units',
+        <String, Object?>{
+          'units': [
+            {'episode': 1},
+          ],
+        },
+      ),
+      (
+        'Watching series',
+        'episodes',
+        <String, Object?>{
+          'episodes': [
+            {'episode': 1},
+          ],
+        },
+      ),
+      (
+        'Cleaning',
+        'checklist',
+        <String, Object?>{
+          'checklist': [
+            {'title': 'Desk', 'done': true},
+          ],
+        },
+      ),
+    ]) {
+      final type = _builtin(name);
+      final log = ActivityLog(
+        id: name,
+        taskId: name,
+        recordedAt: DateTime(2027),
+        type: type,
+        values: values,
+      );
+      expect(
+        goalMetricChoices(TrackingSetup(type: type), [log]).map((m) => m.id),
+        contains(id),
+      );
+    }
+    final type = _builtin('Gym');
+    final log = ActivityLog(
+      id: 'exercise',
+      taskId: 'exercise',
+      recordedAt: DateTime(2027),
+      type: type,
+      values: {
+        'sets': [
+          {'exercise': 'Squat', 'reps': 5, 'weight': 80},
+        ],
+      },
+    );
+    final choices = goalMetricChoices(TrackingSetup(type: type), [log]);
+    expect(choices.map((m) => m.id), contains('sets:Squat:reps'));
+    expect(choices.map((m) => m.id), isNot(contains('sets:Squat:kg:weight')));
+    final weightOnly = TaskType(
+      id: 'weight',
+      name: 'Weight',
+      icon: 'task',
+      fields: [
+        TrackingField(
+          id: 'weight',
+          label: 'Weight',
+          kind: FieldKind.number,
+          scope: FieldScope.log,
+          summary: MetricSummary.highest,
+        ),
+      ],
+    );
+    expect(
+      goalTaskRefusal(
+        GoalMeasureKind.metric,
+        '',
+        TrackingSetup(type: weightOnly),
+        goalRecordedMetrics(TrackingSetup(type: weightOnly), const []),
+      ),
+      GoalTaskRefusal.onlyReadings,
+    );
   });
 
   test('metrics of fields the task type no longer has are not offered', () {

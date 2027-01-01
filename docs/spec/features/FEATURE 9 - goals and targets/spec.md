@@ -159,21 +159,27 @@ updated to point here:
     as having no linked tasks (revised 2026-12-05).
 17. **REQ-GOL-017 — Measures:** A goal MUST measure exactly one of: tracked
     time, sessions, active days, completed occurrences, or the total of one
-    numeric metric (G01).
+    numeric metric whose readings can be added (G01).
 18. **REQ-GOL-018 — Linked tasks:** Users MUST link tasks explicitly, from the
     goal or from the task. A task MAY feed several goals. A goal MUST NOT
     accept a task that cannot provide its measure; the picker MUST explain why
-    (e.g. a time goal needs a type with Duration) (G10, G03).
+    (e.g. a time goal needs a type with Duration) (G10, G03). It MUST
+    distinguish a task with only non-additive metrics from one with no numeric
+    metrics.
 19. **REQ-GOL-019 — Numeric metric goals:** A numeric goal MUST choose one
-    metric per linked task. All chosen metrics MUST share the same unit text;
-    units MUST NOT be converted (G33). Metrics without unit text MAY be
-    chosen; a blank unit matches only a blank unit (revised 2026-12-05).
-    A new goal MUST offer every unit the existing tasks record and, even when no
-    task exists, every unit in which a new task of a type that is not hidden
-    could be linked before anything is logged. Units that only exist once
-    logged, such as those of exercise sets and checklists, are offered from then
-    on. While no task can provide the chosen unit, the editor MUST name the task
-    types whose new tasks could (revised 2026-12-27).
+    metric per linked task. A newly linked metric MUST be additive. Existing
+    links to non-additive metrics MUST remain editable and savable, retain their
+    calculation and history, and show a notice in details and the editor that
+    readings are added. Further such links MUST be refused. All chosen metrics
+    MUST share the same unit text; units MUST NOT be converted (G33).
+    Metrics without unit text MAY be chosen; a blank unit matches only a blank
+    unit (revised 2026-12-05).
+    A new goal MUST offer every additive metric unit the existing tasks record
+    and, even when no task exists, every unit in which a new task of a type
+    that is not hidden could be linked before anything is logged. Units that
+    only exist once logged, such as those of exercise sets and checklists, are
+    offered from then on. While no task can provide the chosen unit, the editor
+    MUST name the task types whose new tasks could (revised 2026-12-27).
 20. **REQ-GOL-020 — Cadence:** A goal MUST be recurring (weekly, monthly,
     quarterly, yearly) or fixed (a start date and an optional end date). Daily
     goals MUST NOT be offered (G26).
@@ -478,6 +484,12 @@ updated to point here:
     editor, cards, totals, details, task contributions, and indicators, and the
     stored unit is still "pages". Given the user's own "páginas" beside it, then
     both units can be told apart in the unit list and in the totals.
+
+29. **AC-GOL-029:** Given latest readings of 80 and 79, when creating a numeric
+    goal, then the readings cannot be selected, and pages, episodes, repetitions
+    and checklist items remain available. Given a saved goal linked to those
+    readings, when opening or editing it, then it shows a notice, keeps the sum
+    159 and its history, and can be saved without removing the link.
 
 ## Out of scope
 

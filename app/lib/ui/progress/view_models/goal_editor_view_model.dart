@@ -97,6 +97,7 @@ class GoalTaskOption {
     required this.metrics,
     required this.otherUnits,
     required this.metricId,
+    required this.addsReadings,
   });
   final TaskId id;
   final String title;
@@ -118,6 +119,7 @@ class GoalTaskOption {
   /// The units of its metrics, when none is the goal's.
   final List<String> otherUnits;
   final String? metricId;
+  final bool addsReadings;
 
   bool get enabled => retained || !needsUnit && refusal == null;
 
@@ -171,7 +173,7 @@ class GoalEditorViewModel extends ChangeNotifier {
     _tasks = [..._tasks, _tracked(draft)];
     _metrics = {
       ..._metrics,
-      draft.taskId: goalMetricChoices(draft.tracking, const []),
+      draft.taskId: goalRecordedMetrics(draft.tracking, const []),
     };
     if (_option(_tracked(draft)).enabled) {
       toggleTask(draft.taskId, true);
@@ -222,7 +224,8 @@ class GoalEditorViewModel extends ChangeNotifier {
   List<String> get units => {
     ?_draft.unit,
     for (final metrics in _metrics.values)
-      for (final metric in metrics) metric.unit,
+      for (final metric in metrics)
+        if (metric.additive) metric.unit,
     for (final units in _typeUnits.values) ...units,
   }.toList()..sort();
 
@@ -294,7 +297,7 @@ class GoalEditorViewModel extends ChangeNotifier {
     };
     _metrics = {
       for (final task in _tasks)
-        TaskId(task.id): goalMetricChoices(task.setup, [
+        TaskId(task.id): goalRecordedMetrics(task.setup, [
           for (final log in logs)
             if (log.taskId == task.id) log,
         ]),
@@ -618,15 +621,25 @@ class GoalEditorViewModel extends ChangeNotifier {
   GoalTaskOption _option(TrackedTask task) {
     final id = TaskId(task.id);
     final all = _metrics[id] ?? const <TrackingMetric>[];
+    final additive = [
+      for (final m in all)
+        if (m.additive) m,
+    ];
+    final selectedMetric = _draft.links[id];
+    final retainedReading =
+        _draft.links.containsKey(id) && selectedMetric == _storedMetric(id)
+        ? all.where((m) => m.id == selectedMetric && !m.additive).firstOrNull
+        : null;
     final metric = _draft.measure == GoalMeasureKind.metric;
     final needsUnit = metric && _draft.unit == null;
     final matching = metric
         ? [
-            for (final m in all)
+            for (final m in additive)
               if (m.unit == _draft.unit) m,
+            ?retainedReading,
           ]
         : const <TrackingMetric>[];
-    final refusal = needsUnit && all.isNotEmpty
+    final refusal = needsUnit && additive.isNotEmpty
         ? null
         : goalTaskRefusal(_draft.measure, _draft.unit, task.setup, all);
     return GoalTaskOption(
@@ -638,9 +651,10 @@ class GoalEditorViewModel extends ChangeNotifier {
       refusal: refusal,
       metrics: matching,
       otherUnits: refusal == GoalTaskRefusal.unitMismatch
-          ? ({for (final m in all) m.unit}.toList()..sort())
+          ? ({for (final m in additive) m.unit}.toList()..sort())
           : const [],
       metricId: _draft.links[id],
+      addsReadings: retainedReading != null,
     );
   }
 
@@ -657,7 +671,9 @@ class GoalEditorViewModel extends ChangeNotifier {
       return false;
     }
     return draft.measure != GoalMeasureKind.metric ||
-        metrics.any((m) => m.id == metricId && m.unit == draft.unit);
+        metrics.any(
+          (m) => m.additive && m.id == metricId && m.unit == draft.unit,
+        );
   }
 
   String? _storedMetric(TaskId id) =>
@@ -672,7 +688,10 @@ class GoalEditorViewModel extends ChangeNotifier {
       if (!draft.links.containsKey(id)) continue;
       final metric = draft.measure != GoalMeasureKind.metric
           ? null
-          : _metrics[id]?.where((m) => m.unit == draft.unit).firstOrNull?.id;
+          : _metrics[id]
+                ?.where((m) => m.additive && m.unit == draft.unit)
+                .firstOrNull
+                ?.id;
       if (_accepts(draft, task, metric)) links[id] = metric;
     }
     return links;

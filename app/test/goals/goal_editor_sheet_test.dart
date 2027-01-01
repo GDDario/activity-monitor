@@ -144,6 +144,39 @@ void _expectIn(Finder container, String text) => expect(
 );
 
 void main() {
+  for (final pt in [false, true]) {
+    testWidgets('saved readings and refusal are explained ($pt)', (
+      tester,
+    ) async {
+      _logs.setups['study'] = readingSetup();
+      _logs.setups['other'] = readingSetup();
+      _goals.goals.add(readingGoal());
+      await _open(
+        tester,
+        id: 'reading',
+        pt: pt,
+        size: const Size(900, 1800),
+        scale: 1,
+      );
+      await tester.ensureVisible(_task('study'));
+      await tester.pumpAndSettle();
+      _expectIn(
+        _task('study'),
+        pt
+            ? 'São medições, e esta meta soma todas elas.'
+            : 'These are readings, and this goal adds them up.',
+      );
+      await tester.ensureVisible(_task('other'));
+      await tester.pumpAndSettle();
+      _expectIn(
+        _task('other'),
+        pt
+            ? 'Só tem medições, como um peso, que não se somam.'
+            : 'Only has readings, such as a weight, which do not add up.',
+      );
+    });
+  }
+
   testWidgets('new linked task opens inside goal creation', (tester) async {
     await _open(tester, scale: 1);
     final button = find.text('Create a task');
