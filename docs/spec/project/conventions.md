@@ -320,6 +320,11 @@ schema changes and optional injected seeders MUST run through a new migration.
 > On 2026-12 the pre-release migrations 0001–0009 were consolidated into
 > `migration_0001_baseline`; from then on the rule applies unchanged. The same
 > consolidation removed the migration seeder hook, so no injected seeders exist.
+>
+> On 2027-01-01, still before any release, migrations 0001–0005 were consolidated
+> into `migration_0001_initial_schema`. Databases from before it are not upgraded
+> (REQ-GOL-003). The name is new so that an old version-1 database is not taken
+> for a current one. From then on the rule applies unchanged.
 
 ---
 

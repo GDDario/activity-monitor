@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:timezone/timezone.dart' as tz;
 import 'package:app/data/services/local_notification_service.dart';
 import 'package:app/data/services/task_status_service.dart';
 import 'package:app/domain/models/focus_session.dart';
@@ -235,7 +236,8 @@ void main() {
         calls.singleWhere((c) => c.method == 'zonedSchedule').arguments as Map;
     expect(args['id'], 17);
     expect(args['timeZoneName'], 'America/Sao_Paulo');
-    final start = reminder.startAt;
+    // The text shows the day in the device's zone, not in UTC.
+    final start = tz.TZDateTime.from(reminder.startAt, tz.local);
     final day = start.day.toString().padLeft(2, '0');
     final month = start.month.toString().padLeft(2, '0');
     expect(args['body'], contains('Sua tarefa'));

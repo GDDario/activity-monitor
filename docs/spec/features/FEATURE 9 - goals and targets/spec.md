@@ -81,14 +81,17 @@ updated to point here:
    exactly one migration and one database version, which produces every
    structure previously created by versions 1–9, plus session time data
    (REQ-GOL-005) and goal storage. This feature MUST NOT add a second
-   migration (G16; G27 as revised on 2026-12-05). The consolidated baseline remains version 1. Feature 7 (#41) adds the first post-baseline migration to protect focus actions, without rewriting the baseline.
+   migration (G16; G27 as revised on 2026-12-05). On 2027-01-01 the
+   four migrations added since were folded in as well, so the schema is again
+   one migration, `0001_initial_schema`, at version 1. Later schema changes add
+   migrations after it.
 2. **REQ-GOL-002 — Empty start:** A new installation MUST start with no
    example calendar entries or other sample records (G29).
 3. **REQ-GOL-003 — Pre-baseline databases:** A database created by a
-   pre-baseline version, including a version-1 database without migration
-   history, MUST be reported as unavailable storage, left
-   untouched, and never reset or deleted automatically. Removing it is a
-   manual user action (G28).
+   version from before the current single migration, including a version-1
+   database with an earlier history or none, MUST be reported as unavailable
+   storage, left untouched, and never reset or deleted automatically. Removing
+   it is a manual user action (G28).
 4. **REQ-GOL-004 — Behavior preservation:** Apart from REQ-GOL-002, every
    existing feature MUST behave on a fresh baseline database exactly as it did
    on a fully upgraded version-9 database.
@@ -604,9 +607,9 @@ updated to point here:
 1. **AC-GOL-001:** Given a fresh installation, when the app starts twice, then
    the baseline schema is applied once, no example entries exist, and every
    existing feature's tests pass against it.
-2. **AC-GOL-002:** Given a database created by a pre-baseline version, when
-   the app starts, then storage is reported unavailable and the file is
-   unchanged.
+2. **AC-GOL-002:** Given a database created before the current single
+   migration, when the app starts, then storage is reported unavailable and the
+   file is unchanged.
 
 ### Session time
 

@@ -6,7 +6,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'package:app/data/repositories/tracking_repository.dart';
 import 'package:app/data/services/database/migrations.dart';
-import 'package:app/data/services/database/migrations/migration_0001_baseline.dart';
+import 'package:app/data/services/database/migrations/migration_0001_initial_schema.dart';
 import 'package:app/data/services/tracking_codec.dart';
 import 'package:app/data/services/tracking_database.dart';
 import 'package:app/domain/models/task_tracking.dart';
@@ -30,7 +30,7 @@ void main() {
           .map((r) => Map<String, Object?>.from(r))
           .toList();
       migrateDatabase(db);
-      expect(db.select('PRAGMA user_version').single.values.single, 5);
+      expect(db.select('PRAGMA user_version').single.values.single, 1);
       expect(
         db
             .select('SELECT id,title FROM tasks')

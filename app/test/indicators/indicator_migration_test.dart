@@ -3,12 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
-import 'package:app/data/services/database/app_database.dart';
 import 'package:app/data/services/database/migrations.dart';
-import 'package:app/data/services/database/migrations/migration_0001_baseline.dart';
-import 'package:app/data/services/database/migrations/migration_0002_indicator_panels.dart';
-import 'package:app/data/services/database/migrations/migration_0003_focus_revision.dart';
-import 'package:app/data/services/database/migrations/migration_0004_goal_kinds.dart';
+import 'package:app/data/services/database/migrations/migration_0001_initial_schema.dart';
 
 import '../helpers/schema_listing.dart';
 import '../helpers/task_migration_fixture.dart';
@@ -27,14 +23,14 @@ Map<String, List<Map<String, Object?>>> _rows(
     ],
 };
 
-String _baselinePath() {
+String _storedPath() {
   final root = Directory('../.scratches')..createSync(recursive: true);
-  final dir = root.createTempSync('indicator-upgrade-');
+  final dir = root.createTempSync('later-migration-');
   addTearDown(() => dir.deleteSync(recursive: true));
   final path = '${dir.path}/activity_monitor.db';
   final db = sqlite3.open(path);
   try {
-    migrateDatabase(db, migrations: const [Migration0001Baseline()]);
+    migrateDatabase(db);
     seedStoredTasks(db);
     db.execute('''
       INSERT INTO person_categories VALUES ('person','work');
@@ -65,6 +61,11 @@ String _baselinePath() {
       INSERT INTO goal_tasks VALUES ('goal','done-id',NULL);
       INSERT INTO goal_targets VALUES ('goal','2026-11-01',1200);
       INSERT INTO goal_breaks VALUES ('break','goal','break','2026-11-02','2026-11-02');
+      INSERT INTO indicator_panels VALUES
+          ('panel','Panel','week',0,0,'2026-11-01T11:00:00Z');
+      INSERT INTO indicators
+          (id,panel_id,position,measure,source_kind,view,wide)
+          VALUES ('indicator','panel',0,'trackedTime','everything','number',0);
     ''');
   } finally {
     db.close();
@@ -72,7 +73,7 @@ String _baselinePath() {
   return path;
 }
 
-Map<String, List<Map<String, Object?>>> _baselineRows(Database db) => _rows(
+Map<String, List<Map<String, Object?>>> _storedRows(Database db) => _rows(
   db,
   db
       .select("SELECT name FROM sqlite_master WHERE type = 'table'")
@@ -122,18 +123,10 @@ final _constraintViolation = throwsA(
 );
 
 void main() {
-  test('upgrade preserves indicator rows and retries after rollback', () {
+  test('accepts each measure, presentation and source it stores', () {
     final db = sqlite3.openInMemory();
     addTearDown(db.close);
-    migrateDatabase(
-      db,
-      migrations: const [
-        Migration0001Baseline(),
-        Migration0002IndicatorPanels(),
-        Migration0003FocusRevision(),
-        Migration0004GoalKinds(),
-      ],
-    );
+    migrateDatabase(db);
     _insertPanel(db);
     final combinations = <(String, String)>[
       for (final measure in [
@@ -164,18 +157,6 @@ void main() {
         if (measure == 'goal') ...{'source_kind': 'goal', 'source_id': 'goal'},
       });
     }
-    final before = _rows(db, ['indicator_panels', 'indicators']);
-    final oldSchema = schemaListing(db);
-    final intercepted = InterceptedMigrationDatabase(db, (sql) {
-      if (sql == 'PRAGMA user_version = 5') throw StateError('Interrupted');
-    });
-    expect(() => migrateDatabase(intercepted), throwsStateError);
-    expect(_version(db), 4);
-    expect(_rows(db, before.keys), before);
-    expect(schemaListing(db), oldSchema);
-    migrateDatabase(db);
-    expect(_version(db), 5);
-    expect(_rows(db, before.keys), before);
     expect(
       () => _insertIndicator(db, {'id': 'taken', 'position': 0}),
       _constraintViolation,
@@ -242,91 +223,46 @@ void main() {
       _constraintViolation,
     );
   });
-  test('a fresh install has version 5 and empty indicator tables', () {
+  test('a fresh install has version 1 and empty indicator tables', () {
     final db = sqlite3.openInMemory();
     addTearDown(db.close);
     migrateDatabase(db);
 
-    expect(_version(db), 5);
+    expect(_version(db), 1);
     expect(
       _rows(db, ['indicator_panels', 'indicators']).values,
       everyElement(isEmpty),
     );
   });
 
-  test('upgrading a stored baseline preserves every earlier table', () {
-    final path = _baselinePath();
-    final old = sqlite3.open(path);
-    expect(_version(old), 1);
-    final before = _baselineRows(old);
-    expect(before.values, everyElement(isNotEmpty));
-    old.close();
-
-    initializeDatabaseAtPath(path);
-
-    final upgraded = sqlite3.open(path);
-    addTearDown(upgraded.close);
-    expect(_version(upgraded), 5);
-    expect(
-      _rows(
-        upgraded,
-        before.keys.where(
-          (table) => table != 'migrations' && table != 'sqlite_sequence',
-        ),
-      ),
-      Map.of(before)
-        ..remove('migrations')
-        ..remove('sqlite_sequence')
-        ..update(
-          'focus_session',
-          (rows) => [
-            for (final row in rows) {...row, 'revision': 0},
-          ],
-        )
-        ..update(
-          'goals',
-          (rows) => [
-            for (final row in rows)
-              {
-                ...row,
-                'direction': 'atLeast',
-                'reading': null,
-                'source_type_id': null,
-                'source_field_id': null,
-              },
-          ],
-        ),
-    );
-    expect(upgraded.select('SELECT * FROM migrations ORDER BY id'), [
-      {'id': 1, 'migration': '0001_baseline', 'batch': 1},
-      {'id': 2, 'migration': '0002_indicator_panels', 'batch': 2},
-      {'id': 3, 'migration': '0003_focus_revision', 'batch': 2},
-      {'id': 4, 'migration': '0004_goal_kinds', 'batch': 2},
-      {'id': 5, 'migration': '0005_open_overdue', 'batch': 2},
-    ]);
-    _insertPanel(upgraded);
-    expect(upgraded.select('PRAGMA foreign_key_check'), isEmpty);
-  });
-
-  test('a failed second migration rolls back schema, history and data', () {
-    final path = _baselinePath();
+  test('a failed later migration rolls back schema, history and data', () {
+    final path = _storedPath();
     final db = sqlite3.open(path);
     addTearDown(db.close);
-    final before = _baselineRows(db);
+    final before = _storedRows(db);
+    expect(before.values, everyElement(isNotEmpty));
     final schema = schemaListing(db);
-    final intercepted = InterceptedMigrationDatabase(db, (sql) {
-      if (sql == 'PRAGMA user_version = 2') {
-        throw StateError('Interrupted second migration');
-      }
-    });
 
-    expect(() => migrateDatabase(intercepted), throwsStateError);
+    expect(
+      () => migrateDatabase(
+        db,
+        migrations: [
+          const Migration0001InitialSchema(),
+          DatabaseMigration(2, (database) {
+            database.execute('ALTER TABLE tasks ADD COLUMN added TEXT');
+            database.execute('DELETE FROM indicators');
+            throw StateError('Interrupted second migration');
+          }),
+        ],
+      ),
+      throwsStateError,
+    );
 
     final reopened = sqlite3.open(path);
     addTearDown(reopened.close);
     expect(_version(reopened), 1);
     expect(schemaListing(reopened), schema);
-    expect(_baselineRows(reopened), before);
+    expect(_storedRows(reopened), before);
   });
 
   group('indicator schema', () {

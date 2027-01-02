@@ -13,13 +13,7 @@ void main() {
       db
           .select('SELECT migration FROM migrations ORDER BY id')
           .map((row) => row['migration']),
-      [
-        '0001_baseline',
-        '0002_indicator_panels',
-        '0003_focus_revision',
-        '0004_goal_kinds',
-        '0005_open_overdue',
-      ],
+      ['0001_initial_schema'],
     );
   });
 }

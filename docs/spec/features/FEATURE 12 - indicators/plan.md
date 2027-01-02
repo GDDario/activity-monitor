@@ -19,6 +19,10 @@ new repository only owns panel definitions.
 
 ### Migration 0002
 
+> Since 2027-01-01 these tables, in their final shape, are part of the single
+> migration `0001_initial_schema` (FEATURE 9, Task 39). This section and migration
+> `0005_open_overdue` below describe how they were first added.
+
 `migration_0002_indicator_panels.dart`, class `Migration0002IndicatorPanels`,
 registered after the baseline. It only creates tables, so existing data is
 untouched. The migrations of one start run in one transaction, so a failure leaves
@@ -202,7 +206,7 @@ copying when the same rule is needed twice.
 
 Red, Green, Refactor. Periods, validation, templates and calculation are plain unit
 tests with a fixed clock and an explicit start of day. Storage and the slot read use
-real SQLite, including an upgrade from version 1 with data. ViewModels use fakes.
+real SQLite. ViewModels use fakes.
 Widget tests cover behavior, semantics and the fit matrix of AC-IND-019 with the
 helpers in `app/test/desktop/`. AC-IND-020 compares a goal and an indicator over the
 same logs. Gates: `dart format .`, `flutter analyze`, `flutter test`. The Linux

@@ -36,6 +36,12 @@ All calculations are pure domain functions, like `tracking_metrics.dart`.
 
 ## Data model changes
 
+> Since 2027-01-01 (Task 39) one migration, `Migration0001InitialSchema`
+> (`0001_initial_schema`), creates the whole schema. It replaces
+> `Migration0001Baseline` and the four migrations that followed it, named below
+> and in the plans of features 7 and 12. The only path from an earlier database
+> is manual removal.
+
 ### Storage baseline (spec part A)
 
 - Replace `migration_0001`–`migration_0009` with

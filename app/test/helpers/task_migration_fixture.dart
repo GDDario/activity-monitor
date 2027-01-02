@@ -2,7 +2,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'package:app/data/services/database/migrations.dart';
 
-/// A baseline database holding two stored tasks, one pending and one done,
+/// A database holding two stored tasks, one pending and one done,
 /// shared by one companion, beside a table the app does not own.
 void createStoredTaskFixture(Database db) {
   migrateDatabase(db);

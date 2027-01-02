@@ -103,18 +103,12 @@ void main() {
     );
     expect(db.select('SELECT * FROM unrelated').single['value'], 'keep');
     expect(db.select('PRAGMA foreign_key_check'), isEmpty);
-    expect(db.select('PRAGMA user_version').single.values.single, 5);
+    expect(db.select('PRAGMA user_version').single.values.single, 1);
     expect(
       db
           .select('SELECT migration FROM migrations ORDER BY id')
           .map((r) => r['migration']),
-      [
-        '0001_baseline',
-        '0002_indicator_panels',
-        '0003_focus_revision',
-        '0004_goal_kinds',
-        '0005_open_overdue',
-      ],
+      ['0001_initial_schema'],
     );
     final stored = _snapshot(db);
     migrateDatabase(db);
@@ -126,6 +120,7 @@ void main() {
     'CREATE TABLE tasks',
     'INSERT INTO task_types',
     'CREATE TABLE focus_session',
+    'CREATE TABLE indicators',
     'INSERT INTO migrations',
     'PRAGMA user_version = 1',
   ]) {
@@ -146,7 +141,7 @@ void main() {
         expect(injected, isTrue);
         expect(_snapshot(db), original);
         migrateDatabase(db);
-        expect(db.select('SELECT * FROM migrations'), hasLength(5));
+        expect(db.select('SELECT * FROM migrations'), hasLength(1));
       },
     );
   }
